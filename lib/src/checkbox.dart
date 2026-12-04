@@ -17,6 +17,11 @@ import 'colors.dart';
 import 'constants.dart';
 import 'theme.dart';
 
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_toggle.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
+
 // Examples can assume:
 // bool _throwShotAway = false;
 // late StateSetter setState;
@@ -446,6 +451,34 @@ class _CupertinoCheckboxState extends State<CupertinoCheckbox>
           TargetPlatform.linux ||
           TargetPlatform.windows => const Size.square(CupertinoCheckbox.width),
         };
+
+    // cupertino_ui_alt: render a real NSButton checkbox on macOS. UIKit has
+    // no checkbox control, so iOS always falls through to the painter below;
+    // so does any checkbox that asks for a colour, border or shape, none of
+    // which NSButton can express.
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.checkbox,
+      fallback: NativeCupertinoCheckbox.fallbackReason(
+        activeColor: widget.activeColor,
+        inactiveColor: widget.inactiveColor,
+        checkColor: widget.checkColor,
+        fillColor: widget.fillColor,
+        side: widget.side,
+        shape: widget.shape,
+        focusColor: widget.focusColor,
+      ),
+    )) {
+      return NativeCupertinoCheckbox(
+        value: widget.value,
+        tristate: widget.tristate,
+        onChanged: widget.onChanged,
+        size: effectiveSize,
+        semanticLabel: widget.semanticLabel,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+      );
+    }
 
     return Semantics(
       label: widget.semanticLabel,

@@ -15,11 +15,18 @@ enum CupertinoNativeControl {
   /// [CupertinoSwitch] -> `UISwitch` / `NSSwitch`.
   switchControl('cupertino_ui_alt/switch'),
 
-  /// [CupertinoCheckbox] -> `UIButton` (checkbox configuration) /
-  /// `NSButton` with `.switch` button type.
+  /// [CupertinoCheckbox] -> `NSButton` with `.switch` button type.
+  ///
+  /// macOS only. UIKit has no checkbox control: iOS expresses the same idea as
+  /// a checkmark accessory in a list row, so there is nothing to embed. A
+  /// `UIButton` dressed up with a checkmark image would be a Flutter-painted
+  /// checkbox wearing a native class name, which is worse than the real
+  /// Flutter one.
   checkbox('cupertino_ui_alt/checkbox'),
 
-  /// [CupertinoRadio] -> `UIButton` / `NSButton` with `.radio` button type.
+  /// [CupertinoRadio] -> `NSButton` with `.radio` button type.
+  ///
+  /// macOS only, for the same reason as [checkbox]: iOS has no radio control.
   radio('cupertino_ui_alt/radio'),
 
   /// [CupertinoSlider] -> `UISlider` / `NSSlider`.

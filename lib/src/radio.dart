@@ -18,6 +18,11 @@ import 'colors.dart';
 import 'constants.dart';
 import 'theme.dart';
 
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_toggle.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
+
 // Examples can assume:
 // late BuildContext context;
 // enum SingingCharacter { lafayette }
@@ -336,6 +341,29 @@ class _CupertinoRadioState<T> extends State<CupertinoRadio<T>> {
       autofocus: widget.autofocus,
       enabled: _enabled,
       builder: (BuildContext context, ToggleableStateMixin state) {
+        // cupertino_ui_alt: draw a real NSButton radio on macOS. Only the
+        // appearance is swapped -- RawRadio above keeps driving selection,
+        // the RadioGroup registry, toggleable handling and semantics, so
+        // nothing about a radio group's behaviour changes. UIKit has no radio
+        // control, so iOS always uses the painter below.
+        if (CupertinoNativeBackend.shouldRenderNatively(
+          context,
+          CupertinoNativeControl.radio,
+          fallback: NativeCupertinoRadio.fallbackReason(
+            activeColor: widget.activeColor,
+            inactiveColor: widget.inactiveColor,
+            fillColor: widget.fillColor,
+            focusColor: widget.focusColor,
+            useCheckmarkStyle: widget.useCheckmarkStyle,
+          ),
+        )) {
+          return NativeCupertinoRadio(
+            selected: widget.value == widget.groupValue,
+            enabled: _enabled,
+            focused: _effectiveFocusNode.hasFocus,
+            size: _size,
+          );
+        }
         return _RadioPaint(
           activeColor: widget.activeColor,
           inactiveColor: widget.inactiveColor,

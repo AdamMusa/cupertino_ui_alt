@@ -51,6 +51,12 @@ class _GalleryPageState extends State<GalleryPage> {
   bool _tintedSwitch = false;
   final bool _disabledSwitch = true;
   bool _thumbIconSwitch = true;
+  double _slider = 0.4;
+  double _steppedSlider = 2;
+  bool? _checkbox = true;
+  bool? _tristateCheckbox;
+  String _radio = 'a';
+  final double _progress = 0.35;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +109,108 @@ class _GalleryPageState extends State<GalleryPage> {
                       Icon(CupertinoIcons.check_mark),
                     ),
                     onChanged: (bool value) => setState(() => _thumbIconSwitch = value),
+                  ),
+                ),
+              ],
+            ),
+            _ComparisonSection(
+              title: 'CupertinoSlider',
+              footer:
+                  'UISlider on iOS, NSSlider on macOS. A stepped slider is '
+                  'quantised in Swift on iOS, which has no tick-mark support, '
+                  'and uses NSSlider.numberOfTickMarks on macOS.',
+              rows: <_ComparisonRow>[
+                _ComparisonRow(
+                  label: 'Continuous',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoSlider(
+                    value: _slider,
+                    onChanged: (double value) => setState(() => _slider = value),
+                  ),
+                ),
+                _ComparisonRow(
+                  label: '4 divisions',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoSlider(
+                    value: _steppedSlider,
+                    max: 4,
+                    divisions: 4,
+                    onChanged: (double value) => setState(() => _steppedSlider = value),
+                  ),
+                ),
+              ],
+            ),
+            _ComparisonSection(
+              title: 'Activity indicators',
+              footer:
+                  'UIActivityIndicatorView and UIProgressView on iOS; spinning '
+                  'and bar NSProgressIndicator on macOS.',
+              rows: <_ComparisonRow>[
+                _ComparisonRow(
+                  label: 'Spinning',
+                  build: (BuildContext context) => const CupertinoActivityIndicator(),
+                ),
+                _ComparisonRow(
+                  label: 'Stopped',
+                  build: (BuildContext context) =>
+                      const CupertinoActivityIndicator(animating: false),
+                ),
+                _ComparisonRow(
+                  label: 'radius 16',
+                  build: (BuildContext context) =>
+                      const CupertinoActivityIndicator(radius: 16),
+                ),
+                _ComparisonRow(
+                  label: 'Partially revealed',
+                  note: 'No UIActivityIndicatorView equivalent, so it stays painted.',
+                  build: (BuildContext context) =>
+                      const CupertinoActivityIndicator.partiallyRevealed(progress: 0.5),
+                ),
+                _ComparisonRow(
+                  label: 'Linear',
+                  wide: true,
+                  build: (BuildContext context) =>
+                      CupertinoLinearActivityIndicator(progress: _progress),
+                ),
+              ],
+            ),
+            _ComparisonSection(
+              title: 'Checkbox and radio (macOS only)',
+              footer:
+                  'UIKit has no checkbox or radio control, so on iOS both '
+                  'columns are identical. On macOS the native column is a real '
+                  'NSButton. The radio is display-only: RawRadio still owns '
+                  'selection, so group behaviour is unchanged.',
+              rows: <_ComparisonRow>[
+                _ComparisonRow(
+                  label: 'Checkbox',
+                  build: (BuildContext context) => CupertinoCheckbox(
+                    value: _checkbox,
+                    onChanged: (bool? value) => setState(() => _checkbox = value),
+                  ),
+                ),
+                _ComparisonRow(
+                  label: 'Tristate',
+                  build: (BuildContext context) => CupertinoCheckbox(
+                    value: _tristateCheckbox,
+                    tristate: true,
+                    onChanged: (bool? value) => setState(() => _tristateCheckbox = value),
+                  ),
+                ),
+                _ComparisonRow(
+                  label: 'Radio group',
+                  build: (BuildContext context) => RadioGroup<String>(
+                    groupValue: _radio,
+                    onChanged: (String? value) =>
+                        setState(() => _radio = value ?? _radio),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        CupertinoRadio<String>(value: 'a'),
+                        SizedBox(width: 8),
+                        CupertinoRadio<String>(value: 'b'),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -199,11 +307,19 @@ class _SettingsSection extends StatelessWidget {
 typedef _RowBuilder = Widget Function(BuildContext context);
 
 class _ComparisonRow {
-  const _ComparisonRow({required this.label, required this.build, this.note});
+  const _ComparisonRow({
+    required this.label,
+    required this.build,
+    this.note,
+    this.wide = false,
+  });
 
   final String label;
   final _RowBuilder build;
   final String? note;
+
+  /// Whether the control needs the full row width rather than a trailing slot.
+  final bool wide;
 }
 
 /// Renders each row twice: once with the native backend left to its default,
@@ -235,23 +351,54 @@ class _ComparisonSection extends StatelessWidget {
           ),
         ),
         for (final _ComparisonRow row in rows)
-          CupertinoListTile.notched(
-            title: Text(row.label),
-            subtitle: row.note == null ? null : Text(row.note!),
-            trailing: SizedBox(
-              width: 160,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+          if (row.wide)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Builder(builder: row.build),
-                  CupertinoNativeRendering(
-                    mode: CupertinoNativeRenderingMode.never,
-                    child: Builder(builder: row.build),
+                  Text(row.label),
+                  if (row.note != null)
+                    Text(row.note!, style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: <Widget>[
+                      const SizedBox(width: 48, child: Text('native')),
+                      Expanded(child: Builder(builder: row.build)),
+                    ],
+                  ),
+                  Row(
+                    children: <Widget>[
+                      const SizedBox(width: 48, child: Text('dart')),
+                      Expanded(
+                        child: CupertinoNativeRendering(
+                          mode: CupertinoNativeRenderingMode.never,
+                          child: Builder(builder: row.build),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
+            )
+          else
+            CupertinoListTile.notched(
+              title: Text(row.label),
+              subtitle: row.note == null ? null : Text(row.note!),
+              trailing: SizedBox(
+                width: 160,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: <Widget>[
+                    Builder(builder: row.build),
+                    CupertinoNativeRendering(
+                      mode: CupertinoNativeRenderingMode.never,
+                      child: Builder(builder: row.build),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
       ],
     );
   }

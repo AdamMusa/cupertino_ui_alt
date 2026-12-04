@@ -1,31 +1,38 @@
-## 0.1.0
+## 0.2.0-dev
 
-Native theme/trait bridge over FFI (`cupertino_ui_alt_is_dark_mode`,
-`cupertino_ui_alt_system_tint_color`, `cupertino_ui_alt_text_scale_factor`,
-`cupertino_ui_alt_trigger_haptic`), on iOS (UIKit) and macOS (AppKit).
+Rebased the package on a fork of `cupertino_ui` 1.1.7 and gave it a native
+rendering layer. This replaces the previous 0.1.0 surface entirely.
 
-Native-rendered (Platform View) widgets:
-- `ElevatedButton`, `TextButton`, `OutlinedButton`, `IconButton`,
-  `FloatingActionButton`, `SegmentedButton`
-- `Switch`, `Checkbox`, `Radio`, `Slider`, `TextField`, `SearchBar`
-- `CircularProgressIndicator`, `LinearProgressIndicator`
-- `showDatePicker`, `showTimePicker` (native UIDatePicker/NSDatePicker)
+### Breaking
 
-Composited (Dart-painted, native-themed) widgets:
-- `Scaffold` (+ `drawer`/`Scaffold.of`), `AppBar`, `Card`, `ListTile`,
-  `Divider`, `Drawer`, `ExpansionTile`, `ExpansionPanel`/
-  `ExpansionPanelList`, `Stepper`, `NavigationRail`
-- `SwitchListTile`, `CheckboxListTile`, `RadioListTile`
-- `AlertDialog` + `showDialog`, `showModalBottomSheet`, `SnackBar` +
-  `showCupertinoUiAltSnackBar`, `Tooltip`, `RefreshIndicator`
-- `BottomNavigationBar`, `TabBar` (selectedIndex/onTap, not TabController),
-  `ToggleButtons`
-- `DataTable`, `Chip`, `Badge`
-- `ButtonBar`, `OverflowBar`
-- `PopupMenuButton`, `DropdownButton`, `Autocomplete`
-- `Form`, `FormField`, `TextFormField`
+The package no longer exposes Material-named widgets (`ElevatedButton`,
+`Scaffold`, `Card`, ...). It now exposes the full Cupertino API, identical to
+`package:cupertino_ui`: `CupertinoApp`, `CupertinoButton`, `CupertinoTextField`,
+`CupertinoSliverNavigationBar`, `CupertinoSheetRoute`, `CupertinoContextMenu`,
+`CupertinoMenuAnchor`, the `CupertinoLocalizations` family, and the rest.
 
-This now covers the full widget list originally scoped for Material
-parity. See README "Known limitations" for documented API deviations and
-"Unverified -- needs a Mac" for what hasn't been compiled -- nothing in
-this package has touched a real build yet.
+The 0.1.0 surface had never compiled; `flutter analyze` reported 24 errors.
+
+### Added
+
+- A fork of `cupertino_ui` 1.1.7 at upstream-identical paths, together with
+  upstream's own test suite as a parity harness: 1964 tests pass unmodified.
+- Native rendering for `CupertinoSwitch` (`UISwitch`/`NSSwitch`),
+  `CupertinoSlider` (`UISlider`/`NSSlider`), `CupertinoActivityIndicator` and
+  `CupertinoLinearActivityIndicator`
+  (`UIActivityIndicatorView`/`UIProgressView`, `NSProgressIndicator`), and
+  macOS-only `CupertinoCheckbox` and `CupertinoRadio` (`NSButton`).
+- `CupertinoNativeRendering` to pin a subtree to native or Dart rendering, and
+  `CupertinoNativeBackend` to query what has a backend where.
+- `CupertinoNativeSystem`: synchronous FFI reads of the system accent colour,
+  dark mode, Dynamic Type scale and the Reduce Motion / Reduce Transparency /
+  Increase Contrast accessibility traits, plus native haptics.
+
+### Notes
+
+- Per-instance fallback: a widget configured in a way the system control cannot
+  express keeps upstream's painter rather than losing the property.
+- The native backend is disabled under `flutter test`, which is what lets
+  upstream's suite run unmodified.
+- Goldens are not verified locally; upstream keeps its images in Skia Gold.
+  See `test/README.md`.

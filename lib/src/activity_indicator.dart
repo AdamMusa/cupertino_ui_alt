@@ -9,6 +9,11 @@ import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
 
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_activity_indicator.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
+
 const double _kDefaultIndicatorRadius = 10.0;
 
 // Extracted from iOS 13.2 Beta.
@@ -124,6 +129,19 @@ class _CupertinoActivityIndicatorState extends State<CupertinoActivityIndicator>
 
   @override
   Widget build(BuildContext context) {
+    // cupertino_ui_alt: render a real UIActivityIndicatorView/NSProgressIndicator.
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.activityIndicator,
+      fallback: NativeCupertinoActivityIndicator.fallbackReason(progress: widget.progress),
+    )) {
+      return NativeCupertinoActivityIndicator(
+        animating: widget.animating,
+        radius: widget.radius,
+        defaultRadius: _kDefaultIndicatorRadius,
+        color: widget.color ?? CupertinoDynamicColor.resolve(_kActiveTickColor, context),
+      );
+    }
     return SizedBox.square(
       dimension: widget.radius * 2,
       child: CustomPaint(
@@ -253,6 +271,22 @@ class CupertinoLinearActivityIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // cupertino_ui_alt: render a real UIProgressView/NSProgressIndicator.
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.linearActivityIndicator,
+      fallback: NativeCupertinoLinearActivityIndicator.fallbackReason(height: height),
+    )) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(minHeight: height, minWidth: double.infinity),
+        child: NativeCupertinoLinearActivityIndicator(
+          progress: progress,
+          height: height,
+          color: color ?? CupertinoColors.activeBlue,
+          trackColor: CupertinoColors.systemFill,
+        ),
+      );
+    }
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: height, minWidth: double.infinity),
       child: CustomPaint(

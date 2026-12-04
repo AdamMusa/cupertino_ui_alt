@@ -15,6 +15,11 @@ import 'colors.dart';
 import 'theme.dart';
 import 'thumb_painter.dart';
 
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_slider.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
+
 typedef _SliderValueChanged = void Function(double value, bool isFastDrag)?;
 
 // Matches the disabled visual opacity of the native iOS UISlider.
@@ -295,6 +300,31 @@ class _CupertinoSliderState extends State<CupertinoSlider> with TickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    // cupertino_ui_alt: render a real UISlider/NSSlider. Unlike the switch,
+    // every CupertinoSlider property maps onto the system control, so this
+    // never falls back on configuration -- only on platform and test mode.
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.slider,
+      fallback: nativeSliderFallbackReason(),
+    )) {
+      return Opacity(
+        opacity: widget.onChanged == null ? _kDisabledOpacity : 1.0,
+        child: NativeCupertinoSlider(
+          value: widget.value,
+          min: widget.min,
+          max: widget.max,
+          divisions: widget.divisions,
+          onChanged: widget.onChanged,
+          onChangeStart: widget.onChangeStart,
+          onChangeEnd: widget.onChangeEnd,
+          activeColor: widget.activeColor ?? CupertinoTheme.of(context).primaryColor,
+          thumbColor: widget.thumbColor,
+          height: _kSliderHeight,
+          unboundedWidth: _kSliderWidth,
+        ),
+      );
+    }
     return Opacity(
       opacity: widget.onChanged == null ? _kDisabledOpacity : 1.0,
       child: _CupertinoSliderRenderObjectWidget(

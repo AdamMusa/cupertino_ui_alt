@@ -131,12 +131,17 @@ abstract final class CupertinoNativeBackend {
 
   /// Which controls have a backend on the current platform.
   ///
+  /// The two platforms do not offer the same controls, and this is where that
+  /// is recorded.
+  ///
   /// AppKit has no wheel picker and no countdown-timer control, so
   /// [CupertinoNativeControl.picker] and
-  /// [CupertinoNativeControl.timerPicker] are iOS-only. UIKit has no radio
-  /// button, so [CupertinoNativeControl.radio] is macOS-only — `CupertinoRadio`
-  /// keeps its Flutter-painted look on iOS, which is correct: iOS apps do not
-  /// have a system radio control.
+  /// [CupertinoNativeControl.timerPicker] are iOS-only. UIKit has neither a
+  /// checkbox nor a radio button — iOS expresses both as list-row checkmarks —
+  /// so [CupertinoNativeControl.checkbox] and [CupertinoNativeControl.radio]
+  /// are macOS-only, and those widgets keep their Flutter-painted look on iOS.
+  /// That is the right answer rather than a gap: there is no system control
+  /// there to be more faithful to.
   static Set<CupertinoNativeControl> get supportedControls {
     if (kIsWeb) {
       return const <CupertinoNativeControl>{};
@@ -152,7 +157,6 @@ abstract final class CupertinoNativeBackend {
 
   static const Set<CupertinoNativeControl> _iosControls = <CupertinoNativeControl>{
     CupertinoNativeControl.switchControl,
-    CupertinoNativeControl.checkbox,
     CupertinoNativeControl.slider,
     CupertinoNativeControl.activityIndicator,
     CupertinoNativeControl.linearActivityIndicator,

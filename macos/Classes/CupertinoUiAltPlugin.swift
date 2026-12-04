@@ -21,5 +21,13 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     }
 
     register(NativeSwitchView.self, as: "cupertino_ui_alt/switch")
+    register(NativeSliderView.self, as: "cupertino_ui_alt/slider")
+    register(NativeActivityIndicatorView.self, as: "cupertino_ui_alt/activity_indicator")
+    register(
+      NativeLinearActivityIndicatorView.self,
+      as: "cupertino_ui_alt/linear_activity_indicator"
+    )
+    register(NativeCheckboxView.self, as: "cupertino_ui_alt/checkbox")
+    register(NativeRadioView.self, as: "cupertino_ui_alt/radio")
   }
 }
