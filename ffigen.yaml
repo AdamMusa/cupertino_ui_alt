@@ -1,0 +1,13 @@
+name: CupertinoUiAltBindingsGenerated
+description: >-
+  FFI bindings for cupertino_ui_alt's native bridge. The committed
+  lib/src/ffi/bindings_generated.dart is hand-maintained to match this
+  header; run `dart run ffigen` after editing the header to check it still
+  agrees, and reconcile class/function naming if ffigen's output drifts.
+output: 'lib/src/ffi/bindings_generated.dart'
+headers:
+  entry-points:
+    - 'ios/Classes/include/cupertino_ui_alt/cupertino_ui_alt.h'
+comments:
+  style: any
+  length: full
