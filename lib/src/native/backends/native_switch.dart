@@ -1,0 +1,168 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+/// @docImport '../../switch.dart';
+library;
+
+import 'package:flutter/widgets.dart';
+
+import '../native_backend.dart';
+import '../native_codec.dart';
+import '../native_control.dart';
+import '../native_view.dart';
+
+/// Renders a [CupertinoSwitch] as a real `UISwitch` (iOS) or `NSSwitch`
+/// (macOS).
+///
+/// This is not a public widget. [CupertinoSwitch] builds it in place of its own
+/// painter when [CupertinoNativeBackend.shouldRenderNatively] says so, and
+/// falls back to painting itself whenever [fallbackReason] returns non-null.
+class NativeCupertinoSwitch extends StatefulWidget {
+  /// Creates the native backing for a [CupertinoSwitch].
+  const NativeCupertinoSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    required this.size,
+    this.activeTrackColor,
+    this.inactiveTrackColor,
+    this.thumbColor,
+    this.focusNode,
+    this.onFocusChange,
+    this.autofocus = false,
+  });
+
+  /// Whether the switch is on.
+  final bool value;
+
+  /// Called when the user toggles the switch, with the value the control moved
+  /// to. Null disables the control.
+  final ValueChanged<bool>? onChanged;
+
+  /// The box the switch must occupy.
+  ///
+  /// Passed in from [CupertinoSwitch] rather than hard-coded here so the native
+  /// path keeps using upstream's metric. `UISwitch` and `NSSwitch` have smaller
+  /// intrinsic sizes than this box, and centre themselves inside it, which is
+  /// how the Flutter-painted version lays out too.
+  final Size size;
+
+  /// The track colour when on. Maps to `UISwitch.onTintColor`.
+  final Color? activeTrackColor;
+
+  /// The track colour when off. Maps to `UISwitch.tintColor`.
+  final Color? inactiveTrackColor;
+
+  /// The thumb colour. Maps to `UISwitch.thumbTintColor`.
+  final Color? thumbColor;
+
+  /// {@macro flutter.widgets.Focus.focusNode}
+  final FocusNode? focusNode;
+
+  /// Called when the switch gains or loses focus.
+  final ValueChanged<bool>? onFocusChange;
+
+  /// {@macro flutter.widgets.Focus.autofocus}
+  final bool autofocus;
+
+  /// Why this configuration cannot be rendered by a system switch, or null if
+  /// it can.
+  ///
+  /// `UISwitch` exposes exactly three colours — on-track, off-track outline and
+  /// thumb — and `NSSwitch` exposes none. Everything else a [CupertinoSwitch]
+  /// can paint has no native equivalent, so rather than silently dropping the
+  /// property, those instances keep the Flutter-painted implementation and look
+  /// exactly as they do upstream.
+  static String? fallbackReason({
+    required Object? thumbIcon,
+    required Object? activeThumbImage,
+    required Object? inactiveThumbImage,
+    required Object? trackOutlineColor,
+    required Object? trackOutlineWidth,
+    required Color? inactiveThumbColor,
+    required Color? onLabelColor,
+    required Color? offLabelColor,
+    required Color? focusColor,
+  }) {
+    return CupertinoNativeBackend.describeFallback(<String, bool>{
+      'thumbIcon has no UISwitch/NSSwitch equivalent': thumbIcon != null,
+      'activeThumbImage has no UISwitch/NSSwitch equivalent': activeThumbImage != null,
+      'inactiveThumbImage has no UISwitch/NSSwitch equivalent': inactiveThumbImage != null,
+      'trackOutlineColor has no UISwitch/NSSwitch equivalent': trackOutlineColor != null,
+      'trackOutlineWidth has no UISwitch/NSSwitch equivalent': trackOutlineWidth != null,
+      // UISwitch has a single thumbTintColor for both states.
+      'inactiveThumbColor has no UISwitch/NSSwitch equivalent': inactiveThumbColor != null,
+      // The native on/off labels appear automatically when the accessibility
+      // setting is on, but their colour is not settable.
+      'onLabelColor has no UISwitch/NSSwitch equivalent': onLabelColor != null,
+      'offLabelColor has no UISwitch/NSSwitch equivalent': offLabelColor != null,
+      'focusColor has no UISwitch/NSSwitch equivalent': focusColor != null,
+    });
+  }
+
+  @override
+  State<NativeCupertinoSwitch> createState() => _NativeCupertinoSwitchState();
+}
+
+class _NativeCupertinoSwitchState extends State<NativeCupertinoSwitch> {
+  bool _focused = false;
+
+  void _handleEvent(String event, Object? arguments) {
+    switch (event) {
+      case 'onChanged':
+        // The native control has already moved its own thumb. Report the value
+        // it moved to; CupertinoSwitch's contract is that the parent decides
+        // whether the change sticks, and the rebuild pushes the authoritative
+        // value back down.
+        if (arguments case final bool value) {
+          widget.onChanged?.call(value);
+        }
+      case 'onFocusChange':
+        if (arguments case final bool focused) {
+          widget.onFocusChange?.call(focused);
+        }
+    }
+  }
+
+  void _handleFlutterFocusChange(bool focused) {
+    if (_focused == focused) {
+      return;
+    }
+    setState(() => _focused = focused);
+    widget.onFocusChange?.call(focused);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, Object?> properties = <String, Object?>{
+      ...NativeCodec.themeProperties(context),
+      'value': widget.value,
+      'enabled': widget.onChanged != null,
+      'focused': _focused,
+      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
+      'activeTrackColor': NativeCodec.encodeColor(widget.activeTrackColor, context),
+      'inactiveTrackColor': NativeCodec.encodeColor(widget.inactiveTrackColor, context),
+      'thumbColor': NativeCodec.encodeColor(widget.thumbColor, context),
+    };
+
+    return Focus(
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      canRequestFocus: widget.onChanged != null,
+      onFocusChange: _handleFlutterFocusChange,
+      child: Semantics(
+        toggled: widget.value,
+        enabled: widget.onChanged != null,
+        child: SizedBox.fromSize(
+          size: widget.size,
+          child: NativeControlView(
+            control: CupertinoNativeControl.switchControl,
+            properties: properties,
+            onEvent: _handleEvent,
+          ),
+        ),
+      ),
+    );
+  }
+}

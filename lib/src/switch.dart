@@ -26,6 +26,11 @@ import 'colors.dart';
 import 'constants.dart';
 import 'theme.dart';
 
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_switch.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
+
 // Hand coded defaults eyeballed from an iOS simulator running iOS version 17.5.
 const double _kDisabledOpacity = 0.5;
 const double _kThumbRadius = 14.0;
@@ -716,6 +721,44 @@ class _CupertinoSwitchState extends State<CupertinoSwitch>
     if (_needsPositionAnimation) {
       _needsPositionAnimation = false;
       animateToValue();
+    }
+
+    // cupertino_ui_alt: render a real UISwitch/NSSwitch when one can express
+    // this configuration. fallbackReason() is non-null for any property a
+    // system switch has no equivalent for, and that drops through to
+    // upstream's painter below rather than silently losing the property.
+    final String? nativeFallback = NativeCupertinoSwitch.fallbackReason(
+      thumbIcon: widget.thumbIcon,
+      activeThumbImage: widget.activeThumbImage,
+      inactiveThumbImage: widget.inactiveThumbImage,
+      trackOutlineColor: widget.trackOutlineColor,
+      trackOutlineWidth: widget.trackOutlineWidth,
+      inactiveThumbColor: widget.inactiveThumbColor,
+      onLabelColor: widget.onLabelColor,
+      offLabelColor: widget.offLabelColor,
+      focusColor: widget.focusColor,
+    );
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.switchControl,
+      fallback: nativeFallback,
+    )) {
+      final CupertinoThemeData nativeTheme = CupertinoTheme.of(context);
+      return NativeCupertinoSwitch(
+        value: widget.value,
+        onChanged: onChanged,
+        size: _kSwitchSize,
+        activeTrackColor:
+            widget.activeTrackColor ??
+            ((widget.applyTheme ?? nativeTheme.applyThemeToAll)
+                ? nativeTheme.primaryColor
+                : null),
+        inactiveTrackColor: widget.inactiveTrackColor,
+        thumbColor: widget.thumbColor,
+        focusNode: widget.focusNode,
+        onFocusChange: widget.onFocusChange,
+        autofocus: widget.autofocus,
+      );
     }
 
     final CupertinoThemeData theme = CupertinoTheme.of(context);

@@ -1,0 +1,25 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import AppKit
+import FlutterMacOS
+
+/// Registers one platform-view factory per native-backed Cupertino control.
+///
+/// The view-type strings must stay in step with
+/// `CupertinoNativeControl.viewType` on the Dart side.
+public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
+  public static func register(with registrar: FlutterPluginRegistrar) {
+    let messenger = registrar.messenger
+
+    func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
+      registrar.register(
+        NativeControlViewFactory<View>(messenger: messenger, viewType: viewType),
+        withId: viewType
+      )
+    }
+
+    register(NativeSwitchView.self, as: "cupertino_ui_alt/switch")
+  }
+}

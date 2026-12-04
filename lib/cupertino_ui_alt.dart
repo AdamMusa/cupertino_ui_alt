@@ -2,9 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-/// The Flutter Cupertino Design library.
+/// The Flutter Cupertino Design library, rendered by real native controls.
 ///
 /// To use, import `package:cupertino_ui_alt/cupertino_ui_alt.dart`.
+///
+/// This library mirrors [`package:cupertino_ui`](https://pub.dev/packages/cupertino_ui)
+/// exactly: every class, constructor parameter and behaviour is the same, and
+/// upstream's own test suite runs against it unmodified. Swapping a project
+/// over is a one-line import change.
+///
+/// What differs is what reaches the screen. Where iOS or macOS has a real
+/// system control for a widget, that control is embedded instead of being
+/// painted by Flutter — a [CupertinoSwitch] is a `UISwitch` on iOS and an
+/// `NSSwitch` on macOS. Widgets with no native counterpart, and any widget
+/// configured in a way the native control cannot express, keep upstream's
+/// Flutter-painted implementation, so nothing is ever silently dropped.
+///
+/// See [CupertinoNativeBackend] for what has a native backend on which
+/// platform, and [CupertinoNativeRendering] to pin a subtree to one or the
+/// other.
 ///
 /// This library is designed for apps that run on iOS. For apps that may also
 /// run on other operating systems, we encourage use of other widgets, for
@@ -79,3 +95,10 @@ export 'src/text_selection_toolbar_button.dart';
 export 'src/text_theme.dart';
 export 'src/theme.dart';
 export 'src/thumb_painter.dart';
+
+// The native backend. These have no counterpart in package:cupertino_ui; they
+// are the only additions to its API surface.
+export 'src/native/native_backend.dart'
+    show CupertinoNativeBackend, CupertinoNativeRendering, CupertinoNativeRenderingMode;
+export 'src/native/native_control.dart' show CupertinoNativeControl;
+export 'src/native/native_system.dart' show CupertinoHapticStyle, CupertinoNativeSystem;
