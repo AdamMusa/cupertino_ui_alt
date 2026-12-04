@@ -16,3 +16,9 @@ Pods/
 *.xcworkspace
 *.xcuserstate
 .DS_Store
+
+# FVM Version Cache
+.fvm/
+# fvm
+.fvm/
+.upstream/
