@@ -12,5 +12,6 @@ public class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     registrar.register(NativeTextFieldViewFactory(messenger: messenger), withId: "cupertino_ui_alt/textfield")
     registrar.register(NativeCircularProgressViewFactory(messenger: messenger), withId: "cupertino_ui_alt/circular_progress")
     registrar.register(NativeLinearProgressViewFactory(messenger: messenger), withId: "cupertino_ui_alt/linear_progress")
+    registrar.register(NativeDatePickerViewFactory(messenger: messenger), withId: "cupertino_ui_alt/date_picker")
   }
 }

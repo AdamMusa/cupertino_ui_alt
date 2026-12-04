@@ -5,7 +5,7 @@ import '../../platform_view/native_control_view.dart';
 /// The native control (UIButton on iOS, NSButton on macOS) registered by
 /// this plugin under view type "cupertino_ui_alt/button". One native view
 /// backs all four button widgets; [variant] selects its visual style.
-enum NativeButtonVariant { elevated, text, outlined, icon }
+enum NativeButtonVariant { elevated, text, outlined, icon, fab }
 
 class NativeButton extends StatefulWidget {
   const NativeButton({

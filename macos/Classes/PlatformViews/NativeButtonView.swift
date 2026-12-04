@@ -64,6 +64,9 @@ class NativeButtonView: NSView {
     case "text", "icon":
       button.bezelStyle = .regularSquare
       button.isBordered = false
+    case "fab":
+      button.bezelStyle = .circular
+      button.isBordered = true
     default:
       break
     }

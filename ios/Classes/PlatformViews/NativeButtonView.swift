@@ -73,6 +73,11 @@ class NativeButtonView: NSObject, FlutterPlatformView {
     case "text", "icon":
       button.backgroundColor = .clear
       button.setTitleColor(.systemBlue, for: .normal)
+    case "fab":
+      button.backgroundColor = .systemBlue
+      button.setTitleColor(.white, for: .normal)
+      button.layer.cornerRadius = 28
+      button.layer.masksToBounds = true
     default:
       break
     }

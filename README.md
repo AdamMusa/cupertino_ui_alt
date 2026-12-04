@@ -30,16 +30,18 @@ design. Alias one if you need both:
 ## What's implemented
 
 **Native-rendered (Platform View)** — real UIKit/AppKit controls:
-`ElevatedButton`, `TextButton`, `OutlinedButton`, `IconButton`, `Switch`,
-`Checkbox`, `Radio`, `Slider`, `TextField`, `CircularProgressIndicator`,
-`LinearProgressIndicator`.
+`ElevatedButton`, `TextButton`, `OutlinedButton`, `IconButton`,
+`FloatingActionButton`, `Switch`, `Checkbox`, `Radio`, `Slider`,
+`TextField`, `CircularProgressIndicator`, `LinearProgressIndicator`,
+`showDatePicker`/`showTimePicker` (native `UIDatePicker`/`NSDatePicker`).
 
 **Composited** — Dart layout primitives styled from native-sourced theme
 tokens (no single native control to embed for these): `Scaffold` (with
 `drawer` + `Scaffold.of`), `AppBar`, `Card`, `ListTile`, `Divider`,
-`Drawer`, `AlertDialog` + `showDialog`, `showModalBottomSheet`, `SnackBar`
-+ `showCupertinoUiAltSnackBar`, `BottomNavigationBar`, `TabBar`,
-`DataTable`, `Chip`.
+`Drawer`, `SwitchListTile`, `CheckboxListTile`, `RadioListTile`,
+`AlertDialog` + `showDialog`, `showModalBottomSheet`, `SnackBar` +
+`showCupertinoUiAltSnackBar`, `Tooltip`, `BottomNavigationBar`, `TabBar`,
+`ToggleButtons`, `DataTable`, `Chip`.
 
 **Theming**: `CupertinoUiAltTheme` / `CupertinoUiAltThemeData` — native
 dark-mode, tint color, and Dynamic Type bridge, same consumption pattern
@@ -48,9 +50,10 @@ as `Theme.of(context)`.
 **Bonus (not a Material member)**: `triggerCupertinoUiAltHaptic` — native
 haptics via FFI, no channel hop.
 
-Not yet covered: the rest of Material's long tail (e.g. `Stepper`,
-`ExpansionPanel`, `NavigationRail`, `Autocomplete`, form-field validation
-wrappers).
+Not yet covered: `Stepper`, `ExpansionPanel`/`ExpansionTile`,
+`NavigationRail`, `Autocomplete`, `SegmentedButton` (native-rendered),
+`SearchBar`, `PopupMenuButton`/`DropdownMenu`, `Badge`, `RefreshIndicator`,
+`Form`/`FormField`/`TextFormField`, `ButtonBar`/`OverflowBar`.
 
 ## Known API deviations — read before relying on exact Material parity
 
@@ -72,6 +75,14 @@ wrappers).
   accepts it but doesn't yet swap in `NSSecureTextField`.
 - **Native-sourced text scale** only affects iOS (`UIFont.preferredFont`);
   macOS has no Dynamic Type equivalent, so it's fixed at `1.0` there.
+- **`showDatePicker`/`showTimePicker`** render a native date-wheel
+  (`UIDatePicker`/`NSDatePicker`) in a bottom sheet, not Material's
+  calendar-grid dialog — a deliberate visual choice to lean on each
+  platform's own picker idiom rather than reimplement a calendar grid.
+- **`ToggleButtons`** and `TabBar`'s underline indicator are
+  Dart-composited, not backed by `UISegmentedControl`/`NSSegmentedControl`
+  — multi-select toggle groups don't map onto a native segmented control
+  cleanly, so this was left as a styled Dart row for now.
 
 ## Unverified — needs a Mac
 
