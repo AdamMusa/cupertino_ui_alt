@@ -29,19 +29,30 @@ design. Alias one if you need both:
 
 ## What's implemented
 
+This now covers the full widget list originally scoped for Material
+parity — 90 classes across native and composited widgets. Long-tail
+Material widgets not covered by this list (e.g. `Autocomplete`'s full
+`RawAutocomplete` surface, `NavigationDrawer`, Material 3's `DropdownMenu`
+specifically, `CarouselView`) can be added the same way; nothing about
+the architecture blocks it.
+
 **Native-rendered (Platform View)** — real UIKit/AppKit controls:
 `ElevatedButton`, `TextButton`, `OutlinedButton`, `IconButton`,
-`FloatingActionButton`, `Switch`, `Checkbox`, `Radio`, `Slider`,
-`TextField`, `CircularProgressIndicator`, `LinearProgressIndicator`,
-`showDatePicker`/`showTimePicker` (native `UIDatePicker`/`NSDatePicker`).
+`FloatingActionButton`, `SegmentedButton`, `Switch`, `Checkbox`, `Radio`,
+`Slider`, `TextField`, `SearchBar`, `CircularProgressIndicator`,
+`LinearProgressIndicator`, `showDatePicker`/`showTimePicker` (native
+`UIDatePicker`/`NSDatePicker`).
 
 **Composited** — Dart layout primitives styled from native-sourced theme
 tokens (no single native control to embed for these): `Scaffold` (with
 `drawer` + `Scaffold.of`), `AppBar`, `Card`, `ListTile`, `Divider`,
-`Drawer`, `SwitchListTile`, `CheckboxListTile`, `RadioListTile`,
-`AlertDialog` + `showDialog`, `showModalBottomSheet`, `SnackBar` +
-`showCupertinoUiAltSnackBar`, `Tooltip`, `BottomNavigationBar`, `TabBar`,
-`ToggleButtons`, `DataTable`, `Chip`.
+`Drawer`, `ExpansionTile`, `ExpansionPanel`/`ExpansionPanelList`,
+`Stepper`, `NavigationRail`, `SwitchListTile`, `CheckboxListTile`,
+`RadioListTile`, `AlertDialog` + `showDialog`, `showModalBottomSheet`,
+`SnackBar` + `showCupertinoUiAltSnackBar`, `Tooltip`, `RefreshIndicator`,
+`BottomNavigationBar`, `TabBar`, `ToggleButtons`, `DataTable`, `Chip`,
+`Badge`, `ButtonBar`, `OverflowBar`, `PopupMenuButton`, `DropdownButton`,
+`Autocomplete`, `Form`, `FormField`, `TextFormField`.
 
 **Theming**: `CupertinoUiAltTheme` / `CupertinoUiAltThemeData` — native
 dark-mode, tint color, and Dynamic Type bridge, same consumption pattern
@@ -49,11 +60,6 @@ as `Theme.of(context)`.
 
 **Bonus (not a Material member)**: `triggerCupertinoUiAltHaptic` — native
 haptics via FFI, no channel hop.
-
-Not yet covered: `Stepper`, `ExpansionPanel`/`ExpansionTile`,
-`NavigationRail`, `Autocomplete`, `SegmentedButton` (native-rendered),
-`SearchBar`, `PopupMenuButton`/`DropdownMenu`, `Badge`, `RefreshIndicator`,
-`Form`/`FormField`/`TextFormField`, `ButtonBar`/`OverflowBar`.
 
 ## Known API deviations — read before relying on exact Material parity
 
@@ -82,7 +88,23 @@ Not yet covered: `Stepper`, `ExpansionPanel`/`ExpansionTile`,
 - **`ToggleButtons`** and `TabBar`'s underline indicator are
   Dart-composited, not backed by `UISegmentedControl`/`NSSegmentedControl`
   — multi-select toggle groups don't map onto a native segmented control
-  cleanly, so this was left as a styled Dart row for now.
+  cleanly, so this was left as a styled Dart row for now. `SegmentedButton`
+  *is* native, but single-select only (see below).
+- **`SegmentedButton`** only supports a single selected value — native
+  `UISegmentedControl`/`NSSegmentedControl` are single-select controls, so
+  Material's multi-select mode isn't representable here.
+- **`Autocomplete`** covers the common `optionsBuilder`/`onSelected` path
+  only; Material's `RawAutocomplete`-based keyboard navigation and custom
+  `optionsViewBuilder` aren't implemented.
+- **`RefreshIndicator`** detects overscroll via `NotificationListener` (the
+  same mechanism Material's own version uses internally — there's no
+  native pull-to-refresh to embed either) but skips the drag-distance arc
+  animation; it just shows/hides a spinner.
+- **`ExpansionPanelList`**, **`Stepper`** (`type: horizontal`), and
+  **`ButtonBar`/`OverflowBar`**'s overflow-to-column behavior are
+  simplified: no expand/collapse animation on the panel list, no
+  horizontal stepper layout, no automatic column fallback on narrow
+  widths.
 
 ## Unverified — needs a Mac
 

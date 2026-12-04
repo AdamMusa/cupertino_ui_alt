@@ -13,5 +13,7 @@ public class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     registrar.register(NativeCircularProgressViewFactory(messenger: messenger), withId: "cupertino_ui_alt/circular_progress")
     registrar.register(NativeLinearProgressViewFactory(messenger: messenger), withId: "cupertino_ui_alt/linear_progress")
     registrar.register(NativeDatePickerViewFactory(messenger: messenger), withId: "cupertino_ui_alt/date_picker")
+    registrar.register(NativeSegmentedControlViewFactory(messenger: messenger), withId: "cupertino_ui_alt/segmented_control")
+    registrar.register(NativeSearchBarViewFactory(messenger: messenger), withId: "cupertino_ui_alt/search_bar")
   }
 }

@@ -6,21 +6,26 @@ Native theme/trait bridge over FFI (`cupertino_ui_alt_is_dark_mode`,
 
 Native-rendered (Platform View) widgets:
 - `ElevatedButton`, `TextButton`, `OutlinedButton`, `IconButton`,
-  `FloatingActionButton`
-- `Switch`, `Checkbox`, `Radio`, `Slider`, `TextField`
+  `FloatingActionButton`, `SegmentedButton`
+- `Switch`, `Checkbox`, `Radio`, `Slider`, `TextField`, `SearchBar`
 - `CircularProgressIndicator`, `LinearProgressIndicator`
 - `showDatePicker`, `showTimePicker` (native UIDatePicker/NSDatePicker)
 
 Composited (Dart-painted, native-themed) widgets:
 - `Scaffold` (+ `drawer`/`Scaffold.of`), `AppBar`, `Card`, `ListTile`,
-  `Divider`, `Drawer`
+  `Divider`, `Drawer`, `ExpansionTile`, `ExpansionPanel`/
+  `ExpansionPanelList`, `Stepper`, `NavigationRail`
 - `SwitchListTile`, `CheckboxListTile`, `RadioListTile`
 - `AlertDialog` + `showDialog`, `showModalBottomSheet`, `SnackBar` +
-  `showCupertinoUiAltSnackBar`, `Tooltip`
+  `showCupertinoUiAltSnackBar`, `Tooltip`, `RefreshIndicator`
 - `BottomNavigationBar`, `TabBar` (selectedIndex/onTap, not TabController),
   `ToggleButtons`
-- `DataTable`, `Chip`
+- `DataTable`, `Chip`, `Badge`
+- `ButtonBar`, `OverflowBar`
+- `PopupMenuButton`, `DropdownButton`, `Autocomplete`
+- `Form`, `FormField`, `TextFormField`
 
-See README "Known limitations" for documented API deviations (`TabBar`,
-`SnackBar`, tristate `Checkbox`, `ButtonStyle`, date/time picker visual
-idiom) and "Unverified -- needs a Mac" for what hasn't been compiled.
+This now covers the full widget list originally scoped for Material
+parity. See README "Known limitations" for documented API deviations and
+"Unverified -- needs a Mac" for what hasn't been compiled -- nothing in
+this package has touched a real build yet.
