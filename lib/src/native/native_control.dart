@@ -146,6 +146,33 @@ enum CupertinoNativeControl {
   /// [CupertinoButton] -> `UIButton` / `NSButton`.
   button('cupertino_ui_alt/button'),
 
+  /// [CupertinoStepper] -> `UIStepper` / `NSStepper`.
+  stepper('cupertino_ui_alt/stepper'),
+
+  /// [CupertinoPageControl] -> `UIPageControl`.
+  ///
+  /// iOS only. AppKit has no page control: a Mac does not page through
+  /// content with dots, so there is nothing to embed, and the widget keeps
+  /// its Flutter-painted dots there.
+  pageControl('cupertino_ui_alt/page_control'),
+
+  /// [CupertinoColorWell] -> `UIColorWell` / `NSColorWell`.
+  ///
+  /// The well is the control; the picker it opens is the system's own
+  /// (`UIColorPickerViewController`, `NSColorPanel`) and this package never
+  /// draws it.
+  colorWell('cupertino_ui_alt/color_well'),
+
+  /// [CupertinoPopUpButton] -> `NSPopUpButton`, and on iOS a `UIButton`
+  /// carrying a real `UIMenu`.
+  ///
+  /// This is the one place UIKit will give this package a system menu. #21
+  /// established that UIKit cannot pop a menu up at a *rectangle*, which is
+  /// why [CupertinoMenuAnchor] keeps its painted menu on iOS — but a menu
+  /// belongs to a *control*, and `showsMenuAsPrimaryAction` on a `UIButton`
+  /// presents a genuine `UIMenu`.
+  popUpButton('cupertino_ui_alt/pop_up_button'),
+
   /// [CupertinoComboButton] -> `NSComboButton`.
   ///
   /// macOS 13 and later, and macOS only. A split button is a primary action

@@ -106,6 +106,10 @@ Beyond what `cupertino_ui` defines:
 
 | Widget | iOS | macOS |
 |---|---|---|
+| `CupertinoStepper` | `UIStepper` | `NSStepper` |
+| `CupertinoPageControl` | `UIPageControl` | — |
+| `CupertinoColorWell` | `UIColorWell` | `NSColorWell` |
+| `CupertinoPopUpButton` | `UIButton` + `UIMenu` | `NSPopUpButton` |
 | `CupertinoComboButton` | — (composed) | `NSComboButton` (macOS 13+) |
 
 The gaps are not missing work. **UIKit has no checkbox and no radio control** —
@@ -114,6 +118,19 @@ upstream's painting on iOS. Dressing a `UIButton` up with a checkmark image
 would be a Flutter-painted checkbox wearing a native class name. In the other
 direction, **AppKit has no bottom tab bar**: a Mac app puts that navigation in
 a toolbar or a sidebar, so `CupertinoTabBar` stays painted there.
+
+`CupertinoPopUpButton` is the one place UIKit will hand this package a system
+menu. A menu cannot be popped up at a *rectangle*, which is why
+`CupertinoMenuAnchor` keeps its painted menu on iOS — but a menu belongs to a
+*control*, and a `UIButton` with `showsMenuAsPrimaryAction` presents a genuine
+`UIMenu`, SF Symbols and selection checkmark included.
+
+`CupertinoPageControl` is iOS only for the same reason `CupertinoTabBar` is: a
+Mac does not page through content with dots, so AppKit has no control to
+embed. Note that both the system control and the painted dots default to
+**white** — a page control is meant to sit over content, so on a white
+background it is very nearly invisible. That is UIKit's own behaviour; pass
+`dotColor` and `currentDotColor` to put it on a light surface.
 
 `CupertinoComboButton` has no upstream counterpart: a split button is a
 primary action *and* a menu, and `cupertino_ui` has no widget for one. UIKit

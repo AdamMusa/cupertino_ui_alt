@@ -199,6 +199,19 @@ class _GalleryPageState extends State<GalleryPage> {
   final TextEditingController _search = TextEditingController();
   String _lastAnswer = 'none yet';
   String _lastCombo = 'none yet';
+  double _stepper = 4;
+  int _page = 1;
+  Color _wellColor = const Color(0xFF34C759);
+  int _popUpIndex = 1;
+
+  /// Rows for the pop-up and pull-down buttons. No callbacks: a pop-up
+  /// button reports the chosen row through `onSelected`, which is the whole
+  /// point of it.
+  static const List<CupertinoNativeMenuItem> _popUpItems = <CupertinoNativeMenuItem>[
+    CupertinoNativeMenuItem(title: 'Name', symbol: 'textformat'),
+    CupertinoNativeMenuItem(title: 'Date Modified', symbol: 'calendar'),
+    CupertinoNativeMenuItem(title: 'Size', symbol: 'doc'),
+  ];
 
   /// The same rows for both combo buttons, so the two styles differ only in
   /// how they present them.
@@ -555,6 +568,75 @@ class _GalleryPageState extends State<GalleryPage> {
                   wide: true,
                   build: (BuildContext context) =>
                       CupertinoSearchTextField(controller: _search),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Beyond cupertino_ui',
+              footer:
+                  'Four controls the Cupertino widget set has no name for. '
+                  'The stepper and the colour well are on both platforms; the '
+                  'page control is iOS only, because a Mac does not page '
+                  'through content with dots and AppKit has no control to '
+                  'embed. The pop-up button is the one place UIKit will hand '
+                  'this package a system menu: a menu cannot be popped at a '
+                  'rectangle, which is why CupertinoMenuAnchor stays painted '
+                  'on iOS, but a UIButton with showsMenuAsPrimaryAction '
+                  'presents a genuine UIMenu.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Stepper',
+                  note: 'UIStepper / NSStepper. Value: ${_stepper.toInt()}',
+                  build: (BuildContext context) => CupertinoStepper(
+                    value: _stepper,
+                    min: 0,
+                    max: 10,
+                    onChanged: (double value) => setState(() => _stepper = value),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Page control',
+                  note:
+                      'UIPageControl. Page ${_page + 1} of 5. The dots are '
+                      'tinted here because UIKit\u2019s own defaults are '
+                      'white \u2014 a page control is meant to sit over '
+                      'content, not on a white row.',
+                  build: (BuildContext context) => CupertinoPageControl(
+                    count: 5,
+                    page: _page,
+                    dotColor: CupertinoColors.systemGrey3.resolveFrom(context),
+                    currentDotColor: CupertinoColors.activeBlue.resolveFrom(context),
+                    onPageChanged: (int page) => setState(() => _page = page),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Colour well',
+                  note: 'UIColorWell / NSColorWell opens the system picker.',
+                  build: (BuildContext context) => CupertinoColorWell(
+                    color: _wellColor,
+                    title: 'Accent',
+                    onChanged: (Color color) => setState(() => _wellColor = color),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Pop-up button',
+                  note: 'NSPopUpButton / UIButton + UIMenu.',
+                  build: (BuildContext context) => CupertinoPopUpButton(
+                    items: _popUpItems,
+                    selectedIndex: _popUpIndex,
+                    onSelected: (int index) => setState(() => _popUpIndex = index),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Pull-down',
+                  note: 'The same control under a fixed title.',
+                  build: (BuildContext context) => CupertinoPopUpButton(
+                    title: 'Sort',
+                    icon: CupertinoIcons.sort_down,
+                    pullsDown: true,
+                    items: _popUpItems,
+                    onSelected: (int index) => setState(() => _popUpIndex = index),
+                  ),
                 ),
               ],
             ),

@@ -60,14 +60,23 @@ class CupertinoNativeMenuItem {
   final bool isSeparator;
 
   /// This row as the native side reads it. The callback does not travel.
-  NativeMenuItem toNative() {
+  ///
+  /// A row with nowhere to send its choice arrives disabled, because choosing
+  /// it could not do anything. Where that choice can go depends on the control
+  /// that owns the menu, so [reportsSelection] says which kind this is: false
+  /// for a menu whose only sink is the row's own [onPressed]
+  /// — `CupertinoMenuAnchor`, `CupertinoComboButton` — and true for a control
+  /// that reports the chosen row itself, as `CupertinoPopUpButton` does
+  /// through its `onSelected`. There a row carrying no callback is still a row
+  /// the user can choose.
+  NativeMenuItem toNative({bool reportsSelection = false}) {
     return NativeMenuItem(
       separator: isSeparator,
       title: title,
       subtitle: subtitle,
       symbol: symbol,
       destructive: destructive,
-      enabled: enabled && (onPressed != null || isSeparator),
+      enabled: enabled && (isSeparator || onPressed != null || reportsSelection),
     );
   }
 }
