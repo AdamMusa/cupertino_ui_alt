@@ -586,58 +586,88 @@ class _GalleryPageState extends State<GalleryPage> {
                 ),
               ],
             ),
-            _ShowcaseSection(
-              title: 'Text fields',
-              footer:
-                  'A real UITextField on iOS and a real NSTextField on macOS. '
-                  'The system field owns the caret, the selection, the edit '
-                  'menu, dictation and the password manager\'s AutoFill sheet; '
-                  'the TextEditingController and the FocusNode stay exactly '
-                  'what they are upstream. A field with inputFormatters keeps '
-                  "upstream's EditableText, because UITextField accepts or "
-                  'rejects an edit synchronously and nothing can run Dart '
-                  'there.',
-              rows: <_ShowcaseRow>[
-                _ShowcaseRow(
-                  label: 'Rounded',
-                  wide: true,
-                  build: (BuildContext context) => CupertinoTextField(
-                    controller: _text,
-                    placeholder: 'Name',
-                    clearButtonMode: OverlayVisibilityMode.editing,
-                    autofillHints: const <String>[AutofillHints.name],
-                  ),
+            // The one place in this app with a bar above the keyboard. On
+            // iOS it is a real UIToolbar set as the focused UITextField's
+            // inputAccessoryView, which is why it moves with the keyboard in
+            // the keyboard's own curve rather than a frame behind it. The
+            // field with inputFormatters below keeps upstream's painted
+            // implementation and gets the composed bar instead -- same items,
+            // same presses, positioned above the keyboard by Flutter.
+            CupertinoKeyboardAccessory(
+              items: <CupertinoToolbarItem>[
+                CupertinoToolbarItem(
+                  icon: CupertinoIcons.chevron_up,
+                  onPressed: () => FocusManager.instance.primaryFocus?.previousFocus(),
                 ),
-                _ShowcaseRow(
-                  label: 'Password',
-                  note: 'textContentType is what offers the AutoFill sheet.',
-                  wide: true,
-                  build: (BuildContext context) => CupertinoTextField(
-                    controller: _password,
-                    placeholder: 'Password',
-                    obscureText: true,
-                    autofillHints: const <String>[AutofillHints.password],
-                  ),
+                CupertinoToolbarItem(
+                  icon: CupertinoIcons.chevron_down,
+                  onPressed: () => FocusManager.instance.primaryFocus?.nextFocus(),
                 ),
-                _ShowcaseRow(
-                  label: 'Search',
-                  note: 'UISearchTextField / NSSearchField.',
-                  wide: true,
-                  build: (BuildContext context) =>
-                      CupertinoSearchTextField(controller: _search),
-                ),
-                _ShowcaseRow(
-                  label: 'Search, tinted',
-                  note: 'Painted. A system search field draws its own box and '
-                      'reads no colour of yours, so a backgroundColor keeps '
-                      'the Flutter painter rather than being dropped.',
-                  wide: true,
-                  build: (BuildContext context) => CupertinoSearchTextField(
-                    controller: _tintedSearch,
-                    backgroundColor: CupertinoColors.systemYellow.withValues(alpha: 0.35),
-                  ),
+                const CupertinoToolbarItem.flexibleSpace(),
+                CupertinoToolbarItem(
+                  label: 'Done',
+                  style: CupertinoToolbarItemStyle.done,
+                  onPressed: () => FocusManager.instance.primaryFocus?.unfocus(),
                 ),
               ],
+              child: _ShowcaseSection(
+                  title: 'Text fields',
+                  footer:
+                      'A real UITextField on iOS and a real NSTextField on macOS. '
+                      'The system field owns the caret, the selection, the edit '
+                      'menu, dictation and the password manager\'s AutoFill sheet; '
+                      'the TextEditingController and the FocusNode stay exactly '
+                      'what they are upstream. A field with inputFormatters keeps '
+                      "upstream's EditableText, because UITextField accepts or "
+                      'rejects an edit synchronously and nothing can run Dart '
+                      'there. The bar above the keyboard is this section\'s '
+                      'CupertinoKeyboardAccessory: a real UIToolbar set as the '
+                      'focused field\'s inputAccessoryView, which is why it moves '
+                      'in the keyboard\'s own animation rather than a frame '
+                      'behind it. Previous and Next work because the FocusNode of '
+                      'a native field is in the focus tree.',
+                  rows: <_ShowcaseRow>[
+                    _ShowcaseRow(
+                      label: 'Rounded',
+                      wide: true,
+                      build: (BuildContext context) => CupertinoTextField(
+                        controller: _text,
+                        placeholder: 'Name',
+                        clearButtonMode: OverlayVisibilityMode.editing,
+                        autofillHints: const <String>[AutofillHints.name],
+                      ),
+                    ),
+                    _ShowcaseRow(
+                      label: 'Password',
+                      note: 'textContentType is what offers the AutoFill sheet.',
+                      wide: true,
+                      build: (BuildContext context) => CupertinoTextField(
+                        controller: _password,
+                        placeholder: 'Password',
+                        obscureText: true,
+                        autofillHints: const <String>[AutofillHints.password],
+                      ),
+                    ),
+                    _ShowcaseRow(
+                      label: 'Search',
+                      note: 'UISearchTextField / NSSearchField.',
+                      wide: true,
+                      build: (BuildContext context) =>
+                          CupertinoSearchTextField(controller: _search),
+                    ),
+                    _ShowcaseRow(
+                      label: 'Search, tinted',
+                      note: 'Painted. A system search field draws its own box and '
+                          'reads no colour of yours, so a backgroundColor keeps '
+                          'the Flutter painter rather than being dropped.',
+                      wide: true,
+                      build: (BuildContext context) => CupertinoSearchTextField(
+                        controller: _tintedSearch,
+                        backgroundColor: CupertinoColors.systemYellow.withValues(alpha: 0.35),
+                      ),
+                    ),
+                  ],
+                ),
             ),
             _ShowcaseSection(
               title: 'Beyond cupertino_ui',

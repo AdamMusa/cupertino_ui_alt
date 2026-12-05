@@ -74,6 +74,42 @@ class NativeCupertinoToolbar extends StatefulWidget {
     });
   }
 
+  /// One slot as the native side reads it.
+  ///
+  /// A spacer carries nothing but its kind and, for a fixed space, its width:
+  /// leaving the rest null is what tells the native side this slot has no
+  /// title, no image and no enabled state of its own.
+  ///
+  /// Static and public because the bar above the keyboard is the same bar:
+  /// `CupertinoKeyboardAccessory` sends its items through here so that an
+  /// accessory item and a toolbar item cannot be encoded two different ways.
+  /// The platform views build a `UIBarButtonItem` from either with one piece of
+  /// Swift, for the same reason.
+  static NativeToolbarItem slot(CupertinoToolbarItem item) {
+    switch (item.kind) {
+      case CupertinoToolbarItemKind.flexibleSpace:
+        return NativeToolbarItem(kind: NativeToolbarItemKind.flexibleSpace);
+      case CupertinoToolbarItemKind.fixedSpace:
+        return NativeToolbarItem(
+          kind: NativeToolbarItemKind.fixedSpace,
+          width: item.width,
+        );
+      case CupertinoToolbarItemKind.button:
+        return NativeToolbarItem(
+          kind: NativeToolbarItemKind.button,
+          title: item.label,
+          symbol: CupertinoSfSymbols.nameFor(item.icon),
+          style: switch (item.style) {
+            CupertinoToolbarItemStyle.plain => NativeToolbarItemStyle.plain,
+            CupertinoToolbarItemStyle.done => NativeToolbarItemStyle.done,
+          },
+          // A null callback disables the item, which is where `isEnabled`
+          // lives: `UIToolbar` has none of its own.
+          enabled: item.onPressed != null,
+        );
+    }
+  }
+
   @override
   State<NativeCupertinoToolbar> createState() => _NativeCupertinoToolbarState();
 }
@@ -105,43 +141,13 @@ class _NativeCupertinoToolbarState extends State<NativeCupertinoToolbar> impleme
     item.onPressed?.call();
   }
 
-  /// The slots as the native side reads them.
-  ///
-  /// A spacer carries nothing but its kind and, for a fixed space, its width:
-  /// leaving the rest null is what tells the native side this slot has no
-  /// title, no image and no enabled state of its own.
-  NativeToolbarItem _slot(CupertinoToolbarItem item) {
-    switch (item.kind) {
-      case CupertinoToolbarItemKind.flexibleSpace:
-        return NativeToolbarItem(kind: NativeToolbarItemKind.flexibleSpace);
-      case CupertinoToolbarItemKind.fixedSpace:
-        return NativeToolbarItem(
-          kind: NativeToolbarItemKind.fixedSpace,
-          width: item.width,
-        );
-      case CupertinoToolbarItemKind.button:
-        return NativeToolbarItem(
-          kind: NativeToolbarItemKind.button,
-          title: item.label,
-          symbol: CupertinoSfSymbols.nameFor(item.icon),
-          style: switch (item.style) {
-            CupertinoToolbarItemStyle.plain => NativeToolbarItemStyle.plain,
-            CupertinoToolbarItemStyle.done => NativeToolbarItemStyle.done,
-          },
-          // A null callback disables the item, which is where `isEnabled`
-          // lives: `UIToolbar` has none of its own.
-          enabled: item.onPressed != null,
-        );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final ToolbarProperties properties = ToolbarProperties(
       theme: NativeCodec.theme(context),
       textDirection: NativeCodec.textDirection(Directionality.of(context)),
       items: <NativeToolbarItem>[
-        for (final CupertinoToolbarItem item in widget.items) _slot(item),
+        for (final CupertinoToolbarItem item in widget.items) NativeCupertinoToolbar.slot(item),
       ],
       translucent: widget.translucent,
       tintColor: NativeCodec.encodeColor(widget.itemColor, context),

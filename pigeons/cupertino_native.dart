@@ -1834,6 +1834,8 @@ class TextFieldProperties {
     this.textDirection,
     this.text,
     this.textRevision,
+    this.inputAccessoryItems,
+    this.inputAccessoryTintColor,
     this.selectionStart,
     this.selectionEnd,
     this.placeholder,
@@ -1889,6 +1891,25 @@ class TextFieldProperties {
   /// this package does; the platform views treat a null as "apply it", so an
   /// untracked push behaves as it did before this field existed.
   int? textRevision;
+
+  /// The bar to put above the keyboard, as `inputAccessoryView`.
+  ///
+  /// The same slots a `CupertinoToolbar` takes, because the bar above an iOS
+  /// keyboard is a `UIToolbar` -- that is what `inputAccessoryView` is nearly
+  /// always set to, and the one this package already knows how to build.
+  ///
+  /// Null is the ordinary case: no bar. An empty list is not the same thing and
+  /// is refused on the Dart side rather than sent, because a `UIToolbar` with
+  /// no items is a visible empty bar above the keyboard, not the absence of
+  /// one.
+  ///
+  /// macOS reads this and does nothing with it: there is no keyboard for a bar
+  /// to sit above, and a Mac form puts the same affordances in the window. The
+  /// Dart side never sends it there.
+  List<NativeToolbarItem>? inputAccessoryItems;
+
+  /// `UIToolbar.tintColor` for the accessory bar, if one is set.
+  int? inputAccessoryTintColor;
 
   /// The selection, in UTF-16 code units. Both ends are always sent together
   /// and are the caret position when they are equal.
@@ -1995,6 +2016,11 @@ abstract class TextFieldEvents {
   /// Flutter `GestureDetector`, because the tap lands on the native field and
   /// never reaches Flutter's gesture arena.
   void onTap();
+
+  /// An item in the keyboard accessory bar was tapped, by its index in
+  /// `inputAccessoryItems`. Spacers are counted and never report, exactly as
+  /// [ToolbarEvents.onItemPressed] counts them.
+  void onAccessoryItemPressed(int index);
 
   /// First-responder status changed.
   ///

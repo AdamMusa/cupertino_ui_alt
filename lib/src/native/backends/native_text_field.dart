@@ -19,6 +19,13 @@ import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_measured_view.dart';
 import '../native_view.dart';
+// For the bar above the keyboard, which a focused field carries as its own
+// `inputAccessoryView` rather than as a widget of its own. Its items are a
+// toolbar's items, encoded by the toolbar's own backend so that an accessory
+// item and a toolbar item cannot reach UIKit two different ways.
+import '../cupertino_keyboard_accessory.dart';
+import '../cupertino_toolbar.dart' show CupertinoToolbarItem;
+import 'native_toolbar.dart' show NativeCupertinoToolbar;
 // For CupertinoSearchTextField's own default itemColor, which
 // searchFallbackReason compares against. The fork's CupertinoColors is the one
 // the widget's default is written in, so this is the class the comparison has
@@ -581,6 +588,17 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
   /// #76 and [TextFieldProperties.textRevision].
   int _textRevision = 0;
 
+  /// The accessory bar this field has been given to carry, if any.
+  ///
+  /// Read in [build], because it is an inherited dependency, and kept so that
+  /// [_handleFocusChanged] can claim and release it without a rebuild. Null
+  /// where there is no [CupertinoKeyboardAccessory] above this field, and on
+  /// AppKit, where there is no keyboard for a bar to sit above.
+  CupertinoKeyboardAccessoryHandle? _accessory;
+
+  /// Whether this field is the one drawing the accessory bar right now.
+  bool _claimed = false;
+
   @override
   void initState() {
     super.initState();
@@ -603,6 +621,7 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
 
   @override
   void dispose() {
+    _releaseAccessory();
     widget.controller.removeListener(_handleControllerChanged);
     widget.focusNode.removeListener(_handleFocusChanged);
     super.dispose();
@@ -616,6 +635,9 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
     // was already holding focus when it was built — is honoured here.
     if (widget.autofocus || widget.focusNode.hasFocus) {
       api.focus();
+      // A field built already focused never gets a focus *change*, so the bar
+      // has to be claimed here too.
+      _claimAccessory();
     }
     return api.setProperties;
   }
@@ -648,9 +670,35 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
   void _handleFocusChanged() {
     if (widget.focusNode.hasFocus) {
       _api?.focus();
+      _claimAccessory();
     } else {
       _api?.unfocus();
+      _releaseAccessory();
     }
+  }
+
+  /// Takes the accessory bar, so [CupertinoKeyboardAccessory] stops composing
+  /// one: this field's `inputAccessoryView` is a real `UIToolbar` and UIKit is
+  /// drawing it above the keyboard.
+  void _claimAccessory() {
+    final CupertinoKeyboardAccessoryHandle? accessory = _accessory;
+    if (accessory == null || _claimed) {
+      return;
+    }
+    _claimed = true;
+    accessory.claim(this);
+  }
+
+  /// Gives the bar back. Called on losing focus and on the way out, and it has
+  /// to be both: a field disposed while focused would otherwise leave the
+  /// composed bar suppressed with nothing drawing one.
+  void _releaseAccessory() {
+    final CupertinoKeyboardAccessoryHandle? accessory = _accessory;
+    if (accessory == null || !_claimed) {
+      return;
+    }
+    _claimed = false;
+    accessory.release(this);
   }
 
   @override
@@ -689,6 +737,14 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
   }
 
   @override
+  void onAccessoryItemPressed(int index) {
+    // Routed through the handle rather than read out of a local copy of the
+    // items, so the range check and the "spacers never report" rule live in one
+    // place, shared with the composed bar.
+    _accessory?.pressed(index);
+  }
+
+  @override
   void onFocusChange(bool focused) {
     if (focused && !widget.focusNode.hasFocus) {
       widget.focusNode.requestFocus();
@@ -699,6 +755,23 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
 
   @override
   Widget build(BuildContext context) {
+    // AppKit has no keyboard for a bar to sit above, so the properties are not
+    // sent there and nothing is claimed; `CupertinoKeyboardAccessory` composes
+    // nothing on a Mac either, because the window inset is always zero. The
+    // platform views read the two properties and ignore them, which is belt
+    // and braces for exactly this.
+    final CupertinoKeyboardAccessoryHandle? accessory = CupertinoNativeBackend.isAppKit
+        ? null
+        : CupertinoKeyboardAccessory.maybeOf(context);
+    if (accessory != _accessory) {
+      // The subtree moved under a different bar, or out from under one. Give
+      // the old one back before taking the new.
+      _releaseAccessory();
+      _accessory = accessory;
+      if (widget.focusNode.hasFocus) {
+        _claimAccessory();
+      }
+    }
     final TextEditingValue value = widget.controller.value;
     final Brightness? keyboardAppearance = widget.keyboardAppearance;
     final TextFieldProperties properties = TextFieldProperties(
@@ -706,6 +779,15 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
       textDirection: NativeCodec.textDirection(Directionality.of(context)),
       text: value.text,
       textRevision: _textRevision,
+      inputAccessoryItems: accessory == null
+          ? null
+          : <NativeToolbarItem>[
+              for (final CupertinoToolbarItem item in accessory.items)
+                NativeCupertinoToolbar.slot(item),
+            ],
+      inputAccessoryTintColor: accessory == null
+          ? null
+          : NativeCodec.encodeColor(accessory.itemColor, context),
       selectionStart: value.selection.isValid ? value.selection.start : value.text.length,
       selectionEnd: value.selection.isValid ? value.selection.end : value.text.length,
       placeholder: widget.placeholder,

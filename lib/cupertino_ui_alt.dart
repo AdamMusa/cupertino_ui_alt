@@ -113,6 +113,8 @@ export 'src/native/cupertino_file_picker.dart'
     show CupertinoFilePicker, CupertinoFilePickerPath;
 export 'src/native/cupertino_font_picker.dart'
     show CupertinoFontPicker, CupertinoFontPickerHandle, CupertinoFontSelection;
+export 'src/native/cupertino_keyboard_accessory.dart'
+    show CupertinoKeyboardAccessory, CupertinoKeyboardAccessoryHandle;
 export 'src/native/cupertino_level_indicator.dart'
     show
         CupertinoLevelIndicator,

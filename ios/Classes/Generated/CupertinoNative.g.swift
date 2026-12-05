@@ -2931,6 +2931,23 @@ struct TextFieldProperties: Hashable {
   /// this package does; the platform views treat a null as "apply it", so an
   /// untracked push behaves as it did before this field existed.
   var textRevision: Int64? = nil
+  /// The bar to put above the keyboard, as `inputAccessoryView`.
+  ///
+  /// The same slots a `CupertinoToolbar` takes, because the bar above an iOS
+  /// keyboard is a `UIToolbar` -- that is what `inputAccessoryView` is nearly
+  /// always set to, and the one this package already knows how to build.
+  ///
+  /// Null is the ordinary case: no bar. An empty list is not the same thing and
+  /// is refused on the Dart side rather than sent, because a `UIToolbar` with
+  /// no items is a visible empty bar above the keyboard, not the absence of
+  /// one.
+  ///
+  /// macOS reads this and does nothing with it: there is no keyboard for a bar
+  /// to sit above, and a Mac form puts the same affordances in the window. The
+  /// Dart side never sends it there.
+  var inputAccessoryItems: [NativeToolbarItem]? = nil
+  /// `UIToolbar.tintColor` for the accessory bar, if one is set.
+  var inputAccessoryTintColor: Int64? = nil
   /// The selection, in UTF-16 code units. Both ends are always sent together
   /// and are the caret position when they are equal.
   var selectionStart: Int64? = nil
@@ -3003,44 +3020,48 @@ struct TextFieldProperties: Hashable {
     let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
     let text: String? = nilOrValue(pigeonVar_list[2])
     let textRevision: Int64? = nilOrValue(pigeonVar_list[3])
-    let selectionStart: Int64? = nilOrValue(pigeonVar_list[4])
-    let selectionEnd: Int64? = nilOrValue(pigeonVar_list[5])
-    let placeholder: String? = nilOrValue(pigeonVar_list[6])
-    let searchStyle: Bool? = nilOrValue(pigeonVar_list[7])
-    let chrome: NativeTextFieldChrome? = nilOrValue(pigeonVar_list[8])
-    let enabled: Bool? = nilOrValue(pigeonVar_list[9])
-    let readOnly: Bool? = nilOrValue(pigeonVar_list[10])
-    let obscureText: Bool? = nilOrValue(pigeonVar_list[11])
-    let keyboardType: NativeKeyboardType? = nilOrValue(pigeonVar_list[12])
-    let textInputAction: NativeTextInputAction? = nilOrValue(pigeonVar_list[13])
-    let textCapitalization: NativeTextCapitalization? = nilOrValue(pigeonVar_list[14])
-    let textAlign: NativeTextAlign? = nilOrValue(pigeonVar_list[15])
-    let autocorrect: Bool? = nilOrValue(pigeonVar_list[16])
-    let enableSuggestions: Bool? = nilOrValue(pigeonVar_list[17])
-    let smartDashes: Bool? = nilOrValue(pigeonVar_list[18])
-    let smartQuotes: Bool? = nilOrValue(pigeonVar_list[19])
-    let maxLength: Int64? = nilOrValue(pigeonVar_list[20])
-    let clearButtonMode: NativeOverlayVisibilityMode? = nilOrValue(pigeonVar_list[21])
-    let keyboardAppearance: NativeBrightness? = nilOrValue(pigeonVar_list[22])
-    let autofillHint: NativeAutofillHint? = nilOrValue(pigeonVar_list[23])
-    let fontSize: Double? = nilOrValue(pigeonVar_list[24])
-    let fontWeight: NativeFontWeight? = nilOrValue(pigeonVar_list[25])
-    let letterSpacing: Double? = nilOrValue(pigeonVar_list[26])
-    let foregroundColor: Int64? = nilOrValue(pigeonVar_list[27])
-    let placeholderColor: Int64? = nilOrValue(pigeonVar_list[28])
-    let placeholderFontSize: Double? = nilOrValue(pigeonVar_list[29])
-    let cursorColor: Int64? = nilOrValue(pigeonVar_list[30])
-    let backgroundColor: Int64? = nilOrValue(pigeonVar_list[31])
-    let borderColor: Int64? = nilOrValue(pigeonVar_list[32])
-    let borderWidth: Double? = nilOrValue(pigeonVar_list[33])
-    let borderRadius: Double? = nilOrValue(pigeonVar_list[34])
-    let contentInsets: NativeEdgeInsets? = nilOrValue(pigeonVar_list[35])
+    let inputAccessoryItems: [NativeToolbarItem]? = nilOrValue(pigeonVar_list[4])
+    let inputAccessoryTintColor: Int64? = nilOrValue(pigeonVar_list[5])
+    let selectionStart: Int64? = nilOrValue(pigeonVar_list[6])
+    let selectionEnd: Int64? = nilOrValue(pigeonVar_list[7])
+    let placeholder: String? = nilOrValue(pigeonVar_list[8])
+    let searchStyle: Bool? = nilOrValue(pigeonVar_list[9])
+    let chrome: NativeTextFieldChrome? = nilOrValue(pigeonVar_list[10])
+    let enabled: Bool? = nilOrValue(pigeonVar_list[11])
+    let readOnly: Bool? = nilOrValue(pigeonVar_list[12])
+    let obscureText: Bool? = nilOrValue(pigeonVar_list[13])
+    let keyboardType: NativeKeyboardType? = nilOrValue(pigeonVar_list[14])
+    let textInputAction: NativeTextInputAction? = nilOrValue(pigeonVar_list[15])
+    let textCapitalization: NativeTextCapitalization? = nilOrValue(pigeonVar_list[16])
+    let textAlign: NativeTextAlign? = nilOrValue(pigeonVar_list[17])
+    let autocorrect: Bool? = nilOrValue(pigeonVar_list[18])
+    let enableSuggestions: Bool? = nilOrValue(pigeonVar_list[19])
+    let smartDashes: Bool? = nilOrValue(pigeonVar_list[20])
+    let smartQuotes: Bool? = nilOrValue(pigeonVar_list[21])
+    let maxLength: Int64? = nilOrValue(pigeonVar_list[22])
+    let clearButtonMode: NativeOverlayVisibilityMode? = nilOrValue(pigeonVar_list[23])
+    let keyboardAppearance: NativeBrightness? = nilOrValue(pigeonVar_list[24])
+    let autofillHint: NativeAutofillHint? = nilOrValue(pigeonVar_list[25])
+    let fontSize: Double? = nilOrValue(pigeonVar_list[26])
+    let fontWeight: NativeFontWeight? = nilOrValue(pigeonVar_list[27])
+    let letterSpacing: Double? = nilOrValue(pigeonVar_list[28])
+    let foregroundColor: Int64? = nilOrValue(pigeonVar_list[29])
+    let placeholderColor: Int64? = nilOrValue(pigeonVar_list[30])
+    let placeholderFontSize: Double? = nilOrValue(pigeonVar_list[31])
+    let cursorColor: Int64? = nilOrValue(pigeonVar_list[32])
+    let backgroundColor: Int64? = nilOrValue(pigeonVar_list[33])
+    let borderColor: Int64? = nilOrValue(pigeonVar_list[34])
+    let borderWidth: Double? = nilOrValue(pigeonVar_list[35])
+    let borderRadius: Double? = nilOrValue(pigeonVar_list[36])
+    let contentInsets: NativeEdgeInsets? = nilOrValue(pigeonVar_list[37])
 
     return TextFieldProperties(
       theme: theme,
       textDirection: textDirection,
       text: text,
       textRevision: textRevision,
+      inputAccessoryItems: inputAccessoryItems,
+      inputAccessoryTintColor: inputAccessoryTintColor,
       selectionStart: selectionStart,
       selectionEnd: selectionEnd,
       placeholder: placeholder,
@@ -3081,6 +3102,8 @@ struct TextFieldProperties: Hashable {
       textDirection,
       text,
       textRevision,
+      inputAccessoryItems,
+      inputAccessoryTintColor,
       selectionStart,
       selectionEnd,
       placeholder,
@@ -3119,7 +3142,7 @@ struct TextFieldProperties: Hashable {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.textRevision, rhs.textRevision) && deepEqualsCupertinoNative(lhs.selectionStart, rhs.selectionStart) && deepEqualsCupertinoNative(lhs.selectionEnd, rhs.selectionEnd) && deepEqualsCupertinoNative(lhs.placeholder, rhs.placeholder) && deepEqualsCupertinoNative(lhs.searchStyle, rhs.searchStyle) && deepEqualsCupertinoNative(lhs.chrome, rhs.chrome) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled) && deepEqualsCupertinoNative(lhs.readOnly, rhs.readOnly) && deepEqualsCupertinoNative(lhs.obscureText, rhs.obscureText) && deepEqualsCupertinoNative(lhs.keyboardType, rhs.keyboardType) && deepEqualsCupertinoNative(lhs.textInputAction, rhs.textInputAction) && deepEqualsCupertinoNative(lhs.textCapitalization, rhs.textCapitalization) && deepEqualsCupertinoNative(lhs.textAlign, rhs.textAlign) && deepEqualsCupertinoNative(lhs.autocorrect, rhs.autocorrect) && deepEqualsCupertinoNative(lhs.enableSuggestions, rhs.enableSuggestions) && deepEqualsCupertinoNative(lhs.smartDashes, rhs.smartDashes) && deepEqualsCupertinoNative(lhs.smartQuotes, rhs.smartQuotes) && deepEqualsCupertinoNative(lhs.maxLength, rhs.maxLength) && deepEqualsCupertinoNative(lhs.clearButtonMode, rhs.clearButtonMode) && deepEqualsCupertinoNative(lhs.keyboardAppearance, rhs.keyboardAppearance) && deepEqualsCupertinoNative(lhs.autofillHint, rhs.autofillHint) && deepEqualsCupertinoNative(lhs.fontSize, rhs.fontSize) && deepEqualsCupertinoNative(lhs.fontWeight, rhs.fontWeight) && deepEqualsCupertinoNative(lhs.letterSpacing, rhs.letterSpacing) && deepEqualsCupertinoNative(lhs.foregroundColor, rhs.foregroundColor) && deepEqualsCupertinoNative(lhs.placeholderColor, rhs.placeholderColor) && deepEqualsCupertinoNative(lhs.placeholderFontSize, rhs.placeholderFontSize) && deepEqualsCupertinoNative(lhs.cursorColor, rhs.cursorColor) && deepEqualsCupertinoNative(lhs.backgroundColor, rhs.backgroundColor) && deepEqualsCupertinoNative(lhs.borderColor, rhs.borderColor) && deepEqualsCupertinoNative(lhs.borderWidth, rhs.borderWidth) && deepEqualsCupertinoNative(lhs.borderRadius, rhs.borderRadius) && deepEqualsCupertinoNative(lhs.contentInsets, rhs.contentInsets)
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.textRevision, rhs.textRevision) && deepEqualsCupertinoNative(lhs.inputAccessoryItems, rhs.inputAccessoryItems) && deepEqualsCupertinoNative(lhs.inputAccessoryTintColor, rhs.inputAccessoryTintColor) && deepEqualsCupertinoNative(lhs.selectionStart, rhs.selectionStart) && deepEqualsCupertinoNative(lhs.selectionEnd, rhs.selectionEnd) && deepEqualsCupertinoNative(lhs.placeholder, rhs.placeholder) && deepEqualsCupertinoNative(lhs.searchStyle, rhs.searchStyle) && deepEqualsCupertinoNative(lhs.chrome, rhs.chrome) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled) && deepEqualsCupertinoNative(lhs.readOnly, rhs.readOnly) && deepEqualsCupertinoNative(lhs.obscureText, rhs.obscureText) && deepEqualsCupertinoNative(lhs.keyboardType, rhs.keyboardType) && deepEqualsCupertinoNative(lhs.textInputAction, rhs.textInputAction) && deepEqualsCupertinoNative(lhs.textCapitalization, rhs.textCapitalization) && deepEqualsCupertinoNative(lhs.textAlign, rhs.textAlign) && deepEqualsCupertinoNative(lhs.autocorrect, rhs.autocorrect) && deepEqualsCupertinoNative(lhs.enableSuggestions, rhs.enableSuggestions) && deepEqualsCupertinoNative(lhs.smartDashes, rhs.smartDashes) && deepEqualsCupertinoNative(lhs.smartQuotes, rhs.smartQuotes) && deepEqualsCupertinoNative(lhs.maxLength, rhs.maxLength) && deepEqualsCupertinoNative(lhs.clearButtonMode, rhs.clearButtonMode) && deepEqualsCupertinoNative(lhs.keyboardAppearance, rhs.keyboardAppearance) && deepEqualsCupertinoNative(lhs.autofillHint, rhs.autofillHint) && deepEqualsCupertinoNative(lhs.fontSize, rhs.fontSize) && deepEqualsCupertinoNative(lhs.fontWeight, rhs.fontWeight) && deepEqualsCupertinoNative(lhs.letterSpacing, rhs.letterSpacing) && deepEqualsCupertinoNative(lhs.foregroundColor, rhs.foregroundColor) && deepEqualsCupertinoNative(lhs.placeholderColor, rhs.placeholderColor) && deepEqualsCupertinoNative(lhs.placeholderFontSize, rhs.placeholderFontSize) && deepEqualsCupertinoNative(lhs.cursorColor, rhs.cursorColor) && deepEqualsCupertinoNative(lhs.backgroundColor, rhs.backgroundColor) && deepEqualsCupertinoNative(lhs.borderColor, rhs.borderColor) && deepEqualsCupertinoNative(lhs.borderWidth, rhs.borderWidth) && deepEqualsCupertinoNative(lhs.borderRadius, rhs.borderRadius) && deepEqualsCupertinoNative(lhs.contentInsets, rhs.contentInsets)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -3128,6 +3151,8 @@ struct TextFieldProperties: Hashable {
     deepHashCupertinoNative(value: textDirection, hasher: &hasher)
     deepHashCupertinoNative(value: text, hasher: &hasher)
     deepHashCupertinoNative(value: textRevision, hasher: &hasher)
+    deepHashCupertinoNative(value: inputAccessoryItems, hasher: &hasher)
+    deepHashCupertinoNative(value: inputAccessoryTintColor, hasher: &hasher)
     deepHashCupertinoNative(value: selectionStart, hasher: &hasher)
     deepHashCupertinoNative(value: selectionEnd, hasher: &hasher)
     deepHashCupertinoNative(value: placeholder, hasher: &hasher)
@@ -7277,6 +7302,10 @@ protocol TextFieldEventsProtocol {
   /// Flutter `GestureDetector`, because the tap lands on the native field and
   /// never reaches Flutter's gesture arena.
   func onTap(completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// An item in the keyboard accessory bar was tapped, by its index in
+  /// `inputAccessoryItems`. Spacers are counted and never report, exactly as
+  /// [ToolbarEvents.onItemPressed] counts them.
+  func onAccessoryItemPressed(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void)
   /// First-responder status changed.
   ///
   /// The one real focus event in this schema: unlike the embedded controls,
@@ -7341,6 +7370,27 @@ class TextFieldEvents: TextFieldEventsProtocol {
     let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.TextFieldEvents.onTap\(messageChannelSuffix)"
     let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
     channel.sendMessage(nil) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// An item in the keyboard accessory bar was tapped, by its index in
+  /// `inputAccessoryItems`. Spacers are counted and never report, exactly as
+  /// [ToolbarEvents.onItemPressed] counts them.
+  func onAccessoryItemPressed(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.TextFieldEvents.onAccessoryItemPressed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([indexArg] as [Any?]) { response in
       guard let listResponse = response as? [Any?] else {
         completion(.failure(createConnectionError(withChannelName: channelName)))
         return

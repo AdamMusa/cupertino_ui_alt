@@ -20,7 +20,8 @@ import UIKit
 /// Every property here is iOS 15 or older, which is this plugin's floor:
 /// `UIToolbar` and `UIBarButtonItem` are iOS 2, `isTranslucent` is 3 and
 /// `barTintColor` is 7. The one exception is the initializer that takes a
-/// title and an image at once, which is 16 and gated below.
+/// title and an image at once, which is 16 and gated in `ToolbarItemCodec`,
+/// where the items are built.
 final class NativeToolbarView: TypedNativeControlPlatformView<ToolbarProperties>, ToolbarApi {
   private let toolbar = UIToolbar()
 
@@ -82,86 +83,20 @@ final class NativeToolbarView: TypedNativeControlPlatformView<ToolbarProperties>
 
   // MARK: - Items
 
-  /// Builds the bar's `UIBarButtonItem`s from the pushed slots.
+  /// Fills the bar from the pushed slots.
   ///
-  /// ## How the indices stay honest
-  ///
-  /// `ToolbarEvents.onItemPressed` promises the index of the tapped item in
-  /// the list Dart sent, spacers counted. That index is written onto each
-  /// item's `tag` here and read back off the sender, rather than looked up
-  /// with `toolbar.items?.firstIndex(of:)`. The lookup would be the thing
-  /// free to disagree: `UIToolbar.items` is a copy of what it was given, and
-  /// a bar mid-rebuild, or one UIKit has inserted its own item into, no
-  /// longer indexes the way the pushed list does. The tag travels with the
-  /// item, so it cannot drift from the list it came from.
+  /// The items themselves are built by `ToolbarItemCodec`, which the keyboard
+  /// accessory bar in `NativeTextFieldView` fills from too -- the index each
+  /// item carries in its `tag`, the SF Symbol handling and the iOS 16 gate
+  /// included. See that file; an accessory item is this item.
   private func rebuildItems(_ descriptions: [NativeToolbarItem]) {
-    let items: [UIBarButtonItem] = descriptions.enumerated().map { index, description in
-      let item = barButtonItem(description)
-      item.tag = index
-      return item
-    }
     // Not animated: the Dart side pushes a settled list, and a fade here
     // would animate a rebuild the user did not ask for.
-    toolbar.setItems(items, animated: false)
-  }
-
-  private func barButtonItem(_ description: NativeToolbarItem) -> UIBarButtonItem {
-    // The default arm names `.button` *and* nil: on an optional enum a bare
-    // `case .none` binds to `Optional.none`, not to a case of this enum.
-    switch description.kind {
-    case .flexibleSpace:
-      return UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-    case .fixedSpace:
-      let item = UIBarButtonItem(barButtonSystemItem: .fixedSpace, target: nil, action: nil)
-      // A fixed space has no content, so its `width` is the whole of it.
-      // `UIBarButtonItem.width` defaults to 0, which is what a null means.
-      item.width = description.width ?? 0.0
-      return item
-    case .button, nil:
-      return button(description)
-    }
-  }
-
-  private func button(_ description: NativeToolbarItem) -> UIBarButtonItem {
-    let image = description.symbol.flatMap { UIImage(systemName: $0) }
-    let item: UIBarButtonItem
-    if #available(iOS 16.0, *) {
-      // The only initializer that takes a title and an image at once. Below
-      // 16 a `UIBarButtonItem` holds one or the other -- setting `title` on an
-      // item built from an image shows the image alone -- so an item given
-      // both shows its icon there, with the title still carried for
-      // VoiceOver. The Dart doc says so.
-      item = UIBarButtonItem(
-        title: description.title,
-        image: image,
-        target: self,
-        action: #selector(handleItemPressed(_:)),
-        menu: nil
-      )
-    } else if let image {
-      item = UIBarButtonItem(
-        image: image, style: .plain, target: self, action: #selector(handleItemPressed(_:)))
-      item.title = description.title
-    } else {
-      item = UIBarButtonItem(
-        title: description.title, style: .plain, target: self,
-        action: #selector(handleItemPressed(_:)))
-    }
-    item.style = Self.style(description.style)
-    item.isEnabled = description.enabled ?? true
-    return item
-  }
-
-  /// Maps the generated style onto UIKit's.
-  ///
-  /// `.done` rather than `.prominent`: iOS 26 renamed the case and left it the
-  /// same value, so the new spelling would need an `#available` for a bar item
-  /// that is already correct at this floor.
-  private static func style(_ value: NativeToolbarItemStyle?) -> UIBarButtonItem.Style {
-    switch value {
-    case .done: return .done
-    case .plain, nil: return .plain
-    }
+    toolbar.setItems(
+      ToolbarItemCodec.barButtonItems(
+        descriptions, target: self, action: #selector(handleItemPressed(_:))),
+      animated: false
+    )
   }
 
   @objc private func handleItemPressed(_ sender: UIBarButtonItem) {
