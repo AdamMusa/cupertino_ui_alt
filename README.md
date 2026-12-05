@@ -38,16 +38,36 @@ path rewritten. No assertion is weakened or skipped.
 
 ```
 flutter analyze lib test   ->  No issues found
-flutter test               ->  1999 passed, 6 skipped, 0 failed
+flutter test               ->  2315 passed, 12 skipped, 0 failed
 ```
 
-1964 of those are upstream's; the rest are this package's own, covering the two
-things upstream's cannot see — that the public API has not drifted from
-upstream's defaults (`test/api_parity_test.dart`), and the typed platform
-channel below (`test/native/typed_channel_test.dart`).
+1964 of those are upstream's; the remaining 351 are this package's own, and they
+cover what upstream's cannot see. Upstream's suite runs with the native backend
+off, so it tests the Flutter-painted half of every widget and never reaches the
+other one. This package's own tests reach it:
+
+- that the public API has not drifted from upstream's defaults
+  (`test/api_parity_test.dart`),
+- the typed platform channel below (`test/native/typed_channel_test.dart`),
+- the widgets this package adds, which have no upstream to borrow a test from
+  (`new_controls_test.dart`, `appkit_controls_test.dart`,
+  `bars_and_views_test.dart`, `framework_views_test.dart`,
+  `editing_model_test.dart`, `presenter_test.dart`),
+- and the decisions the native layer makes before any of that: which
+  configurations a system control can express and which keep the painter
+  (`fallback_editing_test.dart`, `fallback_values_test.dart`,
+  `fallback_views_test.dart`), what a widget tree reduces to on the wire
+  (`describers_test.dart`), and the gate and the encoders themselves
+  (`rendering_test.dart`, `os_version_test.dart`).
+
+The 12 skips are not gaps in the harness. Six are upstream's own; the other six
+are tests that **disagree with this package** and are waiting on a fix, each one
+naming its issue in the skip reason. They are left failing-but-skipped rather
+than deleted or softened, so the suite remembers.
 
 If a widget's behaviour ever diverges from upstream Cupertino, upstream's tests
-say so.
+say so. If a native control quietly drops a property the painted one honours,
+these do.
 
 This works because the native backend is **off under `flutter test`**: platform
 views do not composite in the widget tester, so tests exercise the forked Dart
@@ -647,7 +667,7 @@ app that wants upstream's blur back pins that subtree with
 ## Status
 
 Verified by running it, not by inspection. `flutter analyze lib test example`
-is clean and upstream's suite passes (1964 passed, 6 skipped). The example has
+is clean and the suite passes (2315 passed, 12 skipped). The example has
 been built and driven on an iPhone 17e simulator running iOS 27 — where the tab
 bar is the floating glass bar, the buttons are glass, the alert is a real
 `UIAlertController` and the icons are system-drawn SF Symbols — and on
