@@ -21,6 +21,10 @@ dependencies:
   intl: ^0.20.2
 
 dev_dependencies:
+  # Parses both this package's lib/src and a pristine upstream release so that
+  # tool/api_parity.dart can compare their public API surfaces, parameter
+  # defaults included. Parser only -- no resolution, no Flutter SDK needed.
+  analyzer: ^8.4.0
   clock: ^1.1.2
   ffigen: ^19.1.0
   flutter_lints: ^6.0.0
