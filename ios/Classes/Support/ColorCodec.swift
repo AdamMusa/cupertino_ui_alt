@@ -14,9 +14,9 @@ enum ColorCodec {
   ///
   /// Returns nil for a nil or non-numeric value, which the callers treat as
   /// "leave this property at the system default".
-  static func color(_ value: Any?) -> UIColor? {
-    guard let argb = value as? NSNumber else { return nil }
-    let bits = argb.uint32Value
+  static func color(_ value: Int64?) -> UIColor? {
+    guard let value else { return nil }
+    let bits = UInt32(truncatingIfNeeded: value)
     return UIColor(
       red: CGFloat((bits >> 16) & 0xFF) / 255.0,
       green: CGFloat((bits >> 8) & 0xFF) / 255.0,
@@ -53,24 +53,74 @@ extension CGFloat {
   }
 }
 
-/// Decodes the `brightness` property into the trait UIKit understands.
+/// Maps the generated appearance to the trait UIKit understands.
+///
+/// Null means the Dart side named no brightness, which is `.unspecified`: the
+/// control then follows the system, which is the point of being a system
+/// control.
 enum BrightnessCodec {
-  static func userInterfaceStyle(_ value: Any?) -> UIUserInterfaceStyle {
-    switch value as? String {
-    case "dark": return .dark
-    case "light": return .light
-    default: return .unspecified
+  static func userInterfaceStyle(_ value: NativeBrightness?) -> UIUserInterfaceStyle {
+    switch value {
+    case .dark: return .dark
+    case .light: return .light
+    case nil: return .unspecified
     }
   }
 }
 
-/// Decodes the `textDirection` property.
+/// Maps the generated reading direction.
 enum TextDirectionCodec {
-  static func semanticContentAttribute(_ value: Any?) -> UISemanticContentAttribute {
-    switch value as? String {
-    case "rtl": return .forceRightToLeft
-    case "ltr": return .forceLeftToRight
-    default: return .unspecified
+  static func semanticContentAttribute(
+    _ value: NativeTextDirection?
+  ) -> UISemanticContentAttribute {
+    switch value {
+    case .rtl: return .forceRightToLeft
+    case .ltr: return .forceLeftToRight
+    case nil: return .unspecified
     }
+  }
+}
+
+/// Maps the generated font weight to the UIKit one.
+enum FontWeightCodec {
+  static func weight(_ value: NativeFontWeight?) -> UIFont.Weight? {
+    switch value {
+    case .w100: return .ultraLight
+    case .w200: return .thin
+    case .w300: return .light
+    case .w400: return .regular
+    case .w500: return .medium
+    case .w600: return .semibold
+    case .w700: return .bold
+    case .w800: return .heavy
+    case .w900: return .black
+    case nil: return nil
+    }
+  }
+}
+
+extension NativeEdgeInsets {
+  /// These insets as UIKit's, with an absent edge meaning no inset.
+  var uiEdgeInsets: UIEdgeInsets {
+    UIEdgeInsets(
+      top: top ?? 0,
+      left: left ?? 0,
+      bottom: bottom ?? 0,
+      right: right ?? 0
+    )
+  }
+
+  /// These insets as the directional form `UIButton.Configuration` wants.
+  ///
+  /// Leading and trailing rather than left and right: the Dart side has
+  /// already resolved its padding against the widget's own text direction, so
+  /// mapping left to leading would mirror it a second time under RTL.
+  var directionalEdgeInsets: NSDirectionalEdgeInsets {
+    NSDirectionalEdgeInsets(
+      top: top ?? 0,
+      leading: left ?? 0,
+      bottom: bottom ?? 0,
+      trailing: right ?? 0
+    )
   }
 }

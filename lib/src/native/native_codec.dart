@@ -6,14 +6,16 @@ import 'package:flutter/widgets.dart';
 
 import '../colors.dart';
 import '../theme.dart';
+import 'generated/cupertino_native.g.dart';
 import 'sf_symbols.dart';
 
 /// Encoding helpers shared by every native backend.
 ///
-/// The platform-view creation parameters and the `setProperties` payloads both
-/// travel over [StandardMessageCodec], so everything has to reduce to its
-/// primitives. These helpers keep that encoding in one place and identical on
-/// both sides of the bridge.
+/// These turn the Flutter types a widget holds — a [Color] that may be a
+/// [CupertinoDynamicColor], a [TextDirection], a [FontWeight] — into the
+/// generated wire types in `generated/cupertino_native.g.dart`. Keeping the
+/// conversions here means a control never spells one out itself, and the
+/// generated enums mean a conversion that misses a case does not compile.
 abstract final class NativeCodec {
   /// Encodes [color] as a 32-bit ARGB integer, the form `UIColor`/`NSColor` are
   /// reconstructed from natively.
@@ -44,11 +46,13 @@ abstract final class NativeCodec {
   /// system would otherwise get light switches. Sending the resolved theme down
   /// makes the native control follow Flutter, which is the behaviour a reader
   /// of `CupertinoTheme.of(context)` expects.
-  static Map<String, Object?> themeProperties(BuildContext context) {
+  static NativeTheme theme(BuildContext context) {
     final CupertinoThemeData theme = CupertinoTheme.of(context);
-    return <String, Object?>{
-      'brightness': (theme.brightness ?? MediaQuery.platformBrightnessOf(context)).name,
-      'textScaleFactor': MediaQuery.textScalerOf(context).scale(1.0),
+    return NativeTheme(
+      brightness: brightness(
+        theme.brightness ?? MediaQuery.platformBrightnessOf(context),
+      ),
+      textScaleFactor: MediaQuery.textScalerOf(context).scale(1.0),
       // No primaryColor. Every control that takes a colour from the theme is
       // given it already resolved -- CupertinoButton works out its own
       // effectiveForegroundColor upstream and passes that down -- so sending
@@ -56,7 +60,7 @@ abstract final class NativeCodec {
       // control for nobody to read. Keeping upstream's resolution
       // authoritative is also the only way a theme change means here exactly
       // what it means there.
-    };
+    );
   }
 
   /// The plain string [child] shows, or null if it is not plain text.
@@ -86,9 +90,54 @@ abstract final class NativeCodec {
     return null;
   }
 
-  /// Encodes [brightness] as the string the native side switches on.
-  static String encodeBrightness(Brightness brightness) => brightness.name;
+  /// The appearance a control is pinned to.
+  static NativeBrightness brightness(Brightness brightness) {
+    return switch (brightness) {
+      Brightness.light => NativeBrightness.light,
+      Brightness.dark => NativeBrightness.dark,
+    };
+  }
 
-  /// Encodes [textDirection] as the string the native side switches on.
-  static String encodeTextDirection(TextDirection direction) => direction.name;
+  /// The reading direction a control lays itself out in.
+  static NativeTextDirection textDirection(TextDirection direction) {
+    return switch (direction) {
+      TextDirection.ltr => NativeTextDirection.ltr,
+      TextDirection.rtl => NativeTextDirection.rtl,
+    };
+  }
+
+  /// One of the nine `FontWeight` steps, or null when the caller named none.
+  ///
+  /// Spelled out rather than sent as `FontWeight.index`, which made the wire
+  /// format depend on the order of a Flutter enum this package does not own.
+  static NativeFontWeight? fontWeight(FontWeight? weight) {
+    if (weight == null) {
+      return null;
+    }
+    return switch (weight.value) {
+      100 => NativeFontWeight.w100,
+      200 => NativeFontWeight.w200,
+      300 => NativeFontWeight.w300,
+      400 => NativeFontWeight.w400,
+      500 => NativeFontWeight.w500,
+      600 => NativeFontWeight.w600,
+      700 => NativeFontWeight.w700,
+      800 => NativeFontWeight.w800,
+      900 => NativeFontWeight.w900,
+      // FontWeight is a closed set of those nine today, but it is Flutter's
+      // enum and not this package's, so an unknown step rounds to regular
+      // rather than throwing inside a build.
+      _ => NativeFontWeight.w400,
+    };
+  }
+
+  /// Insets in logical pixels.
+  static NativeEdgeInsets insets(EdgeInsets padding) {
+    return NativeEdgeInsets(
+      left: padding.left,
+      top: padding.top,
+      right: padding.right,
+      bottom: padding.bottom,
+    );
+  }
 }

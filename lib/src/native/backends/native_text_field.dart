@@ -9,11 +9,19 @@ library;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
+// The schema's own NativeTextFieldChrome carries the same name as the
+// widget-facing one declared below, which [CupertinoTextField] already uses,
+// so the wire form is reached through a prefix.
+import '../generated/cupertino_native.g.dart' as wire;
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_measured_view.dart';
 import '../native_view.dart';
+// For OverlayVisibilityMode, which CupertinoTextField hands down as the mode
+// itself rather than as an index, so the conversion can be exhaustive.
+import '../../text_field.dart' show OverlayVisibilityMode;
 
 /// Which box a native text field should draw around itself.
 enum NativeTextFieldChrome {
@@ -46,6 +54,15 @@ enum NativeTextFieldChrome {
       return NativeTextFieldChrome.none;
     }
     return isDefault ? NativeTextFieldChrome.system : NativeTextFieldChrome.custom;
+  }
+
+  /// This chrome as the native side reads it.
+  wire.NativeTextFieldChrome toWire() {
+    return switch (this) {
+      NativeTextFieldChrome.system => wire.NativeTextFieldChrome.system,
+      NativeTextFieldChrome.none => wire.NativeTextFieldChrome.plain,
+      NativeTextFieldChrome.custom => wire.NativeTextFieldChrome.custom,
+    };
   }
 }
 
@@ -102,7 +119,7 @@ class NativeCupertinoTextField extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.maxLength,
     this.maxLengthEnforced = true,
-    this.clearButtonMode = 0,
+    this.clearButtonMode = OverlayVisibilityMode.never,
     this.keyboardAppearance,
     this.autofillHints = const <String>[],
     this.onChanged,
@@ -195,9 +212,8 @@ class NativeCupertinoTextField extends StatefulWidget {
   /// Whether [maxLength] is a hard stop rather than advisory.
   final bool maxLengthEnforced;
 
-  /// When to show the clear button: 0 never, 1 editing, 2 not editing,
-  /// 3 always. Matches `OverlayVisibilityMode.index`.
-  final int clearButtonMode;
+  /// When to show the clear button.
+  final OverlayVisibilityMode clearButtonMode;
 
   /// Whether the keyboard should be light or dark.
   final Brightness? keyboardAppearance;
@@ -215,6 +231,10 @@ class NativeCupertinoTextField extends StatefulWidget {
   final VoidCallback? onEditingComplete;
 
   /// Called when the field is tapped.
+  ///
+  /// Reported by the native field through `TextFieldEvents.onTap`, because the
+  /// tap lands on the system control and never reaches Flutter's gesture
+  /// arena.
   final VoidCallback? onTap;
 
   /// Why this configuration cannot be rendered by a system text field, or null
@@ -309,8 +329,15 @@ class NativeCupertinoTextField extends StatefulWidget {
   State<NativeCupertinoTextField> createState() => _NativeCupertinoTextFieldState();
 }
 
-class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField> {
-  MethodChannel? _channel;
+class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
+    implements TextFieldEvents {
+  /// The live platform view's host API, or null before it exists.
+  ///
+  /// Held whole rather than as its `setProperties` alone, because this field is
+  /// the one control with methods of its own: Flutter's focus moving is told to
+  /// the native field through [TextFieldApi.focus] and
+  /// [TextFieldApi.unfocus].
+  TextFieldApi? _api;
 
   /// The value the native field last reported.
   ///
@@ -345,6 +372,23 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField> {
     super.dispose();
   }
 
+  NativePropertyPush<TextFieldProperties> _bind(String suffix) {
+    TextFieldEvents.setUp(this, messageChannelSuffix: suffix);
+    final TextFieldApi api = TextFieldApi(messageChannelSuffix: suffix);
+    _api = api;
+    // The native field only exists now, so an autofocus — or a focus node that
+    // was already holding focus when it was built — is honoured here.
+    if (widget.autofocus || widget.focusNode.hasFocus) {
+      api.focus();
+    }
+    return api.setProperties;
+  }
+
+  void _unbind(String suffix) {
+    TextFieldEvents.setUp(null, messageChannelSuffix: suffix);
+    _api = null;
+  }
+
   void _handleControllerChanged() {
     // A rebuild pushes the new text down; the native side ignores a value it
     // already holds, so an echo of its own edit costs nothing.
@@ -353,43 +397,19 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField> {
 
   void _handleFocusChanged() {
     if (widget.focusNode.hasFocus) {
-      _channel?.invokeMethod<void>('focus');
+      _api?.focus();
     } else {
-      _channel?.invokeMethod<void>('unfocus');
+      _api?.unfocus();
     }
   }
 
-  void _handleEvent(String event, Object? arguments) {
-    switch (event) {
-      case 'onChanged':
-        if (arguments case final Map<Object?, Object?> map) {
-          _applyNativeValue(map);
-        }
-      case 'onSubmitted':
-        widget.onEditingComplete?.call();
-        widget.onSubmitted?.call(widget.controller.text);
-      case 'onFocusChange':
-        if (arguments case final bool focused) {
-          if (focused && !widget.focusNode.hasFocus) {
-            widget.focusNode.requestFocus();
-          } else if (!focused && widget.focusNode.hasFocus) {
-            widget.focusNode.unfocus();
-          }
-        }
-      case 'onTap':
-        widget.onTap?.call();
-    }
-  }
-
-  void _applyNativeValue(Map<Object?, Object?> map) {
-    final String text = map['text'] as String? ?? '';
-    final int start = map['selectionStart'] as int? ?? text.length;
-    final int end = map['selectionEnd'] as int? ?? start;
+  @override
+  void onChanged(String text, int selectionStart, int selectionEnd) {
     final TextEditingValue value = TextEditingValue(
       text: text,
       selection: TextSelection(
-        baseOffset: start.clamp(0, text.length),
-        extentOffset: end.clamp(0, text.length),
+        baseOffset: selectionStart.clamp(0, text.length),
+        extentOffset: selectionEnd.clamp(0, text.length),
       ),
     );
     if (value == _lastFromNative) {
@@ -406,48 +426,68 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField> {
   }
 
   @override
+  void onTap() {
+    widget.onTap?.call();
+  }
+
+  @override
+  void onSubmitted(String text) {
+    widget.onEditingComplete?.call();
+    // The controller is the source of truth and has already been given every
+    // edit, including the one that was in flight when the return key landed.
+    widget.onSubmitted?.call(widget.controller.text);
+  }
+
+  @override
+  void onFocusChange(bool focused) {
+    if (focused && !widget.focusNode.hasFocus) {
+      widget.focusNode.requestFocus();
+    } else if (!focused && widget.focusNode.hasFocus) {
+      widget.focusNode.unfocus();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final TextEditingValue value = widget.controller.value;
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'text': value.text,
-      'selectionStart': value.selection.isValid ? value.selection.start : value.text.length,
-      'selectionEnd': value.selection.isValid ? value.selection.end : value.text.length,
-      'placeholder': widget.placeholder,
-      'searchStyle': widget.searchStyle,
-      'chrome': widget.chrome.name,
-      'enabled': widget.enabled,
-      'readOnly': widget.readOnly,
-      'obscureText': widget.obscureText,
-      'keyboardType': _keyboardTypeName(widget.keyboardType),
-      'textInputAction': widget.textInputAction?.name,
-      'textCapitalization': widget.textCapitalization.name,
-      'textAlign': widget.textAlign.name,
-      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-      'autocorrect': widget.autocorrect,
-      'enableSuggestions': widget.enableSuggestions,
-      'maxLength': widget.maxLengthEnforced ? widget.maxLength : null,
-      'clearButtonMode': widget.clearButtonMode,
-      'keyboardAppearance': widget.keyboardAppearance?.name,
-      'autofillHint': _contentType(widget.autofillHints),
-      'fontSize': widget.style?.fontSize,
-      'fontWeight': widget.style?.fontWeight?.index,
-      'letterSpacing': widget.style?.letterSpacing,
-      'foregroundColor': NativeCodec.encodeColor(widget.style?.color, context),
-      'placeholderColor': NativeCodec.encodeColor(widget.placeholderStyle?.color, context),
-      'placeholderFontSize': widget.placeholderStyle?.fontSize,
-      'cursorColor': NativeCodec.encodeColor(widget.cursorColor, context),
-      'backgroundColor': NativeCodec.encodeColor(widget.backgroundColor, context),
-      'borderColor': NativeCodec.encodeColor(widget.borderColor, context),
-      'borderWidth': widget.borderWidth,
-      'borderRadius': widget.borderRadius,
-      'contentInsets': <double>[
-        widget.padding.left,
-        widget.padding.top,
-        widget.padding.right,
-        widget.padding.bottom,
-      ],
-    };
+    final Brightness? keyboardAppearance = widget.keyboardAppearance;
+    final TextFieldProperties properties = TextFieldProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      text: value.text,
+      selectionStart: value.selection.isValid ? value.selection.start : value.text.length,
+      selectionEnd: value.selection.isValid ? value.selection.end : value.text.length,
+      placeholder: widget.placeholder,
+      searchStyle: widget.searchStyle,
+      chrome: widget.chrome.toWire(),
+      enabled: widget.enabled,
+      readOnly: widget.readOnly,
+      obscureText: widget.obscureText,
+      keyboardType: _keyboardType(widget.keyboardType),
+      textInputAction: _textInputAction(widget.textInputAction),
+      textCapitalization: _textCapitalization(widget.textCapitalization),
+      textAlign: _textAlign(widget.textAlign),
+      autocorrect: widget.autocorrect,
+      enableSuggestions: widget.enableSuggestions,
+      maxLength: widget.maxLengthEnforced ? widget.maxLength : null,
+      clearButtonMode: _clearButtonMode(widget.clearButtonMode),
+      keyboardAppearance: keyboardAppearance == null
+          ? null
+          : NativeCodec.brightness(keyboardAppearance),
+      autofillHint: _autofillHint(widget.autofillHints),
+      fontSize: widget.style?.fontSize,
+      fontWeight: NativeCodec.fontWeight(widget.style?.fontWeight),
+      letterSpacing: widget.style?.letterSpacing,
+      foregroundColor: NativeCodec.encodeColor(widget.style?.color, context),
+      placeholderColor: NativeCodec.encodeColor(widget.placeholderStyle?.color, context),
+      placeholderFontSize: widget.placeholderStyle?.fontSize,
+      cursorColor: NativeCodec.encodeColor(widget.cursorColor, context),
+      backgroundColor: NativeCodec.encodeColor(widget.backgroundColor, context),
+      borderColor: NativeCodec.encodeColor(widget.borderColor, context),
+      borderWidth: widget.borderWidth,
+      borderRadius: widget.borderRadius,
+      contentInsets: NativeCodec.insets(widget.padding),
+    );
 
     return Semantics(
       textField: true,
@@ -455,97 +495,158 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField> {
       label: widget.placeholder,
       child: NativeMeasuredView(
         sizedBy: widget.sizedBy,
-        child: NativeControlView(
+        child: NativeControlView<TextFieldProperties>(
           control: widget.searchStyle
               ? CupertinoNativeControl.searchTextField
               : CupertinoNativeControl.textField,
           properties: properties,
-          onEvent: _handleEvent,
-          onCreated: (MethodChannel channel) {
-            _channel = channel;
-            if (widget.autofocus || widget.focusNode.hasFocus) {
-              channel.invokeMethod<void>('focus');
-            }
-          },
+          bind: _bind,
+          unbind: _unbind,
         ),
       ),
     );
   }
 
-  /// The keyboard name the native side switches on.
+  /// The keyboard the native side raises.
   ///
-  /// [TextInputType]'s own `toString` is not stable enough to parse, so the
-  /// handful of types that map to a `UIKeyboardType` are named here.
-  static String _keyboardTypeName(TextInputType type) {
+  /// [TextInputType] is a class rather than an enum and its own `toString` is
+  /// not stable enough to parse, so the handful of types that map to a
+  /// `UIKeyboardType` are named here and everything else is plain text.
+  static NativeKeyboardType _keyboardType(TextInputType type) {
     if (type == TextInputType.number) {
-      return 'number';
+      return NativeKeyboardType.number;
     }
     if (type == TextInputType.phone) {
-      return 'phone';
+      return NativeKeyboardType.phone;
     }
     if (type == TextInputType.emailAddress) {
-      return 'email';
+      return NativeKeyboardType.email;
     }
     if (type == TextInputType.url) {
-      return 'url';
+      return NativeKeyboardType.url;
     }
     if (type == TextInputType.visiblePassword) {
-      return 'visiblePassword';
+      return NativeKeyboardType.visiblePassword;
     }
     if (type == TextInputType.name) {
-      return 'name';
+      return NativeKeyboardType.name;
     }
     if (type == TextInputType.streetAddress) {
-      return 'streetAddress';
+      return NativeKeyboardType.streetAddress;
     }
-    return 'text';
+    return NativeKeyboardType.text;
+  }
+
+  /// What the keyboard's action key does, or null when the caller named
+  /// nothing and the system should pick.
+  static NativeTextInputAction? _textInputAction(TextInputAction? action) {
+    if (action == null) {
+      return null;
+    }
+    return switch (action) {
+      TextInputAction.none => NativeTextInputAction.noAction,
+      TextInputAction.unspecified => NativeTextInputAction.unspecified,
+      TextInputAction.done => NativeTextInputAction.done,
+      TextInputAction.go => NativeTextInputAction.go,
+      TextInputAction.search => NativeTextInputAction.search,
+      TextInputAction.send => NativeTextInputAction.send,
+      TextInputAction.next => NativeTextInputAction.next,
+      TextInputAction.previous => NativeTextInputAction.previous,
+      TextInputAction.continueAction => NativeTextInputAction.continueAction,
+      TextInputAction.join => NativeTextInputAction.join,
+      TextInputAction.route => NativeTextInputAction.route,
+      TextInputAction.emergencyCall => NativeTextInputAction.emergencyCall,
+      TextInputAction.newline => NativeTextInputAction.newline,
+    };
+  }
+
+  /// How the keyboard capitalises.
+  static NativeTextCapitalization _textCapitalization(TextCapitalization capitalization) {
+    return switch (capitalization) {
+      TextCapitalization.none => NativeTextCapitalization.off,
+      TextCapitalization.words => NativeTextCapitalization.words,
+      TextCapitalization.sentences => NativeTextCapitalization.sentences,
+      TextCapitalization.characters => NativeTextCapitalization.characters,
+    };
+  }
+
+  /// How the text sits in the field.
+  static NativeTextAlign _textAlign(TextAlign align) {
+    return switch (align) {
+      TextAlign.left => NativeTextAlign.left,
+      TextAlign.right => NativeTextAlign.right,
+      TextAlign.center => NativeTextAlign.center,
+      TextAlign.justify => NativeTextAlign.justify,
+      TextAlign.start => NativeTextAlign.start,
+      TextAlign.end => NativeTextAlign.end,
+    };
+  }
+
+  /// When the clear button appears.
+  ///
+  /// Exhaustive over [OverlayVisibilityMode], so a case added upstream stops
+  /// this compiling rather than silently becoming `never`. It used to switch
+  /// over `OverlayVisibilityMode.index`, which could do neither.
+  static NativeOverlayVisibilityMode _clearButtonMode(OverlayVisibilityMode mode) {
+    return switch (mode) {
+      OverlayVisibilityMode.never => NativeOverlayVisibilityMode.never,
+      OverlayVisibilityMode.editing => NativeOverlayVisibilityMode.editing,
+      OverlayVisibilityMode.notEditing => NativeOverlayVisibilityMode.notEditing,
+      OverlayVisibilityMode.always => NativeOverlayVisibilityMode.always,
+    };
   }
 
   /// The first autofill hint the native side knows, or null.
   ///
   /// `UITextField` takes one `textContentType`, not a list, so the first hint
   /// that maps wins — which matches how Flutter's own engine treats the list.
-  static String? _contentType(List<String> hints) {
+  static NativeAutofillHint? _autofillHint(List<String> hints) {
     for (final String hint in hints) {
-      if (_contentTypes.contains(hint)) {
-        return hint;
+      if (_autofillHints[hint] case final NativeAutofillHint mapped) {
+        return mapped;
       }
     }
     return null;
   }
 
   /// The [AutofillHints] values that have a `UITextContentType`.
-  static const Set<String> _contentTypes = <String>{
-    'name',
-    'namePrefix',
-    'givenName',
-    'middleName',
-    'familyName',
-    'nameSuffix',
-    'nickname',
-    'jobTitle',
-    'organizationName',
-    'location',
-    'fullStreetAddress',
-    'streetAddressLine1',
-    'streetAddressLine2',
-    'addressCity',
-    'addressState',
-    'addressCityAndState',
-    'countryName',
-    'postalCode',
-    'telephoneNumber',
-    'email',
-    'url',
-    'creditCardNumber',
-    'username',
-    'password',
-    'newPassword',
-    'oneTimeCode',
-    'birthday',
-    'birthdayDay',
-    'birthdayMonth',
-    'birthdayYear',
+  ///
+  /// All thirty `AutofillHints` values that have a `UITextContentType`, which
+  /// is what `NativeAutofillHint` mirrors. A hint outside this map gets no
+  /// content type at all, rather than a content type for something adjacent:
+  /// a `streetAddressLine1` field filled with a whole address would be worse
+  /// than one the system leaves alone.
+  static const Map<String, NativeAutofillHint> _autofillHints = <String, NativeAutofillHint>{
+    'name': NativeAutofillHint.name,
+    'namePrefix': NativeAutofillHint.namePrefix,
+    'givenName': NativeAutofillHint.givenName,
+    'middleName': NativeAutofillHint.middleName,
+    'familyName': NativeAutofillHint.familyName,
+    'nameSuffix': NativeAutofillHint.nameSuffix,
+    'nickname': NativeAutofillHint.nickname,
+    'jobTitle': NativeAutofillHint.jobTitle,
+    'organizationName': NativeAutofillHint.organizationName,
+    'location': NativeAutofillHint.location,
+    'fullStreetAddress': NativeAutofillHint.fullStreetAddress,
+    'streetAddressLine1': NativeAutofillHint.streetAddressLine1,
+    'streetAddressLine2': NativeAutofillHint.streetAddressLine2,
+    'addressCity': NativeAutofillHint.addressCity,
+    'addressState': NativeAutofillHint.addressState,
+    'addressCityAndState': NativeAutofillHint.addressCityAndState,
+    'countryName': NativeAutofillHint.countryName,
+    'postalCode': NativeAutofillHint.postalCode,
+    'telephoneNumber': NativeAutofillHint.telephoneNumber,
+    'email': NativeAutofillHint.email,
+    'url': NativeAutofillHint.url,
+    'creditCardNumber': NativeAutofillHint.creditCardNumber,
+    'username': NativeAutofillHint.username,
+    'password': NativeAutofillHint.password,
+    'newPassword': NativeAutofillHint.newPassword,
+    'oneTimeCode': NativeAutofillHint.oneTimeCode,
+    'birthday': NativeAutofillHint.birthday,
+    'birthdayDay': NativeAutofillHint.birthdayDay,
+    'birthdayMonth': NativeAutofillHint.birthdayMonth,
+    'birthdayYear': NativeAutofillHint.birthdayYear,
   };
 }
 

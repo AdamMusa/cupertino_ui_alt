@@ -9,6 +9,7 @@ library;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -85,19 +86,21 @@ class NativeCupertinoCheckbox extends StatefulWidget {
   State<NativeCupertinoCheckbox> createState() => _NativeCupertinoCheckboxState();
 }
 
-class _NativeCupertinoCheckboxState extends State<NativeCupertinoCheckbox> {
-  void _handleEvent(String event, Object? arguments) {
-    if (event != 'onChanged') {
-      return;
-    }
-    // AppKit reports its three states as 1 (on), 0 (off) and -1 (mixed), which
-    // map onto CupertinoCheckbox's true / false / null.
-    final bool? value = switch (arguments) {
-      1 => true,
-      0 => false,
-      -1 => null,
-      _ => null,
-    };
+class _NativeCupertinoCheckboxState extends State<NativeCupertinoCheckbox>
+    implements ToggleEvents {
+  NativePropertyPush<ToggleProperties> _bind(String suffix) {
+    ToggleEvents.setUp(this, messageChannelSuffix: suffix);
+    return ToggleApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    ToggleEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onChanged(bool? value) {
+    // AppKit's three button states arrive as the tristate `bool?`
+    // CupertinoCheckbox already speaks: null is the mixed state.
     widget.onChanged?.call(value);
   }
 
@@ -114,20 +117,17 @@ class _NativeCupertinoCheckboxState extends State<NativeCupertinoCheckbox> {
         enabled: widget.onChanged != null,
         child: SizedBox.fromSize(
           size: widget.size,
-          child: NativeControlView(
+          child: NativeControlView<ToggleProperties>(
             control: CupertinoNativeControl.checkbox,
-            properties: <String, Object?>{
-              ...NativeCodec.themeProperties(context),
-              'value': switch (widget.value) {
-                true => 1,
-                false => 0,
-                null => -1,
-              },
-              'tristate': widget.tristate,
-              'enabled': widget.onChanged != null,
-              'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-            },
-            onEvent: _handleEvent,
+            properties: ToggleProperties(
+              theme: NativeCodec.theme(context),
+              textDirection: NativeCodec.textDirection(Directionality.of(context)),
+              value: widget.value,
+              tristate: widget.tristate,
+              enabled: widget.onChanged != null,
+            ),
+            bind: _bind,
+            unbind: _unbind,
           ),
         ),
       ),
@@ -191,22 +191,37 @@ class NativeCupertinoRadio extends StatelessWidget {
     });
   }
 
+  /// Binds the property channel only.
+  ///
+  /// `ToggleEvents` goes unregistered on purpose: this view is display-only, so
+  /// the `NSButton` underneath has no target and reports nothing. Registering a
+  /// receiver for events that never arrive would only suggest otherwise.
+  NativePropertyPush<ToggleProperties> _bind(String suffix) {
+    return ToggleApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    // Nothing was registered, so there is nothing to release.
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox.fromSize(
       size: size,
-      child: NativeControlView(
+      child: NativeControlView<ToggleProperties>(
         control: CupertinoNativeControl.radio,
         // Display-only: the click belongs to RawRadio's gesture handling, so
         // the platform view must not consume it.
         hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-        properties: <String, Object?>{
-          ...NativeCodec.themeProperties(context),
-          'selected': selected,
-          'enabled': enabled,
-          'focused': focused,
-          'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-        },
+        properties: ToggleProperties(
+          theme: NativeCodec.theme(context),
+          textDirection: NativeCodec.textDirection(Directionality.of(context)),
+          selected: selected,
+          enabled: enabled,
+          focused: focused,
+        ),
+        bind: _bind,
+        unbind: _unbind,
       ),
     );
   }

@@ -32,6 +32,12 @@ dev_dependencies:
     sdk: flutter
   leak_tracker_flutter_testing: ^3.0.10
   path: ^1.9.1
+  # Generates the typed platform channel from pigeons/cupertino_native.dart
+  # into lib/src/native/generated and */Classes/Generated. Codegen only: the
+  # generated Dart has no dependency on pigeon, so this never ships. Run
+  # tool/pigeon.sh after changing the schema, and tool/pigeon.sh --check to
+  # verify the committed output still matches it.
+  pigeon: ^26.3.2
 
 topics:
   - ui

@@ -18,19 +18,115 @@ import AppKit
 /// variant. Toggling `obscureText` therefore replaces the view, which is the
 /// only way to get the real secure field rather than a plain one with its
 /// glyphs hidden.
-class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
+class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, TextFieldApi,
+  NSTextFieldDelegate
+{
   private var field: NSTextField!
 
-  /// Whether this view backs `CupertinoSearchTextField`.
-  var isSearchField: Bool { properties.bool("searchStyle") ?? false }
+  /// Sends this field's events to the Dart widget that owns it.
+  private lazy var events = TextFieldEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
+
+  /// The character limit, from the last applied struct.
+  ///
+  /// Held here because `controlTextDidChange` arrives when the user types,
+  /// which is not when the properties arrived.
+  private var maxLength: Int?
+
+  /// The insertion-point colour, from the last applied struct.
+  ///
+  /// Held for a related reason: the colour lives on the field editor, and the
+  /// field editor only exists once editing has begun.
+  private var cursorColor: NSColor?
 
   override func build() {
-    install(secure: properties.bool("obscureText") ?? false)
+    // Nothing is built here. Which `NSTextField` subclass this view needs is
+    // one of its properties, and properties arrive after `build()`: the field
+    // is therefore created by the first `apply(_:)`, which is called with the
+    // creation parameters before the view is composited.
   }
 
-  private func install(secure: Bool) {
+  override func register() {
+    TextFieldApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    TextFieldApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: TextFieldProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: TextFieldProperties) {
+    maxLength = properties.maxLength.map(Int.init)
+    cursorColor = ColorCodec.color(properties.cursorColor)
+    installIfNeeded(properties)
+    applyText(properties)
+    applySelection(properties)
+    applyPlaceholder(properties)
+    let enabled = properties.enabled ?? true
+    field.isEnabled = enabled
+    field.isEditable = enabled && !(properties.readOnly ?? false)
+    // readOnly still allows selecting and copying, which is what
+    // CupertinoTextField.readOnly means.
+    field.isSelectable = enabled
+    field.alignment = Self.alignment(properties.textAlign)
+    field.isAutomaticTextCompletionEnabled = properties.autocorrect ?? true
+    field.contentType = Self.contentType(properties.autofillHint)
+    // AppKit draws the insertion point in the field's own insertion-point
+    // colour, which lives on the field editor rather than on the field.
+    (field.currentEditor() as? NSTextView)?.insertionPointColor = cursorColor ?? NSColor.textColor
+    applyDecoration(properties)
+    (field.cell as? NativePaddedTextFieldCell)?.contentInsets = contentInsets(properties)
+    field.needsLayout = true
+    field.needsDisplay = true
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+  }
+
+  // MARK: - TextFieldApi
+
+  func focus() throws {
+    if field.window?.firstResponder !== field.currentEditor() {
+      field.window?.makeFirstResponder(field)
+    }
+  }
+
+  func unfocus() throws {
+    if field.window?.firstResponder === field.currentEditor() {
+      field.window?.makeFirstResponder(nil)
+    }
+  }
+
+  // MARK: - The field itself
+
+  /// Creates the field, or replaces it when the class it needs has changed.
+  ///
+  /// The class is the only thing that makes a secure field secure, so turning
+  /// `obscureText` on or off means a new view. Every property is then applied
+  /// to it by the rest of this push, which is free: the whole struct arrives
+  /// each time, where the untyped protocol had to replay a remembered
+  /// dictionary onto the new field.
+  private func installIfNeeded(_ properties: TextFieldProperties) {
+    let search = properties.searchStyle ?? false
+    let secure = properties.obscureText ?? false
+    if let field {
+      // A search field stays one whatever obscureText says: NSSearchField has
+      // no secure counterpart.
+      let isWanted =
+        search
+        ? field is NSSearchField
+        : !(field is NSSearchField) && secure == (field is NSSecureTextField)
+      if isWanted {
+        return
+      }
+    }
     let created: NSTextField
-    if isSearchField {
+    if search {
       created = NativeScrollPassthroughSearchField()
     } else if secure {
       created = NativeScrollPassthroughSecureTextField()
@@ -48,153 +144,72 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
     container.install(created, fill: .width)
   }
 
-  override func apply(properties: [String: Any]) {
-    if properties.keys.contains("obscureText") {
-      let secure = properties.bool("obscureText") ?? false
-      let isSecure = field is NSSecureTextField
-      if secure != isSecure, !isSearchField {
-        // The class is the only thing that makes a secure field secure, so the
-        // view is replaced and every property reapplied to the new one.
-        install(secure: secure)
-        apply(properties: self.properties)
-        return
-      }
-    }
-    if properties.keys.contains("fontSize") || properties.keys.contains("fontWeight")
-      || properties.keys.contains("foregroundColor") || properties.keys.contains("text")
-    {
-      applyText()
-    }
-    if properties.keys.contains("selectionStart") || properties.keys.contains("selectionEnd") {
-      applySelection()
-    }
-    if properties.keys.contains("placeholder") || properties.keys.contains("placeholderColor")
-      || properties.keys.contains("placeholderFontSize")
-    {
-      applyPlaceholder()
-    }
-    if let enabled = properties.bool("enabled") {
-      field.isEnabled = enabled
-    }
-    if properties.keys.contains("readOnly") || properties.keys.contains("enabled") {
-      let enabled = properties.bool("enabled") ?? true
-      let readOnly = properties.bool("readOnly") ?? false
-      field.isEditable = enabled && !readOnly
-      // readOnly still allows selecting and copying, which is what
-      // CupertinoTextField.readOnly means.
-      field.isSelectable = enabled
-    }
-    if properties.keys.contains("textAlign") {
-      field.alignment = Self.alignment(properties.string("textAlign"))
-    }
-    if properties.keys.contains("autocorrect") {
-      field.isAutomaticTextCompletionEnabled = properties.bool("autocorrect") ?? true
-    }
-    if properties.keys.contains("autofillHint") {
-      field.contentType = Self.contentType(properties.string("autofillHint"))
-    }
-    if properties.keys.contains("cursorColor") {
-      // AppKit draws the insertion point in the field's own insertion-point
-      // colour, which lives on the field editor rather than on the field.
-      (field.currentEditor() as? NSTextView)?.insertionPointColor =
-        properties.color("cursorColor") ?? NSColor.textColor
-    }
-    if properties.keys.contains("chrome") || properties.keys.contains("backgroundColor")
-      || properties.keys.contains("borderColor") || properties.keys.contains("borderWidth")
-      || properties.keys.contains("borderRadius")
-    {
-      applyDecoration()
-    }
-    if properties.keys.contains("contentInsets") || properties.keys.contains("chrome") {
-      (field.cell as? NativePaddedTextFieldCell)?.contentInsets = contentInsets
-      field.needsLayout = true
-      field.needsDisplay = true
-    }
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
-  }
-
-  override func handle(method: String, arguments: Any?) -> Any?? {
-    switch method {
-    case "focus":
-      if field.window?.firstResponder !== field.currentEditor() {
-        field.window?.makeFirstResponder(field)
-      }
-      return .some(nil)
-    case "unfocus":
-      if field.window?.firstResponder === field.currentEditor() {
-        field.window?.makeFirstResponder(nil)
-      }
-      return .some(nil)
-    default:
-      return nil
-    }
-  }
-
   // MARK: - Appearance
 
-  private var font: NSFont {
+  private func font(_ properties: TextFieldProperties) -> NSFont {
     NSFont.systemFont(
-      ofSize: properties.double("fontSize") ?? NSFont.systemFontSize,
-      weight: SymbolCodec.fontWeight(properties["fontWeight"])
+      ofSize: properties.fontSize ?? NSFont.systemFontSize,
+      weight: SymbolCodec.fontWeight(properties.fontWeight)
     )
   }
 
-  private var contentInsets: NSEdgeInsets {
+  private func contentInsets(_ properties: TextFieldProperties) -> NSEdgeInsets {
     // A bezeled field insets its own text, so Flutter's padding on top of that
     // would be applied twice. The Flutter box keeps the padding either way —
     // it is what the platform view was sized to — and the bezel decides where
     // the text sits inside it.
-    switch properties.string("chrome") {
-    case "custom", "none":
+    // A null chrome is the system one: null means the Dart widget named no
+    // value, and the bezel is what a field left alone wears.
+    switch properties.chrome ?? .system {
+    case .custom, .plain:
       break
-    default:
+    case .system:
       return NSEdgeInsets()
     }
-    guard let insets = properties["contentInsets"] as? [NSNumber], insets.count == 4 else {
+    guard let insets = properties.contentInsets else {
       return NSEdgeInsets()
     }
-    return NSEdgeInsets(
-      top: CGFloat(insets[1].doubleValue),
-      left: CGFloat(insets[0].doubleValue),
-      bottom: CGFloat(insets[3].doubleValue),
-      right: CGFloat(insets[2].doubleValue)
-    )
+    return insets.nsEdgeInsets
   }
 
-  private func applyText() {
-    field.font = font
-    field.textColor = properties.color("foregroundColor")
-    let text = properties.string("text") ?? ""
+  private func applyText(_ properties: TextFieldProperties) {
+    field.font = font(properties)
+    field.textColor = ColorCodec.color(properties.foregroundColor)
+    let text = properties.text ?? ""
     // Assigning the value the field already holds moves the insertion point
     // to the end, so the round trip through the Dart controller must not
-    // assign. Same guard as the iOS side, for the same reason.
+    // assign. The comparison is against the field's own text rather than
+    // against what this push carried, because every keystroke's echo arrives
+    // as a whole struct. Same guard as the iOS side, for the same reason.
     guard field.stringValue != text else { return }
     field.stringValue = text
   }
 
-  private func applySelection() {
+  /// Puts the insertion point and selection where the Dart side says they are.
+  ///
+  /// Only while the field is being edited, and only when the range differs
+  /// from the one the editor already has: the selection arrives with every
+  /// push, the echo of the user's own typing included.
+  private func applySelection(_ properties: TextFieldProperties) {
     guard let editor = field.currentEditor() else { return }
     let length = (field.stringValue as NSString).length
-    let start = min(properties.int("selectionStart") ?? length, length)
-    let end = min(properties.int("selectionEnd") ?? start, length)
+    let start = min(properties.selectionStart.map(Int.init) ?? length, length)
+    let end = min(properties.selectionEnd.map(Int.init) ?? start, length)
     let range = NSRange(location: min(start, end), length: abs(end - start))
     guard !NSEqualRanges(editor.selectedRange, range) else { return }
     editor.selectedRange = range
   }
 
-  private func applyPlaceholder() {
-    guard let placeholder = properties.string("placeholder") else {
+  private func applyPlaceholder(_ properties: TextFieldProperties) {
+    guard let placeholder = properties.placeholder else {
       field.placeholderString = nil
       return
     }
     var attributes: [NSAttributedString.Key: Any] = [
       .font: NSFont.systemFont(
-        ofSize: properties.double("placeholderFontSize") ?? properties.double("fontSize")
-          ?? NSFont.systemFontSize)
+        ofSize: properties.placeholderFontSize ?? properties.fontSize ?? NSFont.systemFontSize)
     ]
-    if let color = properties.color("placeholderColor") {
+    if let color = ColorCodec.color(properties.placeholderColor) {
       attributes[.foregroundColor] = color
     }
     field.placeholderAttributedString = NSAttributedString(
@@ -215,7 +230,7 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
   /// `custom` is for a caller who passed a decoration of their own. They asked
   /// for that box specifically, so the bezel steps aside and theirs is drawn
   /// on the layer.
-  private func applyDecoration() {
+  private func applyDecoration(_ properties: TextFieldProperties) {
     // NSSearchField draws its own bezel whatever the widget was handed: it has
     // no way to be told otherwise, and it is what makes it read as a search
     // field rather than as a box with a magnifier in it.
@@ -226,36 +241,36 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
       field.focusRingType = .default
       return
     }
-    switch properties.string("chrome") {
-    case "custom":
+    switch properties.chrome ?? .system {
+    case .custom:
       field.isBezeled = false
       field.isBordered = false
       field.drawsBackground = false
       field.focusRingType = .none
       field.wantsLayer = true
       field.layer?.cornerCurve = .continuous
-      let radius = CGFloat(properties.double("borderRadius") ?? 0)
+      let radius = CGFloat(properties.borderRadius ?? 0)
       field.layer?.cornerRadius = radius
       // A BorderSide of width zero is Flutter's hairline — one device pixel,
       // not nothing. A layer border of 0 would draw no outline at all.
-      let rawWidth = properties.double("borderWidth")
-      let hasBorderColor = properties.color("borderColor") != nil
+      let rawWidth = properties.borderWidth
+      let hasBorderColor = properties.borderColor != nil
       let scale = field.window?.backingScaleFactor ?? 2.0
       field.layer?.borderWidth =
         rawWidth == 0
         ? (hasBorderColor ? 1.0 / max(scale, 1.0) : 0)
         : CGFloat(rawWidth ?? 0)
-      field.layer?.borderColor = properties.color("borderColor")?.cgColor
-      field.layer?.backgroundColor = properties.color("backgroundColor")?.cgColor
+      field.layer?.borderColor = ColorCodec.color(properties.borderColor)?.cgColor
+      field.layer?.backgroundColor = ColorCodec.color(properties.backgroundColor)?.cgColor
       field.layer?.masksToBounds = radius > 0
-    case "none":
+    case .plain:
       field.isBezeled = false
       field.isBordered = false
       field.drawsBackground = false
       field.focusRingType = .none
       field.layer?.borderWidth = 0
       field.layer?.backgroundColor = nil
-    default:
+    case .system:
       // isBezeled, not isBordered: `isBordered` draws the flat rectangle this
       // control had in the 1990s, while the bezel is the inset, shaded,
       // focus-ringed field a Mac app actually shows. squareBezel is the one
@@ -273,7 +288,7 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
   // MARK: - Events
 
   @objc private func handleAction() {
-    send("onSubmitted", field.stringValue)
+    events.onSubmitted(text: field.stringValue) { _ in }
   }
 
   private func reportValue() {
@@ -284,10 +299,11 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
       start = editor.selectedRange.location
       end = editor.selectedRange.location + editor.selectedRange.length
     }
-    send(
-      "onChanged",
-      ["text": text, "selectionStart": start, "selectionEnd": end] as [String: Any]
-    )
+    events.onChanged(
+      text: text,
+      selectionStart: Int64(start),
+      selectionEnd: Int64(end)
+    ) { _ in }
   }
 
   // MARK: - NSTextFieldDelegate
@@ -298,17 +314,14 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
   }
 
   func controlTextDidBeginEditing(_ obj: Notification) {
-    send("onFocusChange", true)
+    events.onFocusChange(focused: true) { _ in }
     // The insertion-point colour lives on the field editor, which only exists
     // once editing has begun.
-    if properties.keys.contains("cursorColor") {
-      (field.currentEditor() as? NSTextView)?.insertionPointColor =
-        properties.color("cursorColor") ?? NSColor.textColor
-    }
+    (field.currentEditor() as? NSTextView)?.insertionPointColor = cursorColor ?? NSColor.textColor
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {
-    send("onFocusChange", false)
+    events.onFocusChange(focused: false) { _ in }
   }
 
   /// Trims the text to `maxLength`.
@@ -317,7 +330,7 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
   /// applied the moment after the edit lands rather than before it. The
   /// insertion point is put back where the user left it.
   private func enforceLimit() {
-    guard let limit = properties.int("maxLength"), limit > 0 else { return }
+    guard let limit = maxLength, limit > 0 else { return }
     let text = field.stringValue
     guard text.count > limit else { return }
     let caret = field.currentEditor()?.selectedRange.location
@@ -331,30 +344,39 @@ class NativeTextFieldView: NativeControlPlatformView, NSTextFieldDelegate {
 
   // MARK: - Codecs
 
-  static func alignment(_ raw: String?) -> NSTextAlignment {
-    switch raw {
-    case "center": return .center
-    case "right": return .right
-    case "left": return .left
-    case "justify": return .justified
-    default: return .natural
+  static func alignment(_ value: NativeTextAlign?) -> NSTextAlignment {
+    switch value {
+    case .center: return .center
+    case .right: return .right
+    case .left: return .left
+    case .justify: return .justified
+    // start and end are resolved against the reading direction, which is what
+    // .natural means.
+    case .start, .end, nil: return .natural
     }
   }
 
-  static func contentType(_ raw: String?) -> NSTextContentType? {
+  static func contentType(_ value: NativeAutofillHint?) -> NSTextContentType? {
     // AppKit has far fewer content types than UIKit, and the two it gained
     // later are gated: a Mac on 12 or 13 simply has no way to tell the
     // password manager about a new-password or one-time-code field.
-    switch raw {
-    case "username": return .username
-    case "password": return .password
-    case "newPassword":
+    switch value {
+    case .username: return .username
+    case .password: return .password
+    case .newPassword:
       if #available(macOS 14.0, *) { return .newPassword }
       return .password
-    case "oneTimeCode":
+    case .oneTimeCode:
       if #available(macOS 14.0, *) { return .oneTimeCode }
       return nil
-    default: return nil
+    // AppKit has no NSTextContentType for any of the rest, so the hint is
+    // dropped rather than approximated with a neighbouring one.
+    case .name, .namePrefix, .givenName, .middleName, .familyName, .nameSuffix, .nickname,
+      .jobTitle, .organizationName, .location, .fullStreetAddress, .streetAddressLine1,
+      .streetAddressLine2, .addressCity, .addressState, .addressCityAndState, .countryName,
+      .postalCode, .telephoneNumber, .email, .url, .creditCardNumber, .birthday, .birthdayDay,
+      .birthdayMonth, .birthdayYear, nil:
+      return nil
     }
   }
 }

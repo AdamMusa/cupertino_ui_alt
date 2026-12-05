@@ -10,6 +10,7 @@ library;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_view.dart';
@@ -77,23 +78,48 @@ class NativeCupertinoBarMaterial extends StatelessWidget {
   /// as a Cupertino bar does, or the surface ends up tinted twice.
   final Color? tintColor;
 
+  /// The wire form of [CupertinoNativeMaterial].
+  ///
+  /// The two enums name the same four roles, but a `switch` rather than a name
+  /// keeps them from drifting: a role added to either stops this compiling.
+  static NativeBarMaterial _material(CupertinoNativeMaterial material) {
+    return switch (material) {
+      CupertinoNativeMaterial.ultraThin => NativeBarMaterial.ultraThin,
+      CupertinoNativeMaterial.chrome => NativeBarMaterial.chrome,
+      CupertinoNativeMaterial.sidebar => NativeBarMaterial.sidebar,
+      CupertinoNativeMaterial.sheet => NativeBarMaterial.sheet,
+    };
+  }
+
+  /// The backdrop has no `@FlutterApi` in the schema: it is inert and reports
+  /// nothing, so binding it is only creating the host API.
+  NativePropertyPush<BarMaterialProperties> _bind(String suffix) {
+    return BarMaterialApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {}
+
   @override
   Widget build(BuildContext context) {
+    final BarMaterialProperties properties = BarMaterialProperties(
+      theme: NativeCodec.theme(context),
+      material: _material(material),
+      tintColor: NativeCodec.encodeColor(tintColor, context),
+    );
+
     return Stack(
       fit: StackFit.passthrough,
       children: <Widget>[
         Positioned.fill(
-          child: NativeControlView(
+          child: NativeControlView<BarMaterialProperties>(
             control: CupertinoNativeControl.barMaterial,
             // The material is a backdrop. Everything interactive is in the
             // Flutter subtree above it, and a bar's empty space must not
             // swallow a touch meant for the content behind it.
             hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-            properties: <String, Object?>{
-              ...NativeCodec.themeProperties(context),
-              'material': material.name,
-              'tintColor': NativeCodec.encodeColor(tintColor, context),
-            },
+            properties: properties,
+            bind: _bind,
+            unbind: _unbind,
           ),
         ),
         child,

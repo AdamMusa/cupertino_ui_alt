@@ -32,7 +32,7 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(
-        NativeControlViewFactory<View>(messenger: messenger, viewType: viewType),
+        NativeControlViewFactory<View>(messenger: messenger),
         withId: viewType,
         // Blocking is decided by hit test rather than through Flutter's
         // gesture arena. The Eager policy was tried first and is wrong for

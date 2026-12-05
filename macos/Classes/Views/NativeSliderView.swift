@@ -21,9 +21,15 @@ private final class NativeScrollPassthroughSlider: NSSlider {
 }
 
 /// Backs `CupertinoSlider` with a real `NSSlider`.
-final class NativeSliderView: NativeControlPlatformView {
+final class NativeSliderView: TypedNativeControlPlatformView<SliderProperties>, SliderApi {
   private let slider = NativeScrollPassthroughSlider()
   private var isDragging = false
+
+  /// Sends this slider's events to the Dart widget that owns it.
+  private lazy var events = SliderEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
 
   override func build() {
     slider.target = self
@@ -35,41 +41,56 @@ final class NativeSliderView: NativeControlPlatformView {
     container.install(slider, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
-    if let min = properties.double("min") {
+  override func register() {
+    SliderApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    SliderApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: SliderProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: SliderProperties) {
+    // The bounds go on before the value, so the value is clamped against the
+    // range it belongs to rather than the previous one.
+    if let min = properties.min {
       slider.minValue = min
     }
-    if let max = properties.double("max") {
+    if let max = properties.max {
       slider.maxValue = max
     }
-    if properties.keys.contains("divisions") {
-      if let divisions = properties.int("divisions"), divisions > 0 {
-        // NSSlider counts tick marks, not intervals: n divisions is n+1 stops.
-        slider.numberOfTickMarks = divisions + 1
-        slider.allowsTickMarkValuesOnly = true
-      } else {
-        slider.numberOfTickMarks = 0
-        slider.allowsTickMarkValuesOnly = false
-      }
-      slider.tickMarkPosition = .below
+    if let divisions = properties.divisions, divisions > 0 {
+      // NSSlider counts tick marks, not intervals: n divisions is n+1 stops.
+      slider.numberOfTickMarks = Int(divisions) + 1
+      slider.allowsTickMarkValuesOnly = true
+    } else {
+      slider.numberOfTickMarks = 0
+      slider.allowsTickMarkValuesOnly = false
     }
-    if let value = properties.double("value"), !isDragging, slider.doubleValue != value {
+    slider.tickMarkPosition = .below
+    // Do not fight the user's finger: while they are dragging, the Dart side is
+    // echoing back the value this control just reported. A push carries the
+    // whole struct, so it arrives on every frame of a drag whenever anything
+    // else about the slider moved too, which makes the check against the
+    // slider's own value the thing that keeps it quiet.
+    if let value = properties.value, !isDragging, slider.doubleValue != value {
       slider.doubleValue = value
     }
-    if let enabled = properties.bool("enabled") {
+    if let enabled = properties.enabled {
       slider.isEnabled = enabled
     }
-    if properties.keys.contains("activeColor"), let color = properties.color("activeColor") {
+    if let color = ColorCodec.color(properties.activeColor) {
       // NSSlider has no track tint property; the filled portion follows the
       // control's accent colour, which is settable from macOS 10.14.
       slider.trackFillColor = color
     }
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
-    if properties.keys.contains("textDirection"),
-      let direction = TextDirectionCodec.userInterfaceLayoutDirection(properties["textDirection"])
-    {
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+    if let direction = TextDirectionCodec.userInterfaceLayoutDirection(properties.textDirection) {
       slider.userInterfaceLayoutDirection = direction
     }
   }
@@ -80,12 +101,12 @@ final class NativeSliderView: NativeControlPlatformView {
     let phase = NSApp.currentEvent?.type
     if phase == .leftMouseDown, !isDragging {
       isDragging = true
-      send("onChangeStart", slider.doubleValue)
+      events.onChangeStart(value: slider.doubleValue) { _ in }
     }
-    send("onChanged", slider.doubleValue)
+    events.onChanged(value: slider.doubleValue) { _ in }
     if phase == .leftMouseUp, isDragging {
       isDragging = false
-      send("onChangeEnd", slider.doubleValue)
+      events.onChangeEnd(value: slider.doubleValue) { _ in }
     }
   }
 }

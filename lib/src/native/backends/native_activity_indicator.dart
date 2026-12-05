@@ -8,6 +8,7 @@ library;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -52,22 +53,36 @@ class NativeCupertinoActivityIndicator extends StatelessWidget {
     });
   }
 
+  /// Binds the property channel only.
+  ///
+  /// The schema gives the indicator no `@FlutterApi`, because a spinner has
+  /// nothing to tell the Dart side: it is driven entirely from above.
+  NativePropertyPush<ActivityIndicatorProperties> _bind(String suffix) {
+    return ActivityIndicatorApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    // Nothing was registered, so there is nothing to release.
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox.square(
       dimension: radius * 2,
-      child: NativeControlView(
+      child: NativeControlView<ActivityIndicatorProperties>(
         control: CupertinoNativeControl.activityIndicator,
         // An indicator takes no input; letting it swallow touches would make
         // a spinner inside a button eat the tap.
         hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-        properties: <String, Object?>{
-          ...NativeCodec.themeProperties(context),
-          'animating': animating,
-          'radius': radius,
-          'defaultRadius': defaultRadius,
-          'color': NativeCodec.encodeColor(color, context),
-        },
+        properties: ActivityIndicatorProperties(
+          theme: NativeCodec.theme(context),
+          animating: animating,
+          radius: radius,
+          defaultRadius: defaultRadius,
+          color: NativeCodec.encodeColor(color, context),
+        ),
+        bind: _bind,
+        unbind: _unbind,
       ),
     );
   }
@@ -122,22 +137,34 @@ class NativeCupertinoLinearActivityIndicator extends StatelessWidget {
     });
   }
 
+  /// Binds the property channel only; the bar reports nothing upwards, so the
+  /// schema gives it no `@FlutterApi`.
+  NativePropertyPush<LinearActivityIndicatorProperties> _bind(String suffix) {
+    return LinearActivityIndicatorApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    // Nothing was registered, so there is nothing to release.
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: height,
-      child: NativeControlView(
+      child: NativeControlView<LinearActivityIndicatorProperties>(
         control: CupertinoNativeControl.linearActivityIndicator,
         hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-        properties: <String, Object?>{
-          ...NativeCodec.themeProperties(context),
-          'progress': progress,
+        properties: LinearActivityIndicatorProperties(
+          theme: NativeCodec.theme(context),
+          progress: progress,
           // No height: the SizedBox above already gives the platform view its
           // box, and a second copy over the channel is one more thing that can
-          // disagree with the first.
-          'color': NativeCodec.encodeColor(color, context),
-          'trackColor': NativeCodec.encodeColor(trackColor, context),
-        },
+          // disagree with the first. The schema has no field for it either.
+          color: NativeCodec.encodeColor(color, context),
+          trackColor: NativeCodec.encodeColor(trackColor, context),
+        ),
+        bind: _bind,
+        unbind: _unbind,
       ),
     );
   }

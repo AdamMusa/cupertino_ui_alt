@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -105,24 +106,26 @@ class NativeCupertinoSwitch extends StatefulWidget {
   State<NativeCupertinoSwitch> createState() => _NativeCupertinoSwitchState();
 }
 
-class _NativeCupertinoSwitchState extends State<NativeCupertinoSwitch> {
+class _NativeCupertinoSwitchState extends State<NativeCupertinoSwitch>
+    implements SwitchEvents {
   bool _focused = false;
 
-  void _handleEvent(String event, Object? arguments) {
-    switch (event) {
-      case 'onChanged':
-        // The native control has already moved its own thumb. Report the value
-        // it moved to; CupertinoSwitch's contract is that the parent decides
-        // whether the change sticks, and the rebuild pushes the authoritative
-        // value back down.
-        if (arguments case final bool value) {
-          widget.onChanged?.call(value);
-        }
-      case 'onFocusChange':
-        if (arguments case final bool focused) {
-          widget.onFocusChange?.call(focused);
-        }
-    }
+  NativePropertyPush<SwitchProperties> _bind(String suffix) {
+    SwitchEvents.setUp(this, messageChannelSuffix: suffix);
+    return SwitchApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    SwitchEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onChanged(bool value) {
+    // The native control has already moved its own thumb. Report the value it
+    // moved to; CupertinoSwitch's contract is that the parent decides whether
+    // the change sticks, and the rebuild pushes the authoritative value back
+    // down.
+    widget.onChanged?.call(value);
   }
 
   void _handleFlutterFocusChange(bool focused) {
@@ -135,16 +138,16 @@ class _NativeCupertinoSwitchState extends State<NativeCupertinoSwitch> {
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'value': widget.value,
-      'enabled': widget.onChanged != null,
-      'focused': _focused,
-      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-      'activeTrackColor': NativeCodec.encodeColor(widget.activeTrackColor, context),
-      'inactiveTrackColor': NativeCodec.encodeColor(widget.inactiveTrackColor, context),
-      'thumbColor': NativeCodec.encodeColor(widget.thumbColor, context),
-    };
+    final SwitchProperties properties = SwitchProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      value: widget.value,
+      enabled: widget.onChanged != null,
+      focused: _focused,
+      activeTrackColor: NativeCodec.encodeColor(widget.activeTrackColor, context),
+      inactiveTrackColor: NativeCodec.encodeColor(widget.inactiveTrackColor, context),
+      thumbColor: NativeCodec.encodeColor(widget.thumbColor, context),
+    );
 
     return Focus(
       focusNode: widget.focusNode,
@@ -156,10 +159,11 @@ class _NativeCupertinoSwitchState extends State<NativeCupertinoSwitch> {
         enabled: widget.onChanged != null,
         child: SizedBox.fromSize(
           size: widget.size,
-          child: NativeControlView(
+          child: NativeControlView<SwitchProperties>(
             control: CupertinoNativeControl.switchControl,
             properties: properties,
-            onEvent: _handleEvent,
+            bind: _bind,
+            unbind: _unbind,
           ),
         ),
       ),

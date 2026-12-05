@@ -8,6 +8,7 @@ library;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_view.dart';
@@ -20,7 +21,7 @@ import '../sf_symbols.dart';
 /// the system does not have the symbol, which is the one failure the Dart side
 /// cannot predict: the table of names is built from this Mac's catalogue, while
 /// the device running the app may be older than the symbol.
-class NativeCupertinoIcon extends StatelessWidget {
+class NativeCupertinoIcon extends StatefulWidget {
   /// Creates the native backing for a [CupertinoIcon].
   const NativeCupertinoIcon({
     super.key,
@@ -57,29 +58,81 @@ class NativeCupertinoIcon extends StatelessWidget {
   final String? semanticsLabel;
 
   @override
+  State<NativeCupertinoIcon> createState() => _NativeCupertinoIconState();
+}
+
+/// Stateful only so that the object registered to receive the native view's
+/// events outlives a rebuild. The widget itself is replaced on every build,
+/// and the registration is made once, when the platform view is created.
+class _NativeCupertinoIconState extends State<NativeCupertinoIcon> implements IconEvents {
+  NativePropertyPush<IconProperties> _bind(String suffix) {
+    IconEvents.setUp(this, messageChannelSuffix: suffix);
+    return IconApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    IconEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onSymbolUnavailable(String symbol) {
+    // Which symbol is not in question -- this view draws one -- but the
+    // protocol carries the name, and the caller's job is to stop asking for
+    // this symbol natively.
+    widget.onSymbolUnavailable();
+  }
+
+  /// The wire form of [CupertinoSymbolWeight].
+  ///
+  /// Both enums are the nine `UIImage.SymbolWeight` steps in the same order,
+  /// but a `switch` rather than an index keeps the two from drifting: a case
+  /// added to either stops this compiling.
+  static NativeSymbolWeight _weight(CupertinoSymbolWeight weight) {
+    return switch (weight) {
+      CupertinoSymbolWeight.ultraLight => NativeSymbolWeight.ultraLight,
+      CupertinoSymbolWeight.thin => NativeSymbolWeight.thin,
+      CupertinoSymbolWeight.light => NativeSymbolWeight.light,
+      CupertinoSymbolWeight.regular => NativeSymbolWeight.regular,
+      CupertinoSymbolWeight.medium => NativeSymbolWeight.medium,
+      CupertinoSymbolWeight.semibold => NativeSymbolWeight.semibold,
+      CupertinoSymbolWeight.bold => NativeSymbolWeight.bold,
+      CupertinoSymbolWeight.heavy => NativeSymbolWeight.heavy,
+      CupertinoSymbolWeight.black => NativeSymbolWeight.black,
+    };
+  }
+
+  /// The wire form of [CupertinoSymbolScale].
+  static NativeSymbolScale _scale(CupertinoSymbolScale scale) {
+    return switch (scale) {
+      CupertinoSymbolScale.small => NativeSymbolScale.small,
+      CupertinoSymbolScale.medium => NativeSymbolScale.medium,
+      CupertinoSymbolScale.large => NativeSymbolScale.large,
+    };
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final IconProperties properties = IconProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      symbol: widget.symbol,
+      pointSize: widget.size,
+      color: NativeCodec.encodeColor(widget.color, context),
+      weight: _weight(widget.weight),
+      scale: _scale(widget.scale),
+    );
+
     return SizedBox.square(
-      dimension: size,
-      child: NativeControlView(
+      dimension: widget.size,
+      child: NativeControlView<IconProperties>(
         control: CupertinoNativeControl.icon,
         // An icon is decoration, not a control: it must not take touches away
         // from whatever it sits inside -- a CupertinoButton, a list row.
         hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-        semanticsLabel: semanticsLabel,
-        properties: <String, Object?>{
-          ...NativeCodec.themeProperties(context),
-          'symbol': symbol,
-          'pointSize': size,
-          'color': NativeCodec.encodeColor(color, context),
-          'weight': weight.name,
-          'scale': scale.name,
-          'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-        },
-        onEvent: (String event, Object? arguments) {
-          if (event == 'onSymbolUnavailable') {
-            onSymbolUnavailable();
-          }
-        },
+        semanticsLabel: widget.semanticsLabel,
+        properties: properties,
+        bind: _bind,
+        unbind: _unbind,
       ),
     );
   }

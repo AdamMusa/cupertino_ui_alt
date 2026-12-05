@@ -10,9 +10,9 @@ import AppKit
 /// before sending them, so what arrives here is always a concrete ARGB value.
 enum ColorCodec {
   /// Reconstructs an `NSColor` from a 32-bit ARGB integer.
-  static func color(_ value: Any?) -> NSColor? {
-    guard let argb = value as? NSNumber else { return nil }
-    let bits = argb.uint32Value
+  static func color(_ value: Int64?) -> NSColor? {
+    guard let value else { return nil }
+    let bits = UInt32(truncatingIfNeeded: value)
     return NSColor(
       srgbRed: CGFloat((bits >> 16) & 0xFF) / 255.0,
       green: CGFloat((bits >> 8) & 0xFF) / 255.0,
@@ -46,24 +46,59 @@ extension CGFloat {
   }
 }
 
-/// Decodes the `brightness` property into the AppKit appearance.
+/// Maps the generated appearance to an AppKit one.
+///
+/// Null means the Dart side named no brightness, and nil appearance means the
+/// view inherits the system's, which is the point of being a system control.
 enum BrightnessCodec {
-  static func appearance(_ value: Any?) -> NSAppearance? {
-    switch value as? String {
-    case "dark": return NSAppearance(named: .darkAqua)
-    case "light": return NSAppearance(named: .aqua)
-    default: return nil
+  static func appearance(_ value: NativeBrightness?) -> NSAppearance? {
+    switch value {
+    case .dark: return NSAppearance(named: .darkAqua)
+    case .light: return NSAppearance(named: .aqua)
+    case nil: return nil
     }
   }
 }
 
-/// Decodes the `textDirection` property.
+/// Maps the generated reading direction.
 enum TextDirectionCodec {
-  static func userInterfaceLayoutDirection(_ value: Any?) -> NSUserInterfaceLayoutDirection? {
-    switch value as? String {
-    case "rtl": return .rightToLeft
-    case "ltr": return .leftToRight
-    default: return nil
+  static func userInterfaceLayoutDirection(
+    _ value: NativeTextDirection?
+  ) -> NSUserInterfaceLayoutDirection? {
+    switch value {
+    case .rtl: return .rightToLeft
+    case .ltr: return .leftToRight
+    case nil: return nil
     }
+  }
+}
+
+/// Maps the generated font weight to the AppKit one.
+enum FontWeightCodec {
+  static func weight(_ value: NativeFontWeight?) -> NSFont.Weight? {
+    switch value {
+    case .w100: return .ultraLight
+    case .w200: return .thin
+    case .w300: return .light
+    case .w400: return .regular
+    case .w500: return .medium
+    case .w600: return .semibold
+    case .w700: return .bold
+    case .w800: return .heavy
+    case .w900: return .black
+    case nil: return nil
+    }
+  }
+}
+
+extension NativeEdgeInsets {
+  /// These insets as AppKit's, with an absent edge meaning no inset.
+  var nsEdgeInsets: NSEdgeInsets {
+    NSEdgeInsets(
+      top: top ?? 0,
+      left: left ?? 0,
+      bottom: bottom ?? 0,
+      right: right ?? 0
+    )
   }
 }

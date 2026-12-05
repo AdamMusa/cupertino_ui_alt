@@ -12,9 +12,15 @@ import UIKit
 /// cannot be painted at all. On 13 and 14 the same properties are set the old
 /// way; the result is a plainer background, but it is still a real UIButton
 /// running the system's own touch handling and press feedback.
-final class NativeButtonView: NativeControlPlatformView {
+final class NativeButtonView: TypedNativeControlPlatformView<ButtonProperties>, ButtonApi {
   private let button = UIButton(type: .system)
   private var longPress: UILongPressGestureRecognizer?
+
+  /// Sends this button's events to the Dart widget that owns it.
+  private lazy var events = ButtonEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
 
   override func build() {
     button.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
@@ -26,91 +32,83 @@ final class NativeButtonView: NativeControlPlatformView {
     container.install(button, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
-    // The label, the font and the style all feed the same configuration, so a
-    // change to any of them rebuilds it once rather than in pieces.
-    let rebuildsLabel = [
-      "title", "symbol", "symbolLeading", "symbolSpacing", "fontSize", "fontWeight",
-      "letterSpacing", "foregroundColor", "backgroundColor", "style", "cornerRadius",
-      "contentInsets", "textScaleFactor",
-    ].contains { properties.keys.contains($0) }
-    if rebuildsLabel {
-      configure()
-    }
-    if let enabled = properties.bool("enabled") {
+  override func register() {
+    ButtonApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    ButtonApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: ButtonProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: ButtonProperties) {
+    // The label, the font and the style all feed one `UIButton.Configuration`,
+    // which is rebuilt from the whole struct. There is nothing to work out
+    // here: the Dart side pushes only when something in the struct moved, and
+    // a configuration is cheap to assemble.
+    configure(properties)
+    if let enabled = properties.enabled {
       button.isEnabled = enabled
     }
-    if properties.keys.contains("focused") || properties.keys.contains("focusColor") {
-      applyFocusRing()
-    }
-    if let alignment = properties.string("alignment") {
+    applyFocusRing(properties)
+    if let alignment = properties.alignment {
       applyAlignment(alignment)
     }
-    if let longPressable = properties.bool("longPressable") {
+    if let longPressable = properties.longPressable {
       applyLongPress(enabled: longPressable)
     }
-    if properties.keys.contains("brightness") {
-      container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
-        properties["brightness"])
-    }
-    if properties.keys.contains("textDirection") {
-      button.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
-        properties["textDirection"])
-    }
+    container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
+      properties.theme?.brightness)
+    button.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
+      properties.textDirection)
   }
 
   // MARK: - Appearance
 
-  private var font: UIFont {
+  private func font(_ properties: ButtonProperties) -> UIFont {
     UIFont.systemFont(
-      ofSize: properties.double("fontSize") ?? UIFont.labelFontSize,
-      weight: SymbolCodec.fontWeight(properties["fontWeight"])
+      ofSize: properties.fontSize ?? UIFont.labelFontSize,
+      weight: SymbolCodec.fontWeight(properties.fontWeight)
     )
   }
 
-  private var attributedTitle: NSAttributedString? {
-    guard let title = properties.string("title") else { return nil }
-    var attributes: [NSAttributedString.Key: Any] = [.font: font]
-    if let foreground = properties.color("foregroundColor") {
+  private func attributedTitle(_ properties: ButtonProperties) -> NSAttributedString? {
+    guard let title = properties.title else { return nil }
+    var attributes: [NSAttributedString.Key: Any] = [.font: font(properties)]
+    if let foreground = ColorCodec.color(properties.foregroundColor) {
       attributes[.foregroundColor] = foreground
     }
     // CupertinoButton's action text styles carry a negative letter spacing,
     // which is part of how the label is measured on the Dart side. Dropping it
     // here would make the native title wider than the box Flutter measured.
-    if let letterSpacing = properties.double("letterSpacing") {
+    if let letterSpacing = properties.letterSpacing {
       attributes[.kern] = letterSpacing as NSNumber
     }
     return NSAttributedString(string: title, attributes: attributes)
   }
 
-  private var symbolImage: UIImage? {
-    guard let symbol = properties.string("symbol") else { return nil }
+  private func symbolImage(_ properties: ButtonProperties) -> UIImage? {
+    guard let symbol = properties.symbol else { return nil }
     let configuration = UIImage.SymbolConfiguration(
-      pointSize: properties.double("fontSize") ?? UIFont.labelFontSize,
+      pointSize: properties.fontSize ?? UIFont.labelFontSize,
       weight: SymbolCodec.weight(nil)
     )
     return UIImage(systemName: symbol, withConfiguration: configuration)
   }
 
-  private var contentInsets: UIEdgeInsets {
-    guard let insets = properties["contentInsets"] as? [NSNumber], insets.count == 4 else {
-      return .zero
-    }
-    return UIEdgeInsets(
-      top: CGFloat(insets[1].doubleValue),
-      left: CGFloat(insets[0].doubleValue),
-      bottom: CGFloat(insets[3].doubleValue),
-      right: CGFloat(insets[2].doubleValue)
-    )
-  }
-
-  private func configure() {
-    let cornerRadius = CGFloat(properties.double("cornerRadius") ?? 0)
-    let insets = contentInsets
+  private func configure(_ properties: ButtonProperties) {
+    let cornerRadius = CGFloat(properties.cornerRadius ?? 0)
+    let title = attributedTitle(properties)
+    let image = symbolImage(properties)
 
     if #available(iOS 15.0, *) {
       var configuration: UIButton.Configuration
-      switch properties.string("style") {
+      switch properties.style {
       // .tinted() is deliberately not used for the tinted style. It derives
       // its background by reducing baseBackgroundColor's opacity, and the
       // Dart side has already multiplied the primary colour by
@@ -118,28 +116,25 @@ final class NativeButtonView: NativeControlPlatformView {
       // button visibly paler than the one upstream paints, which was what the
       // side-by-side gallery showed. .filled() takes the colour as given, so
       // the native button ends up exactly the colour CupertinoButton computed.
-      case "filled", "tinted": configuration = .filled()
-      default: configuration = .plain()
+      case .filled, .tinted: configuration = .filled()
+      case .plain, nil: configuration = .plain()
       }
-      configuration.attributedTitle = attributedTitle.map(AttributedString.init)
-      configuration.image = symbolImage
-      configuration.contentInsets = NSDirectionalEdgeInsets(
-        top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right
-      )
-      configuration.baseForegroundColor = properties.color("foregroundColor")
+      configuration.attributedTitle = title.map(AttributedString.init)
+      configuration.image = image
+      configuration.contentInsets = properties.contentInsets?.directionalEdgeInsets ?? .zero
+      configuration.baseForegroundColor = ColorCodec.color(properties.foregroundColor)
       // A plain CupertinoButton has no background at all, and a colour set on
       // it is the caller's own rather than the style's, so it overrides either
       // way. Leaving baseBackgroundColor nil on .plain is what keeps it clear.
-      if let background = properties.color("backgroundColor") {
+      if let background = ColorCodec.color(properties.backgroundColor) {
         configuration.baseBackgroundColor = background
       }
       // A button with both an image and a title: UIKit lays the pair out, so
       // the Row the Dart side matched never reaches layout. The side the icon
       // sits on follows the row's own order, and the gap is the SizedBox that
       // was between them.
-      configuration.imagePlacement =
-        (properties.bool("symbolLeading") ?? true) ? .leading : .trailing
-      configuration.imagePadding = CGFloat(properties.double("symbolSpacing") ?? 0)
+      configuration.imagePlacement = (properties.symbolLeading ?? true) ? .leading : .trailing
+      configuration.imagePadding = CGFloat(properties.symbolSpacing ?? 0)
       configuration.background.cornerRadius = cornerRadius
       configuration.background.backgroundInsets = .zero
       configuration.titleAlignment = .center
@@ -148,30 +143,30 @@ final class NativeButtonView: NativeControlPlatformView {
       // change and loses the explicit one above.
       button.configurationUpdateHandler = nil
     } else {
-      button.setAttributedTitle(attributedTitle, for: .normal)
-      button.setImage(symbolImage, for: .normal)
-      button.titleLabel?.font = font
+      button.setAttributedTitle(title, for: .normal)
+      button.setImage(image, for: .normal)
+      button.titleLabel?.font = font(properties)
       // iOS 13 and 14 have no imagePadding; the gap between the image and the
       // title is the edge insets' job there.
-      let spacing = CGFloat(properties.double("symbolSpacing") ?? 0)
-      if spacing > 0, symbolImage != nil, attributedTitle != nil {
+      let spacing = CGFloat(properties.symbolSpacing ?? 0)
+      if spacing > 0, image != nil, title != nil {
         button.imageEdgeInsets = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: spacing)
         button.titleEdgeInsets = UIEdgeInsets(top: 0, left: spacing, bottom: 0, right: 0)
       } else {
         button.imageEdgeInsets = .zero
         button.titleEdgeInsets = .zero
       }
-      button.contentEdgeInsets = insets
-      button.tintColor = properties.color("foregroundColor")
-      button.backgroundColor = properties.color("backgroundColor")
+      button.contentEdgeInsets = properties.contentInsets?.uiEdgeInsets ?? .zero
+      button.tintColor = ColorCodec.color(properties.foregroundColor)
+      button.backgroundColor = ColorCodec.color(properties.backgroundColor)
       button.layer.cornerRadius = cornerRadius
       button.clipsToBounds = cornerRadius > 0
     }
   }
 
-  private func applyFocusRing() {
-    let focused = properties.bool("focused") ?? false
-    guard focused, let color = properties.color("focusColor") else {
+  private func applyFocusRing(_ properties: ButtonProperties) {
+    let focused = properties.focused ?? false
+    guard focused, let color = ColorCodec.color(properties.focusColor) else {
       button.layer.borderWidth = 0
       button.layer.borderColor = nil
       return
@@ -183,21 +178,21 @@ final class NativeButtonView: NativeControlPlatformView {
     button.layer.borderColor = color.cgColor
   }
 
-  private func applyAlignment(_ alignment: String) {
+  private func applyAlignment(_ alignment: NativeButtonAlignment) {
     switch alignment {
-    case "topLeft", "centerLeft", "bottomLeft":
+    case .topLeft, .centerLeft, .bottomLeft:
       button.contentHorizontalAlignment = .leading
-    case "topRight", "centerRight", "bottomRight":
+    case .topRight, .centerRight, .bottomRight:
       button.contentHorizontalAlignment = .trailing
-    default:
+    case .topCenter, .center, .bottomCenter:
       button.contentHorizontalAlignment = .center
     }
     switch alignment {
-    case "topLeft", "topCenter", "topRight":
+    case .topLeft, .topCenter, .topRight:
       button.contentVerticalAlignment = .top
-    case "bottomLeft", "bottomCenter", "bottomRight":
+    case .bottomLeft, .bottomCenter, .bottomRight:
       button.contentVerticalAlignment = .bottom
-    default:
+    case .centerLeft, .center, .centerRight:
       button.contentVerticalAlignment = .center
     }
   }
@@ -217,13 +212,13 @@ final class NativeButtonView: NativeControlPlatformView {
   // MARK: - Events
 
   @objc private func handleTap() {
-    send("onPressed")
+    events.onPressed { _ in }
   }
 
   @objc private func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
     // UILongPressGestureRecognizer keeps reporting .changed as the finger
     // moves; CupertinoButton's onLongPress fires once.
     guard recognizer.state == .began else { return }
-    send("onLongPress")
+    events.onLongPress { _ in }
   }
 }

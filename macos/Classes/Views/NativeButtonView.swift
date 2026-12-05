@@ -11,49 +11,64 @@ import AppKit
 /// `filled` are bordered buttons with an explicit `bezelColor`, which is how
 /// AppKit tints a push button. The press feedback, the key-equivalent handling
 /// and the accessibility tree are the system's.
-final class NativeButtonView: NativeControlPlatformView {
+final class NativeButtonView: TypedNativeControlPlatformView<ButtonProperties>, ButtonApi {
   private let button = NativeMouseDownButton()
+
+  /// Sends this button's events to the Dart widget that owns it.
+  private lazy var events = ButtonEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
 
   override func build() {
     button.target = self
     button.action = #selector(handleTap)
     button.bezelStyle = .rounded
     button.setButtonType(.momentaryPushIn)
-    button.onLongPress = { [weak self] in self?.send("onLongPress") }
+    button.onLongPress = { [weak self] in self?.events.onLongPress { _ in } }
     container.install(button, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
-    let rebuildsLabel = [
-      "title", "symbol", "symbolLeading", "fontSize", "fontWeight", "letterSpacing",
-      "foregroundColor", "backgroundColor", "style", "cornerRadius", "textScaleFactor",
-    ].contains { properties.keys.contains($0) }
-    if rebuildsLabel {
-      configure()
-    }
-    if let enabled = properties.bool("enabled") {
+  override func register() {
+    ButtonApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    ButtonApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: ButtonProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: ButtonProperties) {
+    // The label, the font and the style are all one appearance, rebuilt from
+    // the whole struct. The Dart side pushes only when something in it moved,
+    // so there is nothing to work out here.
+    configure(properties)
+    if let enabled = properties.enabled {
       button.isEnabled = enabled
     }
-    if properties.keys.contains("focused") {
-      // AppKit draws its own focus ring, and it draws it for the view that is
-      // actually first responder. Flutter owns focus on this path, so the ring
-      // has to follow Flutter's idea of it rather than AppKit's.
-      if properties.bool("focused") == true {
-        button.window?.makeFirstResponder(button)
-      }
+    // AppKit draws its own focus ring, and it draws it for the view that is
+    // actually first responder. Flutter owns focus on this path, so the ring
+    // has to follow Flutter's idea of it rather than AppKit's. Guarded against
+    // the window's current first responder, not against which properties
+    // arrived: taking first responder again on every push would redraw the
+    // ring and interrupt whatever else the window was doing with focus.
+    if properties.focused == true, button.window?.firstResponder !== button {
+      button.window?.makeFirstResponder(button)
     }
-    if let alignment = properties.string("alignment") {
+    if let alignment = properties.alignment {
       button.alignment = Self.textAlignment(alignment)
     }
-    if let longPressable = properties.bool("longPressable") {
+    if let longPressable = properties.longPressable {
       button.reportsLongPress = longPressable
     }
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
-    if properties.keys.contains("textDirection"),
-      let direction = TextDirectionCodec.userInterfaceLayoutDirection(
-        properties["textDirection"])
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+    if let direction = TextDirectionCodec.userInterfaceLayoutDirection(
+      properties.textDirection)
     {
       button.userInterfaceLayoutDirection = direction
     }
@@ -61,20 +76,20 @@ final class NativeButtonView: NativeControlPlatformView {
 
   // MARK: - Appearance
 
-  private var font: NSFont {
+  private func font(_ properties: ButtonProperties) -> NSFont {
     NSFont.systemFont(
-      ofSize: properties.double("fontSize") ?? NSFont.systemFontSize,
-      weight: SymbolCodec.fontWeight(properties["fontWeight"])
+      ofSize: properties.fontSize ?? NSFont.systemFontSize,
+      weight: SymbolCodec.fontWeight(properties.fontWeight)
     )
   }
 
-  private func configure() {
-    if let title = properties.string("title") {
-      var attributes: [NSAttributedString.Key: Any] = [.font: font]
-      if let foreground = properties.color("foregroundColor") {
+  private func configure(_ properties: ButtonProperties) {
+    if let title = properties.title {
+      var attributes: [NSAttributedString.Key: Any] = [.font: font(properties)]
+      if let foreground = ColorCodec.color(properties.foregroundColor) {
         attributes[.foregroundColor] = foreground
       }
-      if let letterSpacing = properties.double("letterSpacing") {
+      if let letterSpacing = properties.letterSpacing {
         attributes[.kern] = letterSpacing as NSNumber
       }
       button.attributedTitle = NSAttributedString(string: title, attributes: attributes)
@@ -82,14 +97,14 @@ final class NativeButtonView: NativeControlPlatformView {
       button.title = ""
     }
 
-    if let symbol = properties.string("symbol") {
+    if let symbol = properties.symbol {
       let configuration = NSImage.SymbolConfiguration(
-        pointSize: properties.double("fontSize") ?? NSFont.systemFontSize,
+        pointSize: properties.fontSize ?? NSFont.systemFontSize,
         weight: SymbolCodec.weight(nil)
       )
       let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
       button.image = image?.withSymbolConfiguration(configuration)
-      button.contentTintColor = properties.color("foregroundColor")
+      button.contentTintColor = ColorCodec.color(properties.foregroundColor)
     } else {
       button.image = nil
     }
@@ -99,34 +114,34 @@ final class NativeButtonView: NativeControlPlatformView {
     // never laid out; only its order survives, as the side the icon is on.
     if button.image == nil {
       button.imagePosition = .noImage
-    } else if properties.string("title") == nil {
+    } else if properties.title == nil {
       button.imagePosition = .imageOnly
     } else {
-      button.imagePosition = (properties.bool("symbolLeading") ?? true)
+      button.imagePosition = (properties.symbolLeading ?? true)
         ? .imageLeading : .imageTrailing
       button.imageHugsTitle = true
     }
 
-    switch properties.string("style") {
-    case "filled", "tinted":
+    switch properties.style {
+    case .filled, .tinted:
       button.isBordered = true
-      button.bezelColor = properties.color("backgroundColor")
-    default:
+      button.bezelColor = ColorCodec.color(properties.backgroundColor)
+    case .plain, nil:
       button.isBordered = false
       button.bezelColor = nil
     }
   }
 
-  private static func textAlignment(_ alignment: String) -> NSTextAlignment {
+  private static func textAlignment(_ alignment: NativeButtonAlignment) -> NSTextAlignment {
     switch alignment {
-    case "topLeft", "centerLeft", "bottomLeft": return .left
-    case "topRight", "centerRight", "bottomRight": return .right
-    default: return .center
+    case .topLeft, .centerLeft, .bottomLeft: return .left
+    case .topRight, .centerRight, .bottomRight: return .right
+    case .topCenter, .center, .bottomCenter: return .center
     }
   }
 
   @objc private func handleTap() {
-    send("onPressed")
+    events.onPressed { _ in }
   }
 }
 

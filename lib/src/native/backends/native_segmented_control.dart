@@ -8,6 +8,12 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
+// The schema's own NativeSegment and NativeSegmentedStyle carry the same names
+// as the widget-facing ones declared below, which a caller of this file
+// already uses. The wire forms are therefore reached through a prefix rather
+// than renaming an API upstream's widgets pass through.
+import '../generated/cupertino_native.g.dart' as wire;
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -31,7 +37,15 @@ enum NativeSegmentedStyle {
   /// outright, and `UISegmentedControl` has no way back to it. On iOS this
   /// therefore renders as the current system segmented control, which is what
   /// iOS itself shows an app that asks for one.
-  bordered,
+  bordered;
+
+  /// This style as the native side reads it.
+  wire.NativeSegmentedStyle toWire() {
+    return switch (this) {
+      NativeSegmentedStyle.sliding => wire.NativeSegmentedStyle.sliding,
+      NativeSegmentedStyle.bordered => wire.NativeSegmentedStyle.bordered,
+    };
+  }
 }
 
 /// One segment's content, reduced to what a system control can hold.
@@ -68,8 +82,8 @@ class NativeSegment {
   }
 
   /// This segment as the native side reads it.
-  Map<String, Object?> toMap() {
-    return <String, Object?>{'title': title, 'symbol': symbol, 'enabled': enabled};
+  wire.NativeSegment toWire() {
+    return wire.NativeSegment(title: title, symbol: symbol, enabled: enabled);
   }
 
   @override
@@ -95,7 +109,7 @@ class NativeSegment {
 /// segmented control's width is derived from its widest segment, and
 /// [NativeMeasuredView] keeps that arithmetic where upstream put it rather
 /// than restating it in Swift.
-class NativeCupertinoSegmentedControl extends StatelessWidget {
+class NativeCupertinoSegmentedControl extends StatefulWidget {
   /// Creates the native backing for a segmented control.
   const NativeCupertinoSegmentedControl({
     super.key,
@@ -200,48 +214,76 @@ class NativeCupertinoSegmentedControl extends StatelessWidget {
     return segments;
   }
 
-  void _handleEvent(String event, Object? arguments) {
-    if (event != 'onValueChanged') {
-      return;
-    }
-    if (arguments case final int index) {
-      onValueChanged(index);
-    }
+  @override
+  State<NativeCupertinoSegmentedControl> createState() =>
+      _NativeCupertinoSegmentedControlState();
+}
+
+/// Holds the control's end of the typed channels.
+///
+/// The generated [SegmentedControlEvents] receiver is registered once, when the
+/// platform view is created, so it has to be something that outlives a
+/// rebuild: a [State] does, and reads the current [ValueChanged] off `widget`
+/// when a tap arrives.
+class _NativeCupertinoSegmentedControlState extends State<NativeCupertinoSegmentedControl>
+    implements SegmentedControlEvents {
+  NativePropertyPush<SegmentedControlProperties> _bind(String suffix) {
+    SegmentedControlEvents.setUp(this, messageChannelSuffix: suffix);
+    return SegmentedControlApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    SegmentedControlEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onValueChanged(int index) {
+    widget.onValueChanged(index);
   }
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'segments': segments.map((NativeSegment s) => s.toMap()).toList(growable: false),
-      // -1 rather than null: StandardMessageCodec encodes a null the same way
-      // an absent key arrives, and "no selection" has to be distinguishable
-      // from "unchanged" in a property push.
-      'selectedIndex': selectedIndex ?? -1,
-      'style': style.name,
-      'momentary': momentary,
-      'proportionalWidth': proportionalWidth,
-      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-      'thumbColor': NativeCodec.encodeColor(thumbColor, context),
-      'backgroundColor': NativeCodec.encodeColor(backgroundColor, context),
-      'borderColor': NativeCodec.encodeColor(borderColor, context),
-      'foregroundColor': NativeCodec.encodeColor(foregroundColor, context),
-      'selectedForegroundColor': NativeCodec.encodeColor(selectedForegroundColor, context),
-      'disabledForegroundColor': NativeCodec.encodeColor(disabledForegroundColor, context),
-      'fontSize': textStyle?.fontSize,
-      'fontWeight': textStyle?.fontWeight?.index,
-    };
+    final SegmentedControlProperties properties = SegmentedControlProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      segments: widget.segments
+          .map((NativeSegment segment) => segment.toWire())
+          .toList(growable: false),
+      // -1 rather than null: `UISegmentedControl` spells "nothing selected" as
+      // `noSegment`, while null in this struct means "this widget has no value
+      // here", which the native side answers by leaving the selection alone.
+      // See the schema's note on selectedIndex.
+      selectedIndex: widget.selectedIndex ?? -1,
+      style: widget.style.toWire(),
+      momentary: widget.momentary,
+      proportionalWidth: widget.proportionalWidth,
+      fontSize: widget.textStyle?.fontSize,
+      fontWeight: NativeCodec.fontWeight(widget.textStyle?.fontWeight),
+      thumbColor: NativeCodec.encodeColor(widget.thumbColor, context),
+      backgroundColor: NativeCodec.encodeColor(widget.backgroundColor, context),
+      borderColor: NativeCodec.encodeColor(widget.borderColor, context),
+      foregroundColor: NativeCodec.encodeColor(widget.foregroundColor, context),
+      selectedForegroundColor: NativeCodec.encodeColor(
+        widget.selectedForegroundColor,
+        context,
+      ),
+      disabledForegroundColor: NativeCodec.encodeColor(
+        widget.disabledForegroundColor,
+        context,
+      ),
+    );
 
     return Semantics(
       container: true,
       child: NativeMeasuredView(
-        sizedBy: sizedBy,
-        child: NativeControlView(
-          control: style == NativeSegmentedStyle.sliding
+        sizedBy: widget.sizedBy,
+        child: NativeControlView<SegmentedControlProperties>(
+          control: widget.style == NativeSegmentedStyle.sliding
               ? CupertinoNativeControl.slidingSegmentedControl
               : CupertinoNativeControl.segmentedControl,
           properties: properties,
-          onEvent: _handleEvent,
+          bind: _bind,
+          unbind: _unbind,
         ),
       ),
     );

@@ -11,12 +11,20 @@ import UIKit
 /// newer `.compact` and `.inline` styles would be a different widget, and a
 /// caller who wanted one did not ask for this.
 ///
-/// The picker is uncontrolled, as the Flutter widget is: the initial value
-/// arrives once as a creation parameter and later pushes carry only the range.
-/// Nothing re-sets `date`, so a rebuild cannot move the wheels while they are
-/// being turned.
-final class NativeDatePickerView: NativeControlPlatformView {
+/// The picker is uncontrolled, as the Flutter widget is. Every push carries the
+/// whole struct, the value the picker started at included, so that value is
+/// applied once and ignored from then on. Nothing else re-sets `date`, and a
+/// rebuild therefore cannot move the wheels while they are being turned.
+final class NativeDatePickerView: TypedNativeControlPlatformView<DatePickerProperties>,
+  DatePickerApi
+{
   private let picker = UIDatePicker()
+
+  /// Reports a turn of the wheels to the Dart widget that owns them.
+  private lazy var events = DatePickerEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
 
   override func build() {
     picker.preferredDatePickerStyle = .wheels
@@ -24,80 +32,81 @@ final class NativeDatePickerView: NativeControlPlatformView {
     container.install(picker, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
+  override func register() {
+    DatePickerApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    DatePickerApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: DatePickerProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: DatePickerProperties) {
     // The mode decides how the initial value is read, so it goes first.
-    if let mode = properties.string("mode") {
+    if let mode = properties.mode {
       picker.datePickerMode = Self.mode(mode)
     }
-    if properties.keys.contains("locale") {
-      picker.locale = properties.string("locale").map(Locale.init(identifier:))
-    }
-    if let interval = properties.int("minuteInterval") {
-      picker.minuteInterval = interval
+    picker.locale = properties.locale.map(Locale.init(identifier:))
+    if let interval = properties.minuteInterval {
+      picker.minuteInterval = Int(interval)
     }
     // Set the bounds before the value, or UIDatePicker clamps the value to the
     // old range on the way in.
-    if properties.keys.contains("minimumDate") {
-      picker.minimumDate = Self.date(properties["minimumDate"])
-    }
-    if properties.keys.contains("maximumDate") {
-      picker.maximumDate = Self.date(properties["maximumDate"])
-    }
-    if properties.keys.contains("initialMilliseconds"), !hasAppliedInitialValue {
+    picker.minimumDate = Self.date(properties.minimumDate)
+    picker.maximumDate = Self.date(properties.maximumDate)
+    if !hasAppliedInitialValue {
       hasAppliedInitialValue = true
-      applyInitialValue()
+      applyInitialValue(properties)
     }
-    if properties.keys.contains("backgroundColor") {
-      picker.backgroundColor = properties.color("backgroundColor")
-    }
-    if properties.keys.contains("brightness") {
-      container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
-        properties["brightness"])
-    }
-    if properties.keys.contains("textDirection") {
-      picker.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
-        properties["textDirection"])
-    }
+    picker.backgroundColor = ColorCodec.color(properties.backgroundColor)
+    container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
+      properties.theme?.brightness)
+    picker.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
+      properties.textDirection)
   }
 
   /// Whether the initial value has been applied.
   ///
-  /// Guarded rather than trusted to the Dart diff: the Dart side already keeps
-  /// the value out of later pushes, and this makes a mistake there harmless
-  /// instead of a wheel that jumps.
+  /// The whole struct arrives on every push, so `initialMilliseconds` is here
+  /// each time even though it never changes. This is what keeps a later push
+  /// from re-setting the wheels under the user's finger.
   private var hasAppliedInitialValue = false
 
-  private func applyInitialValue() {
-    guard let millis = properties["initialMilliseconds"] as? NSNumber else { return }
+  private func applyInitialValue(_ properties: DatePickerProperties) {
+    guard let millis = properties.initialMilliseconds else { return }
     if picker.datePickerMode == .countDownTimer {
       // A countdown is a duration, not an instant, and UIDatePicker measures
       // it in seconds.
-      picker.countDownDuration = TimeInterval(millis.doubleValue / 1000.0)
+      picker.countDownDuration = TimeInterval(Double(millis) / 1000.0)
     } else {
-      picker.date = Date(timeIntervalSince1970: millis.doubleValue / 1000.0)
+      picker.date = Date(timeIntervalSince1970: Double(millis) / 1000.0)
     }
   }
 
-  private static func mode(_ raw: String) -> UIDatePicker.Mode {
-    switch raw {
-    case "time": return .time
-    case "date": return .date
-    case "dateAndTime": return .dateAndTime
-    case "countDownTimer": return .countDownTimer
-    default: return .dateAndTime
+  private static func mode(_ mode: NativeDatePickerMode) -> UIDatePicker.Mode {
+    switch mode {
+    case .time: return .time
+    case .date: return .date
+    case .dateAndTime: return .dateAndTime
+    case .countDownTimer: return .countDownTimer
     }
   }
 
-  private static func date(_ raw: Any?) -> Date? {
-    guard let millis = raw as? NSNumber else { return nil }
-    return Date(timeIntervalSince1970: millis.doubleValue / 1000.0)
+  private static func date(_ millis: Int64?) -> Date? {
+    guard let millis else { return nil }
+    return Date(timeIntervalSince1970: Double(millis) / 1000.0)
   }
 
   @objc private func handleValueChanged() {
     if picker.datePickerMode == .countDownTimer {
-      send("onChanged", Int(picker.countDownDuration * 1000.0))
+      events.onChanged(milliseconds: Int64(picker.countDownDuration * 1000.0)) { _ in }
     } else {
-      send("onChanged", Int(picker.date.timeIntervalSince1970 * 1000.0))
+      events.onChanged(milliseconds: Int64(picker.date.timeIntervalSince1970 * 1000.0)) { _ in }
     }
   }
 }

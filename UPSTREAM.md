@@ -42,6 +42,25 @@ Mechanical rewrites applied to the pristine upstream sources:
   `flutter_goldens` (a path dependency inside the flutter/packages monorepo);
   see `test/README.md`.
 
+### Generated code inside lib/src
+
+`lib/src/native/generated/cupertino_native.g.dart` is the one generated file
+under `lib/src/`, and it is committed. It is Pigeon's output from
+`pigeons/cupertino_native.dart`, alongside matching Swift in
+`ios/Classes/Generated/` and `macos/Classes/Generated/`.
+
+Committed rather than generated at build time because a consumer of this
+package must not need Pigeon, a Dart snapshot build, or anything beyond
+`flutter pub get` — and because the generated file is part of what a reviewer
+reads when they want to know what crosses the bridge. It lives under
+`native/`, which upstream does not have, so it is not a divergence from
+upstream's tree.
+
+`tool/pigeon.sh --check` regenerates into a temporary directory and fails if
+the committed output differs, which is what stops a hand edit or a schema
+change committed without regenerating. There is no CI in this repository yet,
+so that check is a step to run by hand before pushing.
+
 ## The divergences, in full
 
 Seventeen of the 54 files under `lib/src/` carry an edit; the other 37 are

@@ -9,6 +9,10 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
+// The schema's own NativeTabBarItem carries the same name as the widget-facing
+// one declared below, so the wire form is reached through a prefix.
+import '../generated/cupertino_native.g.dart' as wire;
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -33,14 +37,14 @@ class NativeTabBarItem {
   /// The tab's accessibility hint.
   final String? tooltip;
 
-  /// This item as the map the native side reads.
-  Map<String, Object?> toMap() {
-    return <String, Object?>{
-      'symbol': symbol,
-      'selectedSymbol': selectedSymbol,
-      'label': label,
-      'tooltip': tooltip,
-    };
+  /// This item as the native side reads it.
+  wire.NativeTabBarItem toWire() {
+    return wire.NativeTabBarItem(
+      symbol: symbol,
+      selectedSymbol: selectedSymbol,
+      label: label,
+      tooltip: tooltip,
+    );
   }
 
   @override
@@ -76,7 +80,7 @@ class NativeTabBarItem {
 /// the selection only moves once a rebuild pushes a new
 /// [CupertinoTabBar.currentIndex] back down. That is what lets a
 /// [CupertinoTabScaffold] keep driving the tabs.
-class NativeCupertinoTabBar extends StatelessWidget {
+class NativeCupertinoTabBar extends StatefulWidget {
   /// Creates the native backing for a [CupertinoTabBar].
   const NativeCupertinoTabBar({
     super.key,
@@ -175,36 +179,58 @@ class NativeCupertinoTabBar extends StatelessWidget {
   }
 
   @override
+  State<NativeCupertinoTabBar> createState() => _NativeCupertinoTabBarState();
+}
+
+/// Holds the bar's end of the typed channels.
+///
+/// The generated [TabBarEvents] receiver is registered once, when the platform
+/// view is created, so it has to be something that outlives a rebuild: a
+/// [State] does, and reads the current [CupertinoTabBar.onTap] off `widget`
+/// when a tap arrives.
+class _NativeCupertinoTabBarState extends State<NativeCupertinoTabBar>
+    implements TabBarEvents {
+  NativePropertyPush<TabBarProperties> _bind(String suffix) {
+    TabBarEvents.setUp(this, messageChannelSuffix: suffix);
+    return TabBarApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    TabBarEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onTap(int index) {
+    // The native bar reports the tap and leaves the selection alone;
+    // CupertinoTabBar's contract is that onTap's listener decides, and the
+    // rebuild pushes the authoritative index back down.
+    widget.onTap?.call(index);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'items': items.map((NativeTabBarItem item) => item.toMap()).toList(),
-      'currentIndex': currentIndex,
-      'iconSize': iconSize,
-      'enabled': onTap != null,
-      'activeColor': NativeCodec.encodeColor(activeColor, context),
-      'inactiveColor': NativeCodec.encodeColor(inactiveColor, context),
-      'backgroundColor': NativeCodec.encodeColor(backgroundColor, context),
-      'translucent': translucent,
-      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-    };
+    final TabBarProperties properties = TabBarProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      items: widget.items
+          .map((NativeTabBarItem item) => item.toWire())
+          .toList(growable: false),
+      currentIndex: widget.currentIndex,
+      iconSize: widget.iconSize,
+      enabled: widget.onTap != null,
+      activeColor: NativeCodec.encodeColor(widget.activeColor, context),
+      inactiveColor: NativeCodec.encodeColor(widget.inactiveColor, context),
+      backgroundColor: NativeCodec.encodeColor(widget.backgroundColor, context),
+      translucent: widget.translucent,
+    );
 
     return SizedBox(
-      height: height,
-      child: NativeControlView(
+      height: widget.height,
+      child: NativeControlView<TabBarProperties>(
         control: CupertinoNativeControl.tabBar,
         properties: properties,
-        onEvent: (String event, Object? arguments) {
-          if (event != 'onTap') {
-            return;
-          }
-          // The native bar reports the tap and leaves the selection alone;
-          // CupertinoTabBar's contract is that onTap's listener decides, and
-          // the rebuild pushes the authoritative index back down.
-          if (arguments case final int index) {
-            onTap?.call(index);
-          }
-        },
+        bind: _bind,
+        unbind: _unbind,
       ),
     );
   }

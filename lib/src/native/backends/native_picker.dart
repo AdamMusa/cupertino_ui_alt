@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -30,7 +31,7 @@ import '../native_view.dart';
 /// controller therefore stays the single source of truth and keeps working
 /// exactly as its documentation says, while the wheel the user sees and feels
 /// is the system's.
-class NativeCupertinoPicker extends StatelessWidget {
+class NativeCupertinoPicker extends StatefulWidget {
   /// Creates the native backing for a [CupertinoPicker].
   const NativeCupertinoPicker({
     super.key,
@@ -141,35 +142,50 @@ class NativeCupertinoPicker extends StatelessWidget {
     return NativeCodec.titleOf(inner) ?? _titleOfWrapped(inner);
   }
 
-  void _handleEvent(String event, Object? arguments) {
-    if (event != 'onSelectedIndexChanged') {
-      return;
-    }
-    if (arguments case final int index) {
-      onSelectedIndexChanged(index);
-    }
+  @override
+  State<NativeCupertinoPicker> createState() => _NativeCupertinoPickerState();
+}
+
+/// Stateful only so that the object registered to receive the wheel's events
+/// outlives a rebuild. The widget itself is replaced on every build, and the
+/// registration is made once, when the platform view is created.
+class _NativeCupertinoPickerState extends State<NativeCupertinoPicker>
+    implements PickerEvents {
+  NativePropertyPush<PickerProperties> _bind(String suffix) {
+    PickerEvents.setUp(this, messageChannelSuffix: suffix);
+    return PickerApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    PickerEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onSelectedIndexChanged(int index) {
+    widget.onSelectedIndexChanged(index);
   }
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'titles': titles,
-      'selectedIndex': selectedIndex,
-      'itemExtent': itemExtent,
-      'fontSize': textStyle?.fontSize,
-      'fontWeight': textStyle?.fontWeight?.index,
-      'foregroundColor': NativeCodec.encodeColor(textStyle?.color, context),
-      'backgroundColor': NativeCodec.encodeColor(backgroundColor, context),
-      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-    };
+    final PickerProperties properties = PickerProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      titles: widget.titles,
+      selectedIndex: widget.selectedIndex,
+      itemExtent: widget.itemExtent,
+      fontSize: widget.textStyle?.fontSize,
+      fontWeight: NativeCodec.fontWeight(widget.textStyle?.fontWeight),
+      foregroundColor: NativeCodec.encodeColor(widget.textStyle?.color, context),
+      backgroundColor: NativeCodec.encodeColor(widget.backgroundColor, context),
+    );
 
     return NativeMeasuredView(
-      sizedBy: sizedBy,
-      child: NativeControlView(
+      sizedBy: widget.sizedBy,
+      child: NativeControlView<PickerProperties>(
         control: CupertinoNativeControl.picker,
         properties: properties,
-        onEvent: _handleEvent,
+        bind: _bind,
+        unbind: _unbind,
       ),
     );
   }
