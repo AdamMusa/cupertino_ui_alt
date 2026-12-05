@@ -44,8 +44,8 @@ Mechanical rewrites applied to the pristine upstream sources:
 
 ## The divergences, in full
 
-Nine of the 54 files under `lib/src/` carry an edit; the other 45 are upstream
-byte-for-byte apart from the mechanical rewrites above.
+Seventeen of the 54 files under `lib/src/` carry an edit; the other 37 are
+upstream byte-for-byte apart from the mechanical rewrites above.
 
 | File | Edit |
 |---|---|
@@ -54,10 +54,25 @@ byte-for-byte apart from the mechanical rewrites above.
 | `button.dart` | native `UIButton`/`NSButton` branch |
 | `checkbox.dart` | native `NSButton` branch |
 | `date_picker.dart` | native `UIDatePicker`/`NSDatePicker` branch, shared by the date and timer pickers |
+| `dialog.dart` | `UIAlertController`/`NSAlert` branch in both the dialog and the action sheet |
+| `menu_anchor.dart` | native `NSMenu` branch in the menu overlay |
 | `nav_bar.dart` | `_wrapWithBackground` takes a `BuildContext` so the `BackdropFilter` can become a system material |
+| `picker.dart` | native `UIPickerView` branch; the wheel stays in the tree, laid out and unpainted, so the `FixedExtentScrollController` keeps working |
 | `radio.dart` | native `NSButton` branch, appearance only |
+| `route.dart` | both modal routes mix in `CupertinoNativeChromeRoute` and drop their barrier when the system is drawing the modal |
+| `search_field.dart` | native `UISearchTextField`/`NSSearchField` branch |
+| `segmented_control.dart` | native `UISegmentedControl`/`NSSegmentedControl` branch |
 | `slider.dart` | native `UISlider`/`NSSlider` branch |
+| `sliding_segmented_control.dart` | native `UISegmentedControl`/`NSSegmentedControl` branch |
 | `switch.dart` | native `UISwitch`/`NSSwitch` branch |
+| `text_field.dart` | native `UITextField`/`NSTextField` branch |
+
+One divergence is not an added branch and is worth calling out, because a
+future sync will not flag it as a conflict: `CupertinoModalPopupRoute`'s
+`barrierColor` was a `final` field upstream and is now a getter over a private
+`_barrierColor`, so the route can return a transparent barrier while the system
+is dimming behind its own modal. `CupertinoDialogRoute` overrides the same
+getter. Keep both when merging a new upstream release.
 
 `grep -rn 'cupertino_ui_alt:' lib/src` lists every one of them, line by line.
 

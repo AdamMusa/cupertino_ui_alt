@@ -29,6 +29,7 @@ import 'package:flutter/widgets.dart';
 import 'colors.dart';
 import 'interface_level.dart';
 import 'localizations.dart';
+import 'native/native_alert.dart';
 
 const double _kBackGestureWidth = 20.0;
 const double _kMinFlingVelocity = 1.0; // Screen widths per second.
@@ -1177,20 +1178,25 @@ const Tolerance _kStandardTolerance = Tolerance(velocity: 0.03);
 ///  * [CupertinoActionSheet], which is the widget usually returned by the
 ///    `builder` argument.
 ///  * <https://developer.apple.com/design/human-interface-guidelines/ios/views/action-sheets/>
-class CupertinoModalPopupRoute<T> extends PopupRoute<T> {
+class CupertinoModalPopupRoute<T> extends PopupRoute<T>
+    with CupertinoNativeChromeRoute<T> {
   /// A route that shows a modal iOS-style popup that slides up from the
   /// bottom of the screen.
   CupertinoModalPopupRoute({
     required this.builder,
     this.barrierLabel = 'Dismiss',
-    this.barrierColor = kCupertinoModalBarrierColor,
+    Color? barrierColor = kCupertinoModalBarrierColor,
     this._barrierDismissible = true,
     this._semanticsDismissible = false,
     super.filter,
     super.settings,
     super.requestFocus,
     this.anchorPoint,
-  });
+    // An initializing formal would have to be named `_barrierColor`, and a
+    // named parameter cannot be private. The public parameter has to keep the
+    // name upstream gave it, so the assignment stays explicit.
+    // ignore: prefer_initializing_formals
+  }) : _barrierColor = barrierColor;
 
   /// A builder that builds the widget tree for the [CupertinoModalPopupRoute].
   ///
@@ -1210,7 +1216,9 @@ class CupertinoModalPopupRoute<T> extends PopupRoute<T> {
   final String barrierLabel;
 
   @override
-  final Color? barrierColor;
+  Color? get barrierColor =>
+      isNativeChrome ? CupertinoNativeChromeRoute.transparentBarrier : _barrierColor;
+  final Color? _barrierColor;
 
   @override
   bool get barrierDismissible => _barrierDismissible;
@@ -1513,7 +1521,8 @@ Future<T?> showCupertinoDialog<T>({
 ///  * [showDialog], which displays a Material dialog.
 ///  * [DisplayFeatureSubScreen], which documents the specifics of how
 ///    [DisplayFeature]s can split the screen into sub-screens.
-class CupertinoDialogRoute<T> extends RawDialogRoute<T> {
+class CupertinoDialogRoute<T> extends RawDialogRoute<T>
+    with CupertinoNativeChromeRoute<T> {
   /// A dialog route that shows an iOS-style dialog.
   CupertinoDialogRoute({
     required WidgetBuilder builder,
@@ -1546,6 +1555,10 @@ class CupertinoDialogRoute<T> extends RawDialogRoute<T> {
   RouteTransitionsBuilder? transitionBuilder;
 
   CurvedAnimation? _fadeAnimation;
+
+  @override
+  Color? get barrierColor =>
+      isNativeChrome ? CupertinoNativeChromeRoute.transparentBarrier : super.barrierColor;
 
   @override
   Simulation createSimulation({required bool forward}) {

@@ -24,13 +24,37 @@ final class NativeControlContainerView: UIView {
   /// their intrinsic size.
   var fillsContainer: Bool = false
 
-  func install(_ control: UIView, fillsContainer: Bool = false) {
+  /// How a control is placed inside the box Flutter gave the platform view.
+  enum Fill {
+    /// Centred at its own intrinsic size. Switches and the like.
+    case intrinsic
+    /// Stretched to the whole box. Sliders, segmented controls, buttons.
+    case both
+    /// The full width, its own height, centred vertically.
+    ///
+    /// For a control whose height is the system's to decide — a rounded-rect
+    /// text field is a fixed height on each release of iOS, and stretching one
+    /// to the Flutter box would leave its border the wrong size and its glyphs
+    /// adrift. The Flutter box is unchanged either way; this only says where
+    /// the control sits inside it.
+    case width
+  }
+
+  func install(_ control: UIView, fill: Fill) {
     self.control?.removeFromSuperview()
     self.control = control
-    self.fillsContainer = fillsContainer
+    self.fillsContainer = fill != .intrinsic
     control.translatesAutoresizingMaskIntoConstraints = false
     addSubview(control)
-    if fillsContainer {
+    if fill == .width {
+      NSLayoutConstraint.activate([
+        control.leadingAnchor.constraint(equalTo: leadingAnchor),
+        control.trailingAnchor.constraint(equalTo: trailingAnchor),
+        control.centerYAnchor.constraint(equalTo: centerYAnchor),
+      ])
+      return
+    }
+    if fill == .both {
       NSLayoutConstraint.activate([
         control.leadingAnchor.constraint(equalTo: leadingAnchor),
         control.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -43,6 +67,11 @@ final class NativeControlContainerView: UIView {
         control.centerYAnchor.constraint(equalTo: centerYAnchor),
       ])
     }
+  }
+
+  /// The two-mode form the existing call sites use.
+  func install(_ control: UIView, fillsContainer: Bool = false) {
+    install(control, fill: fillsContainer ? .both : .intrinsic)
   }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

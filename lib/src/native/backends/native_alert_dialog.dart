@@ -1,0 +1,187 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+/// @docImport '../../route.dart';
+library;
+
+import 'package:flutter/widgets.dart';
+
+import '../../dialog.dart';
+import '../native_alert.dart';
+import '../native_codec.dart';
+
+/// Reads a [CupertinoAlertDialog] or [CupertinoActionSheet] as a system alert.
+///
+/// A `UIAlertController` holds a title, a message and a list of titled
+/// buttons. That is a lot less than a [CupertinoAlertDialog] can hold — its
+/// `content` is an arbitrary widget, and so is each action's child — so the
+/// describing here is strict: anything that is not plain text has no native
+/// form, and that instance keeps the Flutter-painted alert. A dialog with a
+/// text field, a progress bar or an image in it still works, and still looks
+/// exactly as it does upstream.
+abstract final class NativeAlertDescriber {
+  /// Describes [dialog], or returns null if the system cannot present it.
+  static CupertinoNativeAlert? describeDialog(CupertinoAlertDialog dialog) {
+    final String? title = _textOf(dialog.title);
+    final String? message = _textOf(dialog.content);
+    if (dialog.title != null && title == null) {
+      return null;
+    }
+    if (dialog.content != null && message == null) {
+      return null;
+    }
+    final List<CupertinoNativeAlertAction>? actions = _describeActions(dialog.actions);
+    if (actions == null) {
+      return null;
+    }
+    // A dialog with no buttons cannot be dismissed by a UIAlertController,
+    // which always needs a way out. Upstream's can be dismissed by its
+    // barrier, so that one stays.
+    if (actions.isEmpty) {
+      return null;
+    }
+    return CupertinoNativeAlert(
+      style: CupertinoNativeAlertStyle.alert,
+      title: title,
+      message: message,
+      actions: actions,
+    );
+  }
+
+  /// Describes [sheet], or returns null if the system cannot present it.
+  static CupertinoNativeAlert? describeActionSheet(CupertinoActionSheet sheet) {
+    final String? title = _textOf(sheet.title);
+    final String? message = _textOf(sheet.message);
+    if (sheet.title != null && title == null) {
+      return null;
+    }
+    if (sheet.message != null && message == null) {
+      return null;
+    }
+    final List<CupertinoNativeAlertAction>? actions = _describeActions(
+      sheet.actions ?? const <Widget>[],
+    );
+    if (actions == null) {
+      return null;
+    }
+    List<CupertinoNativeAlertAction> all = actions;
+    if (sheet.cancelButton case final Widget cancel) {
+      final CupertinoNativeAlertAction? described = _describeAction(cancel, forceCancel: true);
+      if (described == null) {
+        return null;
+      }
+      // UIAlertController puts the cancel action at the bottom itself,
+      // detached from the rest, which is where upstream draws it too — so the
+      // order sent down is the logical one and the system does the placing.
+      all = <CupertinoNativeAlertAction>[...actions, described];
+    }
+    if (all.isEmpty) {
+      return null;
+    }
+    return CupertinoNativeAlert(
+      style: CupertinoNativeAlertStyle.actionSheet,
+      title: title,
+      message: message,
+      actions: all,
+    );
+  }
+
+  static List<CupertinoNativeAlertAction>? _describeActions(List<Widget> children) {
+    final List<CupertinoNativeAlertAction> actions = <CupertinoNativeAlertAction>[];
+    for (final Widget child in children) {
+      final CupertinoNativeAlertAction? action = _describeAction(child);
+      if (action == null) {
+        return null;
+      }
+      actions.add(action);
+    }
+    return actions;
+  }
+
+  static CupertinoNativeAlertAction? _describeAction(Widget child, {bool forceCancel = false}) {
+    switch (child) {
+      case CupertinoDialogAction(
+        :final Widget child,
+        :final VoidCallback? onPressed,
+        :final bool isDefaultAction,
+        :final bool isDestructiveAction,
+      ):
+        final String? title = _textOf(child);
+        if (title == null) {
+          return null;
+        }
+        return CupertinoNativeAlertAction(
+          title: title,
+          style: _style(
+            isDestructive: isDestructiveAction,
+            isCancel: forceCancel,
+          ),
+          enabled: onPressed != null,
+          preferred: isDefaultAction,
+          onPressed: onPressed,
+        );
+      case CupertinoActionSheetAction(
+        :final Widget child,
+        :final VoidCallback onPressed,
+        :final bool isDefaultAction,
+        :final bool isDestructiveAction,
+      ):
+        final String? title = _textOf(child);
+        if (title == null) {
+          return null;
+        }
+        return CupertinoNativeAlertAction(
+          title: title,
+          style: _style(
+            isDestructive: isDestructiveAction,
+            // An action sheet's cancelButton is its cancel action whether or
+            // not the caller also marked it as the default one.
+            isCancel: forceCancel,
+          ),
+          enabled: true,
+          preferred: isDefaultAction && !forceCancel,
+          onPressed: onPressed,
+        );
+      default:
+        return null;
+    }
+  }
+
+  static CupertinoNativeAlertActionStyle _style({
+    required bool isDestructive,
+    required bool isCancel,
+  }) {
+    if (isCancel) {
+      return CupertinoNativeAlertActionStyle.cancel;
+    }
+    if (isDestructive) {
+      return CupertinoNativeAlertActionStyle.destructive;
+    }
+    return CupertinoNativeAlertActionStyle.normal;
+  }
+
+  /// The plain string [widget] shows, unwrapping the one-child layout widgets
+  /// a caller normally writes around it.
+  ///
+  /// `Text('OK')` is the usual form; `Padding(child: Text('OK'))` says the same
+  /// thing, and a native button pads itself anyway.
+  static String? _textOf(Widget? widget) {
+    if (widget == null) {
+      return null;
+    }
+    if (NativeCodec.titleOf(widget) case final String title) {
+      return title;
+    }
+    final Widget? inner = switch (widget) {
+      Center(:final Widget? child) => child,
+      Align(:final Widget? child) => child,
+      Padding(:final Widget? child) => child,
+      SizedBox(:final Widget? child) => child,
+      Flexible(:final Widget child) => child,
+      DefaultTextStyle(:final Widget child) => child,
+      _ => null,
+    };
+    return inner == null ? null : _textOf(inner);
+  }
+}

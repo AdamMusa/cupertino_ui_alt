@@ -22,6 +22,9 @@ import 'desktop_text_selection.dart';
 import 'icons.dart';
 import 'localizations.dart';
 import 'magnifier.dart';
+import 'native/backends/native_text_field.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'spell_check_suggestions_toolbar.dart';
 import 'text_selection.dart';
 import 'theme.dart';
@@ -1528,6 +1531,128 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
 
   // AutofillClient implementation end.
 
+  /// The real `UITextField`/`NSTextField` for this field, or null when it
+  /// should keep using [EditableText].
+  ///
+  /// The decision is per instance: see
+  /// [NativeCupertinoTextField.fallbackReason] for everything a system field
+  /// cannot express, `inputFormatters` chief among them.
+  Widget? _buildNative(
+    BuildContext context, {
+    required TextStyle textStyle,
+    required TextStyle placeholderStyle,
+    required BoxDecoration? decoration,
+    required Color disabledColor,
+    required Color cursorColor,
+    required Brightness keyboardAppearance,
+    required bool enabled,
+  }) {
+    final String? fallback = NativeCupertinoTextField.fallbackReason(
+      inputFormatters: widget.inputFormatters,
+      maxLines: widget.maxLines,
+      minLines: widget.minLines,
+      expands: widget.expands,
+      prefix: widget.prefix,
+      suffix: widget.suffix,
+      strutStyle: widget.strutStyle,
+      selectionControls: widget.selectionControls,
+      contextMenuBuilder: widget.contextMenuBuilder,
+      spellCheckConfiguration: widget.spellCheckConfiguration,
+      magnifierConfiguration: widget.magnifierConfiguration,
+      contentInsertionConfiguration: widget.contentInsertionConfiguration,
+      undoController: widget.undoController,
+      scrollController: widget.scrollController,
+      restorationId: widget.restorationId,
+      showCursor: widget.showCursor,
+      cursorWidth: widget.cursorWidth,
+      cursorHeight: widget.cursorHeight,
+      enableInteractiveSelection: widget.enableInteractiveSelection,
+      obscuringCharacter: widget.obscuringCharacter,
+      textAlignVertical: widget.textAlignVertical,
+      decoration: widget.decoration,
+      defaultContextMenu: widget.contextMenuBuilder == CupertinoTextField._defaultContextMenuBuilder,
+    );
+    if (!CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      nativeSearchStyle
+          ? CupertinoNativeControl.searchTextField
+          : CupertinoNativeControl.textField,
+      fallback: fallback,
+    )) {
+      return null;
+    }
+
+    final BorderSide? side = switch (decoration?.border) {
+      final Border border => border.top,
+      _ => null,
+    };
+    final BorderRadius? radius = switch (decoration?.borderRadius) {
+      final BorderRadius value => value,
+      _ => null,
+    };
+
+    return NativeCupertinoTextField(
+      controller: _effectiveController,
+      focusNode: _effectiveFocusNode,
+      enabled: enabled,
+      readOnly: widget.readOnly,
+      obscureText: widget.obscureText,
+      autofocus: widget.autofocus,
+      keyboardType: widget.keyboardType,
+      textInputAction: widget.textInputAction,
+      textCapitalization: widget.textCapitalization,
+      textAlign: widget.textAlign,
+      autocorrect: widget.autocorrect ?? true,
+      enableSuggestions: widget.enableSuggestions,
+      searchStyle: nativeSearchStyle,
+      chrome: NativeTextFieldChrome.of(
+        decoration: widget.decoration,
+        isDefault: widget.decoration == _kDefaultRoundedBorderDecoration,
+      ),
+      placeholder: widget.placeholder,
+      placeholderStyle: placeholderStyle,
+      style: textStyle,
+      cursorColor: cursorColor,
+      backgroundColor: decoration?.color,
+      borderColor: side == null || side == BorderSide.none ? null : side.color,
+      borderWidth: side == null || side == BorderSide.none ? null : side.width,
+      borderRadius: radius?.topLeft.x,
+      padding: widget.padding.resolve(Directionality.of(context)),
+      maxLength: widget.maxLength,
+      maxLengthEnforced: _effectiveMaxLengthEnforcement != MaxLengthEnforcement.none,
+      clearButtonMode: widget.clearButtonMode.index,
+      keyboardAppearance: keyboardAppearance,
+      autofillHints: widget.autofillHints?.toList(growable: false) ?? const <String>[],
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      onEditingComplete: widget.onEditingComplete,
+      onTap: widget.onTap,
+      // The box the native field occupies is the box upstream's own tree would
+      // have occupied: the same decoration, the same padding, and one line of
+      // the same text style. Laid out, never painted. See NativeMeasuredView.
+      sizedBy: Container(
+        decoration: decoration,
+        color: !enabled && decoration == null ? disabledColor : null,
+        child: Padding(
+          padding: widget.padding,
+          child: SizedBox(
+            width: double.infinity,
+            // A zero-width space, so the height is one line of this style
+            // whatever the field happens to contain.
+            child: Text('\u200b', style: textStyle, maxLines: 1),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Whether this field should be backed by the system's *search* field.
+  ///
+  /// Overridden by nothing: [CupertinoSearchTextField] sets it through
+  /// [CupertinoTextField.nativeSearchField], because a search field is the
+  /// same editing contract wearing the system's search chrome.
+  bool get nativeSearchStyle => NativeSearchFieldScope.of(context);
+
   @override
   Widget build(BuildContext context) {
     super.build(context); // See AutomaticKeepAliveClientMixin.
@@ -1640,6 +1765,19 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
           context,
         ) ??
         CupertinoTheme.of(context).primaryColor.withOpacity(0.2);
+
+    if (_buildNative(
+      context,
+      textStyle: textStyle,
+      placeholderStyle: placeholderStyle,
+      decoration: effectiveDecoration,
+      disabledColor: disabledColor,
+      cursorColor: cursorColor,
+      keyboardAppearance: keyboardAppearance,
+      enabled: enabled,
+    ) case final Widget native) {
+      return native;
+    }
 
     // Set configuration as disabled if not otherwise specified. If specified,
     // ensure that configuration uses Cupertino text style for misspelled words

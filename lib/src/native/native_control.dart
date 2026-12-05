@@ -6,11 +6,40 @@
 /// package.
 ///
 /// Every value here names a widget whose visuals Flutter paints itself in
-/// `package:cupertino_ui`, and which this package can instead render as the
-/// corresponding system control. Widgets absent from this list have no single
-/// native counterpart to embed — routes, transitions, sheets, list sections and
-/// the text-selection toolbars are composed from Flutter primitives both
-/// upstream and here.
+/// `package:cupertino_ui`, and which this package instead renders as the
+/// corresponding system control. Routes, transitions, list sections, form
+/// rows, scaffolds and the text-selection toolbars are composed from Flutter
+/// primitives both upstream and here, so they are not controls and are not
+/// listed.
+///
+/// Four widgets *are* controls, are painted, and still have no entry. Each is
+/// a structural limit rather than work not yet done, and each is worth stating
+/// plainly:
+///
+///  * [CupertinoContextMenu]. Its defining feature is the caller's own widget
+///    zoomed and blurred into a preview. A `UIContextMenuInteraction` takes
+///    its preview from a `UIView` or a `UIViewController`, and a Flutter
+///    widget is neither — it is painted into Flutter's own layer, which UIKit
+///    cannot snapshot through a platform view. Pushing a bitmap of the child
+///    down on every frame so UIKit had something to show would be slower than
+///    upstream's path and a frame behind it, so the painted menu stays.
+///  * [CupertinoScrollbar] and [CupertinoSliverRefreshControl]. A scroll
+///    indicator belongs to a `UIScrollView` and a refresh control is attached
+///    to one; here the thing being scrolled is a Flutter [Scrollable], and
+///    there is no `UIScrollView` anywhere to decorate. The native control is
+///    not missing — it has nothing to attach to.
+///  * [CupertinoSheetRoute]. `UISheetPresentationController` presents a native
+///    view controller, and the sheet's content is a Flutter subtree. Hosting
+///    it would need a second `FlutterViewController` inside the sheet, which
+///    is a different architecture, not a backend. There is also nothing to
+///    gain: the route paints no blur of its own, only a dimming overlay and
+///    the system background, so there is no material here to replace the way
+///    there is behind a navigation bar.
+///
+/// [CupertinoMenuAnchor] has a native menu too, but not through this enum: a
+/// menu is popped up at a point rather than embedded, so it goes through
+/// `CupertinoNativeMenuChannel`. Alerts are the same, through
+/// `CupertinoNativeAlertChannel`.
 enum CupertinoNativeControl {
   /// [CupertinoSwitch] -> `UISwitch` / `NSSwitch`.
   switchControl('cupertino_ui_alt/switch'),
@@ -43,38 +72,42 @@ enum CupertinoNativeControl {
   /// [CupertinoSlidingSegmentedControl] -> `UISegmentedControl` /
   /// `NSSegmentedControl`.
   ///
-  /// Declared but not yet backed, and absent from
-  /// [CupertinoNativeBackend.supportedControls]. The control itself maps
-  /// exactly, but its size does not: upstream measures every segment, takes
-  /// the widest, and lays all of them out to that width in a custom render
-  /// object. A platform view has no intrinsic size, so embedding one would
-  /// make the control fill its parent instead -- a layout change, which this
-  /// package does not make.
-  ///
-  /// There is no entry for [CupertinoSegmentedControl] at all. iOS 13
-  /// redesigned `UISegmentedControl` into the sliding style, so the bordered
-  /// look that widget draws is not something any current system control can
-  /// produce; a `UISegmentedControl` put in its place would be a different
-  /// widget wearing its name.
+  /// The control maps exactly; its size is taken from upstream's own render
+  /// object, laid out and not painted, so the native control occupies the box
+  /// the widest segment produced. See `NativeMeasuredView`.
   slidingSegmentedControl('cupertino_ui_alt/sliding_segmented_control'),
+
+  /// [CupertinoSegmentedControl] -> `UISegmentedControl` /
+  /// `NSSegmentedControl` in its bordered style.
+  ///
+  /// AppKit still draws the bordered look this widget was named for, so macOS
+  /// gets it from `NSSegmentedControl.roundRect`. UIKit does not: iOS 13
+  /// replaced the bordered style outright and left `UISegmentedControl` no way
+  /// back to it, so on iOS this renders as the current system segmented
+  /// control. That is what iOS shows any app that asks for one, which is the
+  /// answer this package gives everywhere else too.
+  segmentedControl('cupertino_ui_alt/segmented_control'),
 
   /// [CupertinoButton] -> `UIButton` / `NSButton`.
   button('cupertino_ui_alt/button'),
 
   /// [CupertinoTextField] -> `UITextField` / `NSTextField`.
   ///
-  /// Declared but not yet backed, and absent from
-  /// [CupertinoNativeBackend.supportedControls]. A text field is the one
-  /// control where the Flutter widget is not just a painter: it owns an
-  /// editing value, a selection, a composing range, formatters and an
-  /// autofill contract, all of which a native field would have to agree with
-  /// on every keystroke. Shipping half of that is worse than shipping none.
+  /// The system field owns the editing — the caret, the selection, the
+  /// keyboard, the edit menu, dictation, the magnifier, handwriting and the
+  /// password manager's AutoFill sheet — while the [TextEditingController] and
+  /// the [FocusNode] stay exactly what they are upstream. The one thing that
+  /// cannot cross is a `TextInputFormatter`: `UITextField` decides whether to
+  /// accept an edit synchronously and nothing can run Dart there, so a field
+  /// with formatters keeps upstream's [EditableText]. See
+  /// `NativeCupertinoTextField`.
   textField('cupertino_ui_alt/text_field'),
 
   /// [CupertinoSearchTextField] -> `UISearchTextField` / `NSSearchField`.
   ///
-  /// Declared but not yet backed, for the same reason as [textField], which
-  /// it is built on.
+  /// Same editing contract as [textField], wearing the system's search
+  /// chrome: the magnifier glyph, the rounded fill and the clear button come
+  /// with the class rather than from this package.
   searchTextField('cupertino_ui_alt/search_text_field'),
 
   /// [CupertinoDatePicker] -> `UIDatePicker` / `NSDatePicker`.
@@ -84,18 +117,14 @@ enum CupertinoNativeControl {
   /// countdown-timer control, so this falls back to Dart there.
   timerPicker('cupertino_ui_alt/timer_picker'),
 
-  /// [CupertinoPicker] -> `UIPickerView`.
+  /// [CupertinoPicker] -> `UIPickerView`. iOS only: AppKit has no wheel
+  /// picker.
   ///
-  /// Declared but not yet backed, and absent from
-  /// [CupertinoNativeBackend.supportedControls]. Two things stand in the way,
-  /// and neither is a matter of effort: a [CupertinoPicker] shows arbitrary
-  /// widgets from a `ListWheelChildDelegate`, where a `UIPickerView` shows
-  /// strings; and it is driven and observed through a
-  /// `FixedExtentScrollController`, which nothing native can be attached to.
-  ///
-  /// [CupertinoDatePicker] and [CupertinoTimerPicker], which are the pickers
-  /// an app usually reaches for, do have backends -- see [datePicker] and
-  /// [timerPicker].
+  /// A `UIPickerView` holds strings, so a picker whose rows are arbitrary
+  /// widgets keeps the painter. The `FixedExtentScrollController` a caller may
+  /// hold keeps working either way: upstream's wheel stays in the tree, laid
+  /// out and unpainted, with the controller still attached to it, and the
+  /// native wheel drives it. See `NativeCupertinoPicker`.
   picker('cupertino_ui_alt/picker'),
 
   /// [CupertinoIcon] -> an SF Symbol in a `UIImageView` / `NSImageView`.

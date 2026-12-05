@@ -166,10 +166,16 @@ class GalleryPage extends StatefulWidget {
     super.key,
     required this.brightness,
     required this.onBrightnessChanged,
+    this.scrollController,
   });
 
   final Brightness brightness;
   final ValueChanged<Brightness> onBrightnessChanged;
+
+  /// Drives the gallery's own list. Only the benchmark passes one, so that it
+  /// can scroll the whole page from code; the app itself leaves it null and
+  /// lets the list make its own.
+  final ScrollController? scrollController;
 
   @override
   State<GalleryPage> createState() => _GalleryPageState();
@@ -186,6 +192,74 @@ class _GalleryPageState extends State<GalleryPage> {
   String _radio = 'a';
   final double _progress = 0.35;
   int _taps = 0;
+  int _segment = 1;
+  int _borderedSegment = 0;
+  final TextEditingController _text = TextEditingController(text: 'Native field');
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _search = TextEditingController();
+  String _lastAnswer = 'none yet';
+  final MenuController _menu = MenuController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _password.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showAlert(BuildContext context) async {
+    final String? answer = await showCupertinoDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext context) => CupertinoAlertDialog(
+        title: const Text('Discard changes?'),
+        content: const Text('This cannot be undone.'),
+        actions: <CupertinoDialogAction>[
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(context, 'Keep'),
+            child: const Text('Keep editing'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(context, 'Discard'),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) {
+      setState(() => _lastAnswer = answer ?? 'dismissed');
+    }
+  }
+
+  Future<void> _showActionSheet(BuildContext context) async {
+    final String? answer = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (BuildContext context) => CupertinoActionSheet(
+        title: const Text('Export'),
+        message: const Text('Pick a format.'),
+        actions: <CupertinoActionSheetAction>[
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(context, 'PDF'),
+            child: const Text('PDF'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(context, 'PNG'),
+            child: const Text('PNG'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+    if (mounted) {
+      setState(() => _lastAnswer = answer ?? 'dismissed');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -196,6 +270,7 @@ class _GalleryPageState extends State<GalleryPage> {
       ),
       child: SafeArea(
         child: ListView(
+          controller: widget.scrollController,
           padding: const EdgeInsets.symmetric(vertical: 16),
           children: <Widget>[
             const _BackendBanner(),
@@ -369,44 +444,229 @@ class _GalleryPageState extends State<GalleryPage> {
               ],
             ),
             _ShowcaseSection(
-              title: 'Checkbox and radio (macOS only)',
+              title: 'Segmented controls',
               footer:
-                  'Real NSButtons on macOS. UIKit has no checkbox or radio '
-                  'control at all — iOS expresses both as a list-row '
-                  'checkmark — so there is nothing more faithful to render '
-                  'there. Selection stays with RawRadio, so group behaviour is '
-                  'unchanged.',
+                  'A real UISegmentedControl on iOS and a real '
+                  'NSSegmentedControl on macOS. The size still comes from '
+                  "upstream's own render object — it measures every segment "
+                  'and takes the widest — which is laid out and not painted, '
+                  'so nothing on screen moves. AppKit still draws the '
+                  'bordered look CupertinoSegmentedControl is named for; iOS '
+                  '13 removed it from the system control, so there it is the '
+                  'current one.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Sliding',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoSlidingSegmentedControl<int>(
+                    groupValue: _segment,
+                    onValueChanged: (int? value) => setState(() => _segment = value ?? _segment),
+                    children: const <int, Widget>{
+                      0: Text('Day'),
+                      1: Text('Week'),
+                      2: Text('Month'),
+                    },
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Symbols',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoSlidingSegmentedControl<int>(
+                    groupValue: _segment.clamp(0, 2),
+                    onValueChanged: (int? value) => setState(() => _segment = value ?? _segment),
+                    children: const <int, Widget>{
+                      0: Icon(CupertinoIcons.list_bullet),
+                      1: Icon(CupertinoIcons.square_grid_2x2),
+                      2: Icon(CupertinoIcons.map),
+                    },
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Bordered',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoSegmentedControl<int>(
+                    groupValue: _borderedSegment,
+                    onValueChanged: (int value) => setState(() => _borderedSegment = value),
+                    children: const <int, Widget>{0: Text('One'), 1: Text('Two')},
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Text fields',
+              footer:
+                  'A real UITextField on iOS and a real NSTextField on macOS. '
+                  'The system field owns the caret, the selection, the edit '
+                  'menu, dictation and the password manager\'s AutoFill sheet; '
+                  'the TextEditingController and the FocusNode stay exactly '
+                  'what they are upstream. A field with inputFormatters keeps '
+                  "upstream's EditableText, because UITextField accepts or "
+                  'rejects an edit synchronously and nothing can run Dart '
+                  'there.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Rounded',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoTextField(
+                    controller: _text,
+                    placeholder: 'Name',
+                    clearButtonMode: OverlayVisibilityMode.editing,
+                    autofillHints: const <String>[AutofillHints.name],
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Password',
+                  note: 'textContentType is what offers the AutoFill sheet.',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoTextField(
+                    controller: _password,
+                    placeholder: 'Password',
+                    obscureText: true,
+                    autofillHints: const <String>[AutofillHints.password],
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Search',
+                  note: 'UISearchTextField / NSSearchField.',
+                  wide: true,
+                  build: (BuildContext context) =>
+                      CupertinoSearchTextField(controller: _search),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Alerts and menus',
+              footer:
+                  'A real UIAlertController on iOS and a real NSAlert sheet on '
+                  'macOS. The Flutter route stays in the tree with nothing to '
+                  "draw, so each action's own callback — and the Navigator.pop "
+                  'it makes — works unchanged, while the system draws the '
+                  'modal and dims behind it. From iOS 26 an action sheet with '
+                  'no anchor is centred and keeps its Cancel button instead of '
+                  'rising from the bottom edge — that is UIKit\'s own change, '
+                  'and showCupertinoModalPopup has no anchor to give it. '
+                  'CupertinoMenuAnchor becomes a real NSMenu on macOS; UIKit '
+                  'has no way to pop a menu up at a point, so on iOS that one '
+                  'keeps its painted menu.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Alert',
+                  note: 'Last answer: $_lastAnswer',
+                  build: (BuildContext context) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => _showAlert(context),
+                    child: const Text('Show'),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Action sheet',
+                  build: (BuildContext context) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () => _showActionSheet(context),
+                    child: const Text('Show'),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Menu',
+                  build: (BuildContext context) => CupertinoMenuAnchor(
+                    controller: _menu,
+                    menuChildren: <Widget>[
+                      CupertinoMenuItem(
+                        leading: const Icon(CupertinoIcons.doc_on_doc),
+                        onPressed: () => setState(() => _lastAnswer = 'Duplicate'),
+                        child: const Text('Duplicate'),
+                      ),
+                      CupertinoMenuItem(
+                        leading: const Icon(CupertinoIcons.square_arrow_up),
+                        onPressed: () => setState(() => _lastAnswer = 'Share'),
+                        child: const Text('Share'),
+                      ),
+                      const CupertinoMenuDivider(),
+                      CupertinoMenuItem(
+                        leading: const Icon(CupertinoIcons.delete),
+                        isDestructiveAction: true,
+                        onPressed: () => setState(() => _lastAnswer = 'Delete'),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                    child: CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _menu.isOpen ? _menu.close() : _menu.open(),
+                      child: const Text('Open'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Checkbox and radio',
+              footer: CupertinoNativeBackend.isAppKit
+                  ? 'Real NSButtons. Selection stays with RawRadio, so group '
+                        'behaviour is unchanged.'
+                  : 'UIKit has no checkbox and no radio control at all, so '
+                        'there is nothing here to render natively. iOS says '
+                        'the same thing with a checked row, which is what '
+                        'these are — the same three pieces of state, in the '
+                        'idiom the platform actually has.',
               rows: <_ShowcaseRow>[
                 _ShowcaseRow(
                   label: 'Checkbox',
-                  build: (BuildContext context) => CupertinoCheckbox(
-                    value: _checkbox,
-                    onChanged: (bool? value) => setState(() => _checkbox = value),
-                  ),
+                  build: (BuildContext context) => CupertinoNativeBackend.isAppKit
+                      ? CupertinoCheckbox(
+                          value: _checkbox,
+                          onChanged: (bool? value) => setState(() => _checkbox = value),
+                        )
+                      : _CheckmarkToggle(
+                          value: _checkbox ?? false,
+                          onChanged: (bool? value) => setState(() => _checkbox = value),
+                        ),
                 ),
                 _ShowcaseRow(
                   label: 'Tristate',
-                  build: (BuildContext context) => CupertinoCheckbox(
-                    value: _tristateCheckbox,
-                    tristate: true,
-                    onChanged: (bool? value) => setState(() => _tristateCheckbox = value),
-                  ),
+                  build: (BuildContext context) => CupertinoNativeBackend.isAppKit
+                      ? CupertinoCheckbox(
+                          value: _tristateCheckbox,
+                          tristate: true,
+                          onChanged: (bool? value) =>
+                              setState(() => _tristateCheckbox = value),
+                        )
+                      // The dash is how iOS shows a partial selection — Mail's
+                      // mailbox list draws exactly this for a half-checked
+                      // group — so the third state has an idiom here too.
+                      : _CheckmarkToggle(
+                          value: _tristateCheckbox,
+                          tristate: true,
+                          onChanged: (bool? value) =>
+                              setState(() => _tristateCheckbox = value),
+                        ),
                 ),
                 _ShowcaseRow(
                   label: 'Radio group',
-                  build: (BuildContext context) => RadioGroup<String>(
-                    groupValue: _radio,
-                    onChanged: (String? value) =>
-                        setState(() => _radio = value ?? _radio),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        CupertinoRadio<String>(value: 'a'),
-                        SizedBox(width: 8),
-                        CupertinoRadio<String>(value: 'b'),
-                      ],
-                    ),
-                  ),
+                  build: (BuildContext context) => CupertinoNativeBackend.isAppKit
+                      ? RadioGroup<String>(
+                          groupValue: _radio,
+                          onChanged: (String? value) =>
+                              setState(() => _radio = value ?? _radio),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              CupertinoRadio<String>(value: 'a'),
+                              SizedBox(width: 8),
+                              CupertinoRadio<String>(value: 'b'),
+                            ],
+                          ),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            for (final String option in const <String>['a', 'b'])
+                              _CheckedOption(
+                                label: option.toUpperCase(),
+                                selected: _radio == option,
+                                onTap: () => setState(() => _radio = option),
+                              ),
+                          ],
+                        ),
                 ),
               ],
             ),
@@ -487,7 +747,12 @@ class _SettingsSection extends StatelessWidget {
           ),
         ),
         CupertinoListTile.notched(
-          title: const Text('Haptic (iOS)'),
+          title: const Text('Haptic'),
+          subtitle: Text(
+            CupertinoNativeBackend.isAppKit
+                ? 'NSHapticFeedbackManager, which a Force Touch trackpad plays.'
+                : 'UIImpactFeedbackGenerator.',
+          ),
           trailing: CupertinoButton(
             padding: EdgeInsets.zero,
             onPressed: () => CupertinoNativeSystem.triggerHaptic(CupertinoHapticStyle.medium),
@@ -495,6 +760,89 @@ class _SettingsSection extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A checked row, which is what iOS has in place of a checkbox.
+///
+/// Not a reimplementation of `CupertinoCheckbox`: UIKit genuinely has no
+/// checkbox control, and the showcase's point is to show what each platform
+/// does, not to paint a Mac control on an iPhone.
+class _CheckmarkToggle extends StatelessWidget {
+  const _CheckmarkToggle({
+    required this.onChanged,
+    this.value,
+    this.tristate = false,
+  });
+
+  final bool? value;
+  final bool tristate;
+  final ValueChanged<bool?> onChanged;
+
+  bool? get _next {
+    if (!tristate) {
+      return !(value ?? false);
+    }
+    return switch (value) {
+      false => null,
+      null => true,
+      true => false,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final IconData? glyph = switch (value) {
+      true => CupertinoIcons.checkmark,
+      null when tristate => CupertinoIcons.minus,
+      _ => null,
+    };
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size.square(28),
+      onPressed: () => onChanged(_next),
+      child: SizedBox.square(
+        dimension: 22,
+        child: glyph == null
+            ? null
+            : CupertinoIcon(glyph, size: 20, color: CupertinoTheme.of(context).primaryColor),
+      ),
+    );
+  }
+}
+
+/// One option of a group, marked the way iOS marks the chosen row.
+class _CheckedOption extends StatelessWidget {
+  const _CheckedOption({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = CupertinoTheme.of(context).primaryColor;
+    return CupertinoButton(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size.square(28),
+      onPressed: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          SizedBox.square(
+            dimension: 18,
+            child: selected ? CupertinoIcon(CupertinoIcons.checkmark, size: 16, color: accent) : null,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            label,
+            style: CupertinoTheme.of(context).textTheme.textStyle.copyWith(
+              color: selected ? accent : CupertinoColors.secondaryLabel.resolveFrom(context),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -731,6 +1079,23 @@ class _PickersPageState extends State<PickersPage> {
   DateTime _date = DateTime(2026, 12, 4);
   DateTime _time = DateTime(2026, 12, 4, 9, 41);
   Duration _countdown = const Duration(hours: 1, minutes: 30);
+  final FixedExtentScrollController _fruit = FixedExtentScrollController(initialItem: 2);
+  static const List<String> _fruits = <String>[
+    'Apple',
+    'Apricot',
+    'Blackberry',
+    'Cherry',
+    'Damson',
+    'Elderberry',
+    'Fig',
+    'Greengage',
+  ];
+
+  @override
+  void dispose() {
+    _fruit.dispose();
+    super.dispose();
+  }
 
   Widget _picker(String label, String footer, Widget Function() build) {
     return CupertinoListSection.insetGrouped(
@@ -756,6 +1121,23 @@ class _PickersPageState extends State<PickersPage> {
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 16),
           children: <Widget>[
+            _picker(
+              'CupertinoPicker',
+              'A real UIPickerView. The FixedExtentScrollController a caller '
+                  'holds keeps working: upstream\'s wheel stays in the tree, '
+                  'laid out and unpainted, with the controller still attached '
+                  'to it, and the native wheel drives it — so '
+                  'onSelectedItemChanged and the selection haptic still come '
+                  'from Flutter. AppKit has no wheel picker, so on macOS this '
+                  'one is painted. Selected: '
+                  '${_fruits[_fruit.hasClients ? _fruit.selectedItem.clamp(0, _fruits.length - 1) : 2]}',
+              () => CupertinoPicker(
+                scrollController: _fruit,
+                itemExtent: 32,
+                onSelectedItemChanged: (int index) => setState(() {}),
+                children: <Widget>[for (final String fruit in _fruits) Center(child: Text(fruit))],
+              ),
+            ),
             _picker(
               'CupertinoDatePicker.dateAndTime',
               'A real UIDatePicker in its wheels style on iOS. On macOS it is '

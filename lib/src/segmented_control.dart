@@ -12,6 +12,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import 'native/backends/native_segmented_control.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'theme.dart';
 
 // Minimum padding from edges of the segmented control to edges of
@@ -538,6 +541,11 @@ class _SegmentedControlState<T extends Object> extends State<CupertinoSegmentedC
       children: gestureChildren,
     );
 
+    final Widget padded = Padding(
+      padding: widget.padding ?? _kHorizontalItemPadding,
+      child: UnconstrainedBox(constrainedAxis: Axis.horizontal, child: box),
+    );
+
     return Actions(
       actions: <Type, Action<Intent>>{VoidCallbackIntent: VoidCallbackAction()},
       child: RadioGroup<T>(
@@ -547,11 +555,79 @@ class _SegmentedControlState<T extends Object> extends State<CupertinoSegmentedC
             widget.onValueChanged(value);
           }
         },
-        child: Padding(
-          padding: widget.padding ?? _kHorizontalItemPadding,
-          child: UnconstrainedBox(constrainedAxis: Axis.horizontal, child: box),
-        ),
+        child: _buildNative(context, padded) ?? padded,
       ),
+    );
+  }
+
+  /// The real `UISegmentedControl`/`NSSegmentedControl` for this control, or
+  /// null when it should keep painting itself.
+  ///
+  /// [sizedBy] is the subtree built above, laid out and not painted, so the
+  /// system control occupies the box upstream's render object produced.
+  Widget? _buildNative(BuildContext context, Widget sizedBy) {
+    final List<NativeSegment>? segments = NativeCupertinoSegmentedControl.describeAll<T>(
+      widget.children,
+      widget.disabledChildren,
+    );
+    final String? fallback =
+        CupertinoNativeBackend.describeFallback(<String, bool>{
+          // A system segmented control runs its own press feedback and draws
+          // no border of its own, so neither colour has anywhere to go.
+          'pressedColor has no UISegmentedControl/NSSegmentedControl equivalent':
+              widget.pressedColor != null,
+          'borderColor has no UISegmentedControl/NSSegmentedControl equivalent':
+              widget.borderColor != null,
+          // UISegmentedControl takes per-state title attributes;
+          // NSSegmentedControl exposes none and colours its own labels from
+          // the system, which is what a Mac segmented control does. So a
+          // caller who asked for particular label colours keeps the painter,
+          // but only where the platform cannot honour them.
+          'selectedColor has no NSSegmentedControl equivalent':
+              CupertinoNativeBackend.isAppKit && widget.selectedColor != null,
+          'unselectedColor has no NSSegmentedControl equivalent':
+              CupertinoNativeBackend.isAppKit && widget.unselectedColor != null,
+          'disabledTextColor has no NSSegmentedControl equivalent':
+              CupertinoNativeBackend.isAppKit && widget.disabledTextColor != null,
+        }) ??
+        (segments == null
+            ? NativeCupertinoSegmentedControl.fallbackReason(children: widget.children.values)
+            : null);
+    if (!CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.segmentedControl,
+      fallback: fallback,
+    )) {
+      return null;
+    }
+    if (segments == null) {
+      return null;
+    }
+    final List<T> keys = widget.children.keys.toList(growable: false);
+    final int selected = widget.groupValue == null ? -1 : keys.indexOf(widget.groupValue!);
+    return NativeCupertinoSegmentedControl(
+      segments: segments,
+      selectedIndex: selected < 0 ? null : selected,
+      style: NativeSegmentedStyle.bordered,
+      thumbColor: _selectedColor,
+      backgroundColor: _unselectedColor,
+      foregroundColor: _selectedColor,
+      selectedForegroundColor: _unselectedColor,
+      disabledForegroundColor: _disabledTextColor,
+      textStyle: DefaultTextStyle.of(context).style,
+      sizedBy: sizedBy,
+      onValueChanged: (int index) {
+        if (index < 0 || index >= keys.length) {
+          return;
+        }
+        final T key = keys[index];
+        if (widget.disabledChildren.contains(key)) {
+          return;
+        }
+        if (key != widget.groupValue) {
+          widget.onValueChanged(key);
+        }
+      },
     );
   }
 }
