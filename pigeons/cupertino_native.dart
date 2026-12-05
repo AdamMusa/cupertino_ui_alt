@@ -1584,6 +1584,71 @@ abstract class BarMaterialApi {
 }
 
 // ---------------------------------------------------------------------------
+// CupertinoGlassContainer — UIGlassContainerEffect / NSGlassEffectContainerView
+// ---------------------------------------------------------------------------
+
+/// Which of the two glass materials a panel is made of.
+///
+/// `UIGlassEffect.Style` and `NSGlassEffectView.Style`, which have the same
+/// two cases on both platforms.
+enum NativeGlassStyle { regular, clear }
+
+/// Where one glass panel goes, in the container's own coordinates.
+///
+/// Flutter lays the panels out, because the things being grouped are Flutter
+/// widgets; the native side only places a glass shape under each one. Top-left
+/// origin, logical pixels, matching the Flutter rect the panel was measured
+/// from.
+class GlassPanelGeometry {
+  GlassPanelGeometry({
+    this.x,
+    this.y,
+    this.width,
+    this.height,
+    this.cornerRadius,
+  });
+
+  double? x;
+  double? y;
+  double? width;
+  double? height;
+  double? cornerRadius;
+}
+
+/// The whole cluster, sent as one message.
+///
+/// The panels arrive together rather than one per channel because merging is a
+/// property of the set: a panel that arrived a frame late would be a shape
+/// that fused with its neighbours a frame late.
+class GlassContainerProperties {
+  GlassContainerProperties({
+    this.theme,
+    this.spacing,
+    this.style,
+    this.tintColor,
+    this.panels,
+  });
+
+  NativeTheme? theme;
+
+  /// The proximity at which neighbouring panels begin to merge.
+  ///
+  /// Zero is the system's own default and is not "off": AppKit documents zero
+  /// as still batching the panels into one render pass while declining to
+  /// distort them toward each other.
+  double? spacing;
+
+  NativeGlassStyle? style;
+  int? tintColor;
+  List<GlassPanelGeometry?>? panels;
+}
+
+@HostApi()
+abstract class GlassContainerApi {
+  void setProperties(GlassContainerProperties properties);
+}
+
+// ---------------------------------------------------------------------------
 // CupertinoPicker — UIPickerView, iOS only
 // ---------------------------------------------------------------------------
 

@@ -74,6 +74,21 @@ void main() {
       );
     });
 
+    test('glassContainer needs 26 on both platforms', () {
+      // The first control here gated on both sides at once, and the first
+      // gated on the same number on both: UIGlassContainerEffect and
+      // NSGlassEffectContainerView shipped together in iOS 26 and macOS 26,
+      // and there is no older class on either platform that merges glass.
+      expect(
+        CupertinoNativeControl.glassContainer.minimumIOS,
+        const CupertinoOSVersion(26),
+      );
+      expect(
+        CupertinoNativeControl.glassContainer.minimumMacOS,
+        const CupertinoOSVersion(26),
+      );
+    });
+
     test('a minimum is declared for one platform only', () {
       // Each of these three is a control one platform has and the other does
       // not, so a minimum on the other side would be a minimum on a backend
@@ -98,14 +113,19 @@ void main() {
       final List<CupertinoNativeControl> gatedOnMacOS = CupertinoNativeControl.values
           .where((CupertinoNativeControl c) => c.minimumMacOS != null)
           .toList();
-      expect(gatedOnMacOS, <CupertinoNativeControl>[CupertinoNativeControl.comboButton]);
+      expect(gatedOnMacOS, <CupertinoNativeControl>[
+        CupertinoNativeControl.comboButton,
+        CupertinoNativeControl.glassContainer,
+      ]);
 
       final List<CupertinoNativeControl> gatedOnIOS = CupertinoNativeControl.values
           .where((CupertinoNativeControl c) => c.minimumIOS != null)
           .toList();
+      // Declaration order, which is where glassContainer sits in the enum.
       expect(gatedOnIOS, <CupertinoNativeControl>[
         CupertinoNativeControl.pasteControl,
         CupertinoNativeControl.contentUnavailableView,
+        CupertinoNativeControl.glassContainer,
         CupertinoNativeControl.calendarView,
       ]);
     });

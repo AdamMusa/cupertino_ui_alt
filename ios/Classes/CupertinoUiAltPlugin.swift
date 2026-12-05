@@ -101,6 +101,11 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
         as: "cupertino_ui_alt/content_unavailable_view"
       )
     }
+    // UIGlassContainerEffect is iOS 26, and there is no older effect that
+    // merges glass, so the factory exists only where the class does.
+    if #available(iOS 26.0, *) {
+      register(NativeGlassContainerView.self, as: "cupertino_ui_alt/glass_container")
+    }
     // The two framework views. Both bring a whole framework with them --
     // WebKit and MapKit -- and both are on iOS and macOS.
     register(NativeWebViewView.self, as: "cupertino_ui_alt/web_view")

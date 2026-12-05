@@ -403,6 +403,15 @@ enum NativeBarMaterial: Int {
   case sheet = 3
 }
 
+/// Which of the two glass materials a panel is made of.
+///
+/// `UIGlassEffect.Style` and `NSGlassEffectView.Style`, which have the same
+/// two cases on both platforms.
+enum NativeGlassStyle: Int {
+  case regular = 0
+  case clear = 1
+}
+
 /// What the picker picks. `countDownTimer` is `CupertinoTimerPicker`, which is
 /// iOS-only: `NSDatePicker` has no countdown mode.
 enum NativeDatePickerMode: Int {
@@ -2655,6 +2664,126 @@ struct BarMaterialProperties: Hashable {
     deepHashCupertinoNative(value: theme, hasher: &hasher)
     deepHashCupertinoNative(value: material, hasher: &hasher)
     deepHashCupertinoNative(value: tintColor, hasher: &hasher)
+  }
+}
+
+/// Where one glass panel goes, in the container's own coordinates.
+///
+/// Flutter lays the panels out, because the things being grouped are Flutter
+/// widgets; the native side only places a glass shape under each one. Top-left
+/// origin, logical pixels, matching the Flutter rect the panel was measured
+/// from.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct GlassPanelGeometry: Hashable {
+  var x: Double? = nil
+  var y: Double? = nil
+  var width: Double? = nil
+  var height: Double? = nil
+  var cornerRadius: Double? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> GlassPanelGeometry? {
+    let x: Double? = nilOrValue(pigeonVar_list[0])
+    let y: Double? = nilOrValue(pigeonVar_list[1])
+    let width: Double? = nilOrValue(pigeonVar_list[2])
+    let height: Double? = nilOrValue(pigeonVar_list[3])
+    let cornerRadius: Double? = nilOrValue(pigeonVar_list[4])
+
+    return GlassPanelGeometry(
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+      cornerRadius: cornerRadius
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      x,
+      y,
+      width,
+      height,
+      cornerRadius,
+    ]
+  }
+  static func == (lhs: GlassPanelGeometry, rhs: GlassPanelGeometry) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.x, rhs.x) && deepEqualsCupertinoNative(lhs.y, rhs.y) && deepEqualsCupertinoNative(lhs.width, rhs.width) && deepEqualsCupertinoNative(lhs.height, rhs.height) && deepEqualsCupertinoNative(lhs.cornerRadius, rhs.cornerRadius)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("GlassPanelGeometry")
+    deepHashCupertinoNative(value: x, hasher: &hasher)
+    deepHashCupertinoNative(value: y, hasher: &hasher)
+    deepHashCupertinoNative(value: width, hasher: &hasher)
+    deepHashCupertinoNative(value: height, hasher: &hasher)
+    deepHashCupertinoNative(value: cornerRadius, hasher: &hasher)
+  }
+}
+
+/// The whole cluster, sent as one message.
+///
+/// The panels arrive together rather than one per channel because merging is a
+/// property of the set: a panel that arrived a frame late would be a shape
+/// that fused with its neighbours a frame late.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct GlassContainerProperties: Hashable {
+  var theme: NativeTheme? = nil
+  /// The proximity at which neighbouring panels begin to merge.
+  ///
+  /// Zero is the system's own default and is not "off": AppKit documents zero
+  /// as still batching the panels into one render pass while declining to
+  /// distort them toward each other.
+  var spacing: Double? = nil
+  var style: NativeGlassStyle? = nil
+  var tintColor: Int64? = nil
+  var panels: [GlassPanelGeometry?]? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> GlassContainerProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let spacing: Double? = nilOrValue(pigeonVar_list[1])
+    let style: NativeGlassStyle? = nilOrValue(pigeonVar_list[2])
+    let tintColor: Int64? = nilOrValue(pigeonVar_list[3])
+    let panels: [GlassPanelGeometry?]? = nilOrValue(pigeonVar_list[4])
+
+    return GlassContainerProperties(
+      theme: theme,
+      spacing: spacing,
+      style: style,
+      tintColor: tintColor,
+      panels: panels
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      spacing,
+      style,
+      tintColor,
+      panels,
+    ]
+  }
+  static func == (lhs: GlassContainerProperties, rhs: GlassContainerProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.spacing, rhs.spacing) && deepEqualsCupertinoNative(lhs.style, rhs.style) && deepEqualsCupertinoNative(lhs.tintColor, rhs.tintColor) && deepEqualsCupertinoNative(lhs.panels, rhs.panels)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("GlassContainerProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: spacing, hasher: &hasher)
+    deepHashCupertinoNative(value: style, hasher: &hasher)
+    deepHashCupertinoNative(value: tintColor, hasher: &hasher)
+    deepHashCupertinoNative(value: panels, hasher: &hasher)
   }
 }
 
@@ -5162,214 +5291,224 @@ private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
     case 151:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeDatePickerMode(rawValue: enumResultAsInt)
+        return NativeGlassStyle(rawValue: enumResultAsInt)
       }
       return nil
     case 152:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeSegmentedStyle(rawValue: enumResultAsInt)
+        return NativeDatePickerMode(rawValue: enumResultAsInt)
       }
       return nil
     case 153:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextFieldChrome(rawValue: enumResultAsInt)
+        return NativeSegmentedStyle(rawValue: enumResultAsInt)
       }
       return nil
     case 154:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeOverlayVisibilityMode(rawValue: enumResultAsInt)
+        return NativeTextFieldChrome(rawValue: enumResultAsInt)
       }
       return nil
     case 155:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeKeyboardType(rawValue: enumResultAsInt)
+        return NativeOverlayVisibilityMode(rawValue: enumResultAsInt)
       }
       return nil
     case 156:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextInputAction(rawValue: enumResultAsInt)
+        return NativeKeyboardType(rawValue: enumResultAsInt)
       }
       return nil
     case 157:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextCapitalization(rawValue: enumResultAsInt)
+        return NativeTextInputAction(rawValue: enumResultAsInt)
       }
       return nil
     case 158:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextAlign(rawValue: enumResultAsInt)
+        return NativeTextCapitalization(rawValue: enumResultAsInt)
       }
       return nil
     case 159:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeAutofillHint(rawValue: enumResultAsInt)
+        return NativeTextAlign(rawValue: enumResultAsInt)
       }
       return nil
     case 160:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeAlertStyle(rawValue: enumResultAsInt)
+        return NativeAutofillHint(rawValue: enumResultAsInt)
       }
       return nil
     case 161:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeAlertActionStyle(rawValue: enumResultAsInt)
+        return NativeAlertStyle(rawValue: enumResultAsInt)
       }
       return nil
     case 162:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeFilePickerMode(rawValue: enumResultAsInt)
+        return NativeAlertActionStyle(rawValue: enumResultAsInt)
       }
       return nil
     case 163:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeWebContentKind(rawValue: enumResultAsInt)
+        return NativeFilePickerMode(rawValue: enumResultAsInt)
       }
       return nil
     case 164:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeMapType(rawValue: enumResultAsInt)
+        return NativeWebContentKind(rawValue: enumResultAsInt)
       }
       return nil
     case 165:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativePhotoFilter(rawValue: enumResultAsInt)
+        return NativeMapType(rawValue: enumResultAsInt)
       }
       return nil
     case 166:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeBoxType(rawValue: enumResultAsInt)
+        return NativePhotoFilter(rawValue: enumResultAsInt)
       }
       return nil
     case 167:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeBoxTitlePosition(rawValue: enumResultAsInt)
+        return NativeBoxType(rawValue: enumResultAsInt)
       }
       return nil
     case 168:
-      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeBoxTitlePosition(rawValue: enumResultAsInt)
+      }
+      return nil
     case 169:
-      return NativeRect.fromList(self.readValue() as! [Any?])
+      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
     case 170:
-      return NativeTheme.fromList(self.readValue() as! [Any?])
+      return NativeRect.fromList(self.readValue() as! [Any?])
     case 171:
-      return SwitchProperties.fromList(self.readValue() as! [Any?])
+      return NativeTheme.fromList(self.readValue() as! [Any?])
     case 172:
-      return ToggleProperties.fromList(self.readValue() as! [Any?])
+      return SwitchProperties.fromList(self.readValue() as! [Any?])
     case 173:
-      return SliderProperties.fromList(self.readValue() as! [Any?])
+      return ToggleProperties.fromList(self.readValue() as! [Any?])
     case 174:
-      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return SliderProperties.fromList(self.readValue() as! [Any?])
     case 175:
-      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 176:
-      return ButtonProperties.fromList(self.readValue() as! [Any?])
+      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 177:
-      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
+      return ButtonProperties.fromList(self.readValue() as! [Any?])
     case 178:
-      return StepperProperties.fromList(self.readValue() as! [Any?])
+      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
     case 179:
-      return PageControlProperties.fromList(self.readValue() as! [Any?])
+      return StepperProperties.fromList(self.readValue() as! [Any?])
     case 180:
-      return ColorWellProperties.fromList(self.readValue() as! [Any?])
+      return PageControlProperties.fromList(self.readValue() as! [Any?])
     case 181:
-      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
+      return ColorWellProperties.fromList(self.readValue() as! [Any?])
     case 182:
-      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
+      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
     case 183:
-      return ToolbarProperties.fromList(self.readValue() as! [Any?])
+      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
     case 184:
-      return SearchBarProperties.fromList(self.readValue() as! [Any?])
+      return ToolbarProperties.fromList(self.readValue() as! [Any?])
     case 185:
-      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
+      return SearchBarProperties.fromList(self.readValue() as! [Any?])
     case 186:
-      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
+      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
     case 187:
-      return PathControlProperties.fromList(self.readValue() as! [Any?])
+      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
     case 188:
-      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return PathControlProperties.fromList(self.readValue() as! [Any?])
     case 189:
-      return HelpButtonProperties.fromList(self.readValue() as! [Any?])
+      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 190:
-      return DisclosureButtonProperties.fromList(self.readValue() as! [Any?])
+      return HelpButtonProperties.fromList(self.readValue() as! [Any?])
     case 191:
-      return PasteControlProperties.fromList(self.readValue() as! [Any?])
+      return DisclosureButtonProperties.fromList(self.readValue() as! [Any?])
     case 192:
-      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
+      return PasteControlProperties.fromList(self.readValue() as! [Any?])
     case 193:
-      return IconProperties.fromList(self.readValue() as! [Any?])
+      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
     case 194:
-      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
+      return IconProperties.fromList(self.readValue() as! [Any?])
     case 195:
-      return PickerProperties.fromList(self.readValue() as! [Any?])
+      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
     case 196:
-      return DatePickerProperties.fromList(self.readValue() as! [Any?])
+      return GlassPanelGeometry.fromList(self.readValue() as! [Any?])
     case 197:
-      return NativeSegment.fromList(self.readValue() as! [Any?])
+      return GlassContainerProperties.fromList(self.readValue() as! [Any?])
     case 198:
-      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
+      return PickerProperties.fromList(self.readValue() as! [Any?])
     case 199:
-      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
+      return DatePickerProperties.fromList(self.readValue() as! [Any?])
     case 200:
-      return TabBarProperties.fromList(self.readValue() as! [Any?])
+      return NativeSegment.fromList(self.readValue() as! [Any?])
     case 201:
-      return TextFieldProperties.fromList(self.readValue() as! [Any?])
+      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
     case 202:
-      return NativeAlertAction.fromList(self.readValue() as! [Any?])
+      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
     case 203:
-      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
+      return TabBarProperties.fromList(self.readValue() as! [Any?])
     case 204:
-      return NativeMenuItem.fromList(self.readValue() as! [Any?])
+      return TextFieldProperties.fromList(self.readValue() as! [Any?])
     case 205:
-      return NativeMenuRequest.fromList(self.readValue() as! [Any?])
+      return NativeAlertAction.fromList(self.readValue() as! [Any?])
     case 206:
-      return NativeShareItem.fromList(self.readValue() as! [Any?])
+      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
     case 207:
-      return NativeShareRequest.fromList(self.readValue() as! [Any?])
+      return NativeMenuItem.fromList(self.readValue() as! [Any?])
     case 208:
-      return NativeShareResult.fromList(self.readValue() as! [Any?])
+      return NativeMenuRequest.fromList(self.readValue() as! [Any?])
     case 209:
-      return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeShareItem.fromList(self.readValue() as! [Any?])
     case 210:
-      return NativeFontSelection.fromList(self.readValue() as! [Any?])
+      return NativeShareRequest.fromList(self.readValue() as! [Any?])
     case 211:
-      return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeShareResult.fromList(self.readValue() as! [Any?])
     case 212:
-      return NativeFilePickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
     case 213:
-      return WebViewProperties.fromList(self.readValue() as! [Any?])
+      return NativeFontSelection.fromList(self.readValue() as! [Any?])
     case 214:
-      return NativeCoordinate.fromList(self.readValue() as! [Any?])
+      return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
     case 215:
-      return NativeMapRegion.fromList(self.readValue() as! [Any?])
+      return NativeFilePickerRequest.fromList(self.readValue() as! [Any?])
     case 216:
-      return NativeMapAnnotation.fromList(self.readValue() as! [Any?])
+      return WebViewProperties.fromList(self.readValue() as! [Any?])
     case 217:
-      return MapViewProperties.fromList(self.readValue() as! [Any?])
+      return NativeCoordinate.fromList(self.readValue() as! [Any?])
     case 218:
-      return NativePhotoPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeMapRegion.fromList(self.readValue() as! [Any?])
     case 219:
-      return TextViewProperties.fromList(self.readValue() as! [Any?])
+      return NativeMapAnnotation.fromList(self.readValue() as! [Any?])
     case 220:
-      return NativeCalendarDate.fromList(self.readValue() as! [Any?])
+      return MapViewProperties.fromList(self.readValue() as! [Any?])
     case 221:
-      return CalendarViewProperties.fromList(self.readValue() as! [Any?])
+      return NativePhotoPickerRequest.fromList(self.readValue() as! [Any?])
     case 222:
+      return TextViewProperties.fromList(self.readValue() as! [Any?])
+    case 223:
+      return NativeCalendarDate.fromList(self.readValue() as! [Any?])
+    case 224:
+      return CalendarViewProperties.fromList(self.readValue() as! [Any?])
+    case 225:
       return BoxProperties.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -5445,221 +5584,230 @@ private class CupertinoNativePigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? NativeBarMaterial {
       super.writeByte(150)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeDatePickerMode {
+    } else if let value = value as? NativeGlassStyle {
       super.writeByte(151)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeSegmentedStyle {
+    } else if let value = value as? NativeDatePickerMode {
       super.writeByte(152)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextFieldChrome {
+    } else if let value = value as? NativeSegmentedStyle {
       super.writeByte(153)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeOverlayVisibilityMode {
+    } else if let value = value as? NativeTextFieldChrome {
       super.writeByte(154)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeKeyboardType {
+    } else if let value = value as? NativeOverlayVisibilityMode {
       super.writeByte(155)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextInputAction {
+    } else if let value = value as? NativeKeyboardType {
       super.writeByte(156)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextCapitalization {
+    } else if let value = value as? NativeTextInputAction {
       super.writeByte(157)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextAlign {
+    } else if let value = value as? NativeTextCapitalization {
       super.writeByte(158)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeAutofillHint {
+    } else if let value = value as? NativeTextAlign {
       super.writeByte(159)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeAlertStyle {
+    } else if let value = value as? NativeAutofillHint {
       super.writeByte(160)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeAlertActionStyle {
+    } else if let value = value as? NativeAlertStyle {
       super.writeByte(161)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeFilePickerMode {
+    } else if let value = value as? NativeAlertActionStyle {
       super.writeByte(162)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeWebContentKind {
+    } else if let value = value as? NativeFilePickerMode {
       super.writeByte(163)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeMapType {
+    } else if let value = value as? NativeWebContentKind {
       super.writeByte(164)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativePhotoFilter {
+    } else if let value = value as? NativeMapType {
       super.writeByte(165)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeBoxType {
+    } else if let value = value as? NativePhotoFilter {
       super.writeByte(166)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeBoxTitlePosition {
+    } else if let value = value as? NativeBoxType {
       super.writeByte(167)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeEdgeInsets {
+    } else if let value = value as? NativeBoxTitlePosition {
       super.writeByte(168)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeRect {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeEdgeInsets {
       super.writeByte(169)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTheme {
+    } else if let value = value as? NativeRect {
       super.writeByte(170)
       super.writeValue(value.toList())
-    } else if let value = value as? SwitchProperties {
+    } else if let value = value as? NativeTheme {
       super.writeByte(171)
       super.writeValue(value.toList())
-    } else if let value = value as? ToggleProperties {
+    } else if let value = value as? SwitchProperties {
       super.writeByte(172)
       super.writeValue(value.toList())
-    } else if let value = value as? SliderProperties {
+    } else if let value = value as? ToggleProperties {
       super.writeByte(173)
       super.writeValue(value.toList())
-    } else if let value = value as? ActivityIndicatorProperties {
+    } else if let value = value as? SliderProperties {
       super.writeByte(174)
       super.writeValue(value.toList())
-    } else if let value = value as? LinearActivityIndicatorProperties {
+    } else if let value = value as? ActivityIndicatorProperties {
       super.writeByte(175)
       super.writeValue(value.toList())
-    } else if let value = value as? ButtonProperties {
+    } else if let value = value as? LinearActivityIndicatorProperties {
       super.writeByte(176)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboButtonProperties {
+    } else if let value = value as? ButtonProperties {
       super.writeByte(177)
       super.writeValue(value.toList())
-    } else if let value = value as? StepperProperties {
+    } else if let value = value as? ComboButtonProperties {
       super.writeByte(178)
       super.writeValue(value.toList())
-    } else if let value = value as? PageControlProperties {
+    } else if let value = value as? StepperProperties {
       super.writeByte(179)
       super.writeValue(value.toList())
-    } else if let value = value as? ColorWellProperties {
+    } else if let value = value as? PageControlProperties {
       super.writeByte(180)
       super.writeValue(value.toList())
-    } else if let value = value as? PopUpButtonProperties {
+    } else if let value = value as? ColorWellProperties {
       super.writeByte(181)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeToolbarItem {
+    } else if let value = value as? PopUpButtonProperties {
       super.writeByte(182)
       super.writeValue(value.toList())
-    } else if let value = value as? ToolbarProperties {
+    } else if let value = value as? NativeToolbarItem {
       super.writeByte(183)
       super.writeValue(value.toList())
-    } else if let value = value as? SearchBarProperties {
+    } else if let value = value as? ToolbarProperties {
       super.writeByte(184)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboBoxProperties {
+    } else if let value = value as? SearchBarProperties {
       super.writeByte(185)
       super.writeValue(value.toList())
-    } else if let value = value as? TokenFieldProperties {
+    } else if let value = value as? ComboBoxProperties {
       super.writeByte(186)
       super.writeValue(value.toList())
-    } else if let value = value as? PathControlProperties {
+    } else if let value = value as? TokenFieldProperties {
       super.writeByte(187)
       super.writeValue(value.toList())
-    } else if let value = value as? LevelIndicatorProperties {
+    } else if let value = value as? PathControlProperties {
       super.writeByte(188)
       super.writeValue(value.toList())
-    } else if let value = value as? HelpButtonProperties {
+    } else if let value = value as? LevelIndicatorProperties {
       super.writeByte(189)
       super.writeValue(value.toList())
-    } else if let value = value as? DisclosureButtonProperties {
+    } else if let value = value as? HelpButtonProperties {
       super.writeByte(190)
       super.writeValue(value.toList())
-    } else if let value = value as? PasteControlProperties {
+    } else if let value = value as? DisclosureButtonProperties {
       super.writeByte(191)
       super.writeValue(value.toList())
-    } else if let value = value as? ContentUnavailableProperties {
+    } else if let value = value as? PasteControlProperties {
       super.writeByte(192)
       super.writeValue(value.toList())
-    } else if let value = value as? IconProperties {
+    } else if let value = value as? ContentUnavailableProperties {
       super.writeByte(193)
       super.writeValue(value.toList())
-    } else if let value = value as? BarMaterialProperties {
+    } else if let value = value as? IconProperties {
       super.writeByte(194)
       super.writeValue(value.toList())
-    } else if let value = value as? PickerProperties {
+    } else if let value = value as? BarMaterialProperties {
       super.writeByte(195)
       super.writeValue(value.toList())
-    } else if let value = value as? DatePickerProperties {
+    } else if let value = value as? GlassPanelGeometry {
       super.writeByte(196)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeSegment {
+    } else if let value = value as? GlassContainerProperties {
       super.writeByte(197)
       super.writeValue(value.toList())
-    } else if let value = value as? SegmentedControlProperties {
+    } else if let value = value as? PickerProperties {
       super.writeByte(198)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTabBarItem {
+    } else if let value = value as? DatePickerProperties {
       super.writeByte(199)
       super.writeValue(value.toList())
-    } else if let value = value as? TabBarProperties {
+    } else if let value = value as? NativeSegment {
       super.writeByte(200)
       super.writeValue(value.toList())
-    } else if let value = value as? TextFieldProperties {
+    } else if let value = value as? SegmentedControlProperties {
       super.writeByte(201)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertAction {
+    } else if let value = value as? NativeTabBarItem {
       super.writeByte(202)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertRequest {
+    } else if let value = value as? TabBarProperties {
       super.writeByte(203)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuItem {
+    } else if let value = value as? TextFieldProperties {
       super.writeByte(204)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuRequest {
+    } else if let value = value as? NativeAlertAction {
       super.writeByte(205)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareItem {
+    } else if let value = value as? NativeAlertRequest {
       super.writeByte(206)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareRequest {
+    } else if let value = value as? NativeMenuItem {
       super.writeByte(207)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareResult {
+    } else if let value = value as? NativeMenuRequest {
       super.writeByte(208)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeColorPickerRequest {
+    } else if let value = value as? NativeShareItem {
       super.writeByte(209)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontSelection {
+    } else if let value = value as? NativeShareRequest {
       super.writeByte(210)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontPickerRequest {
+    } else if let value = value as? NativeShareResult {
       super.writeByte(211)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFilePickerRequest {
+    } else if let value = value as? NativeColorPickerRequest {
       super.writeByte(212)
       super.writeValue(value.toList())
-    } else if let value = value as? WebViewProperties {
+    } else if let value = value as? NativeFontSelection {
       super.writeByte(213)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeCoordinate {
+    } else if let value = value as? NativeFontPickerRequest {
       super.writeByte(214)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMapRegion {
+    } else if let value = value as? NativeFilePickerRequest {
       super.writeByte(215)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMapAnnotation {
+    } else if let value = value as? WebViewProperties {
       super.writeByte(216)
       super.writeValue(value.toList())
-    } else if let value = value as? MapViewProperties {
+    } else if let value = value as? NativeCoordinate {
       super.writeByte(217)
       super.writeValue(value.toList())
-    } else if let value = value as? NativePhotoPickerRequest {
+    } else if let value = value as? NativeMapRegion {
       super.writeByte(218)
       super.writeValue(value.toList())
-    } else if let value = value as? TextViewProperties {
+    } else if let value = value as? NativeMapAnnotation {
       super.writeByte(219)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeCalendarDate {
+    } else if let value = value as? MapViewProperties {
       super.writeByte(220)
       super.writeValue(value.toList())
-    } else if let value = value as? CalendarViewProperties {
+    } else if let value = value as? NativePhotoPickerRequest {
       super.writeByte(221)
       super.writeValue(value.toList())
-    } else if let value = value as? BoxProperties {
+    } else if let value = value as? TextViewProperties {
       super.writeByte(222)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeCalendarDate {
+      super.writeByte(223)
+      super.writeValue(value.toList())
+    } else if let value = value as? CalendarViewProperties {
+      super.writeByte(224)
+      super.writeValue(value.toList())
+    } else if let value = value as? BoxProperties {
+      super.writeByte(225)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -7417,6 +7565,34 @@ class BarMaterialApiSetup {
       setPropertiesChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]
         let propertiesArg = args[0] as! BarMaterialProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol GlassContainerApi {
+  func setProperties(properties: GlassContainerProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class GlassContainerApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `GlassContainerApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: GlassContainerApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.GlassContainerApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! GlassContainerProperties
         do {
           try api.setProperties(properties: propertiesArg)
           reply(wrapResult(nil))
