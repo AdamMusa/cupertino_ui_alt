@@ -477,12 +477,23 @@ void main() {
       );
     });
 
-    test('TextFieldProperties, all thirty-five fields', () {
+    // `textRevision` is the thirty-sixth, and this is the only thing in the
+    // suite that can say anything about it. What it does -- let the platform
+    // view tell a value the caller assigned from the echo of a keystroke the
+    // field originated -- happens entirely on the native side of a round trip
+    // that does not exist under `flutter test`, because `isAvailable` is false
+    // and every widget test renders `EditableText`. The behaviour was measured
+    // on a device instead: a seven-character burst injected into a native
+    // field arrived as four characters before the fix and as seven after,
+    // against a painted field in the same app that took all seven both times.
+    // See #76. All this test can do is pin the field onto the wire.
+    test('TextFieldProperties, all thirty-six fields', () {
       expectSurvives(
         TextFieldProperties(
           theme: NativeTheme(brightness: NativeBrightness.light, textScaleFactor: 1.0),
           textDirection: NativeTextDirection.ltr,
           text: 'hello',
+          textRevision: 7,
           selectionStart: 1,
           selectionEnd: 4,
           placeholder: 'Search',
@@ -516,7 +527,7 @@ void main() {
           borderRadius: 8.0,
           contentInsets: NativeEdgeInsets(left: 7.0, top: 6.0, right: 7.0, bottom: 6.0),
         ),
-        fieldCount: 35,
+        fieldCount: 36,
       );
     });
   });
@@ -627,7 +638,7 @@ void main() {
       expectSurvives(SegmentedControlProperties(), fieldCount: 15);
       expectSurvives(NativeTabBarItem(), fieldCount: 4);
       expectSurvives(TabBarProperties(), fieldCount: 10);
-      expectSurvives(TextFieldProperties(), fieldCount: 35);
+      expectSurvives(TextFieldProperties(), fieldCount: 36);
       expectSurvives(NativeAlertAction(), fieldCount: 4);
       expectSurvives(NativeAlertRequest(), fieldCount: 6);
       expectSurvives(NativeMenuItem(), fieldCount: 6);

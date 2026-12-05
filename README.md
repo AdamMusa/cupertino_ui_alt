@@ -587,6 +587,14 @@ text field can, and a field configured with any of them keeps upstream's
 `UISearchTextField` and `NSSearchField` are both text fields and there is no
 multiline form to route to.
 
+**A native field is in the focus tree, which it was not until #75.** The
+`FocusNode` you hand `CupertinoTextField` is attached to a real `Focus`, so
+`focusNode.requestFocus()` makes the system field first responder and raises
+the keyboard, `FocusScope` and `Tab` traversal reach it, and a native field
+being tapped is reported back into Flutter's focus. Before that the node was
+attached to nothing: `requestFocus()` returned having done nothing at all, and
+only `autofocus` and a tap worked, because both bypass the focus tree.
+
 **A search field's box is the system's, and so is the colour of its glyphs.**
 `UISearchTextField` and `NSSearchField` draw their own background, and both
 platform views return before reading any of the decoration when the field is a

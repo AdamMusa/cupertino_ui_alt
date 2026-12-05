@@ -3114,6 +3114,7 @@ class TextFieldProperties {
     this.theme,
     this.textDirection,
     this.text,
+    this.textRevision,
     this.selectionStart,
     this.selectionEnd,
     this.placeholder,
@@ -3153,6 +3154,23 @@ class TextFieldProperties {
   NativeTextDirection? textDirection;
 
   String? text;
+
+  /// Which revision of [text] this is, counted by the Dart side.
+  ///
+  /// Bumped only when the *caller* changes the text, never for the echo of a
+  /// keystroke the native field originated. It is what lets the platform view
+  /// tell the two apart, which comparing [text] cannot do: during fast typing
+  /// the echo for `'hell'` reaches a field that already holds `'hello75'`, and
+  /// the two strings differ, so a value comparison assigns the stale one and
+  /// destroys the characters typed in flight. Comparing against the last text
+  /// *pushed* fails the other way: a caller re-assigning a value the field
+  /// once held would be read as an echo and ignored. A counter is the only
+  /// thing that answers "did the caller ask for this" in every order. See #76.
+  ///
+  /// Null where the Dart side is not tracking revisions, which no caller in
+  /// this package does; the platform views treat a null as "apply it", so an
+  /// untracked push behaves as it did before this field existed.
+  int? textRevision;
 
   /// The selection, in UTF-16 code units. Both ends are always sent together
   /// and are the caret position when they are equal.
@@ -3255,6 +3273,7 @@ class TextFieldProperties {
       theme,
       textDirection,
       text,
+      textRevision,
       selectionStart,
       selectionEnd,
       placeholder,
@@ -3300,38 +3319,39 @@ class TextFieldProperties {
       theme: result[0] as NativeTheme?,
       textDirection: result[1] as NativeTextDirection?,
       text: result[2] as String?,
-      selectionStart: result[3] as int?,
-      selectionEnd: result[4] as int?,
-      placeholder: result[5] as String?,
-      searchStyle: result[6] as bool?,
-      chrome: result[7] as NativeTextFieldChrome?,
-      enabled: result[8] as bool?,
-      readOnly: result[9] as bool?,
-      obscureText: result[10] as bool?,
-      keyboardType: result[11] as NativeKeyboardType?,
-      textInputAction: result[12] as NativeTextInputAction?,
-      textCapitalization: result[13] as NativeTextCapitalization?,
-      textAlign: result[14] as NativeTextAlign?,
-      autocorrect: result[15] as bool?,
-      enableSuggestions: result[16] as bool?,
-      smartDashes: result[17] as bool?,
-      smartQuotes: result[18] as bool?,
-      maxLength: result[19] as int?,
-      clearButtonMode: result[20] as NativeOverlayVisibilityMode?,
-      keyboardAppearance: result[21] as NativeBrightness?,
-      autofillHint: result[22] as NativeAutofillHint?,
-      fontSize: result[23] as double?,
-      fontWeight: result[24] as NativeFontWeight?,
-      letterSpacing: result[25] as double?,
-      foregroundColor: result[26] as int?,
-      placeholderColor: result[27] as int?,
-      placeholderFontSize: result[28] as double?,
-      cursorColor: result[29] as int?,
-      backgroundColor: result[30] as int?,
-      borderColor: result[31] as int?,
-      borderWidth: result[32] as double?,
-      borderRadius: result[33] as double?,
-      contentInsets: result[34] as NativeEdgeInsets?,
+      textRevision: result[3] as int?,
+      selectionStart: result[4] as int?,
+      selectionEnd: result[5] as int?,
+      placeholder: result[6] as String?,
+      searchStyle: result[7] as bool?,
+      chrome: result[8] as NativeTextFieldChrome?,
+      enabled: result[9] as bool?,
+      readOnly: result[10] as bool?,
+      obscureText: result[11] as bool?,
+      keyboardType: result[12] as NativeKeyboardType?,
+      textInputAction: result[13] as NativeTextInputAction?,
+      textCapitalization: result[14] as NativeTextCapitalization?,
+      textAlign: result[15] as NativeTextAlign?,
+      autocorrect: result[16] as bool?,
+      enableSuggestions: result[17] as bool?,
+      smartDashes: result[18] as bool?,
+      smartQuotes: result[19] as bool?,
+      maxLength: result[20] as int?,
+      clearButtonMode: result[21] as NativeOverlayVisibilityMode?,
+      keyboardAppearance: result[22] as NativeBrightness?,
+      autofillHint: result[23] as NativeAutofillHint?,
+      fontSize: result[24] as double?,
+      fontWeight: result[25] as NativeFontWeight?,
+      letterSpacing: result[26] as double?,
+      foregroundColor: result[27] as int?,
+      placeholderColor: result[28] as int?,
+      placeholderFontSize: result[29] as double?,
+      cursorColor: result[30] as int?,
+      backgroundColor: result[31] as int?,
+      borderColor: result[32] as int?,
+      borderWidth: result[33] as double?,
+      borderRadius: result[34] as double?,
+      contentInsets: result[35] as NativeEdgeInsets?,
     );
   }
 
@@ -3347,6 +3367,7 @@ class TextFieldProperties {
     return _deepEquals(theme, other.theme) &&
         _deepEquals(textDirection, other.textDirection) &&
         _deepEquals(text, other.text) &&
+        _deepEquals(textRevision, other.textRevision) &&
         _deepEquals(selectionStart, other.selectionStart) &&
         _deepEquals(selectionEnd, other.selectionEnd) &&
         _deepEquals(placeholder, other.placeholder) &&

@@ -1109,8 +1109,11 @@ void main() {
       // Its absence from ComboBoxProperties is compile-checked by there being
       // no field of that name to write here.
       final TextFieldProperties field = TextFieldProperties(selectionStart: 2, selectionEnd: 5);
-      expect((field.encode() as List<Object?>)[3], 2);
-      expect((field.encode() as List<Object?>)[4], 5);
+      // Positions 4 and 5, which were 3 and 4 until `textRevision` was added
+      // ahead of them for #76. The indices are hardcoded on purpose: this test
+      // is about the wire layout, so it should move when the layout does.
+      expect((field.encode() as List<Object?>)[4], 2);
+      expect((field.encode() as List<Object?>)[5], 5);
     });
   });
 
