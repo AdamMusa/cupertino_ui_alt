@@ -389,6 +389,29 @@ void main() {
       );
     });
 
+    test('HelpButtonProperties and DisclosureButtonProperties', () {
+      expectSurvives(
+        HelpButtonProperties(
+          theme: NativeTheme(textScaleFactor: 1.0),
+          textDirection: NativeTextDirection.ltr,
+          label: 'Help',
+          enabled: true,
+        ),
+        fieldCount: 4,
+      );
+      expectSurvives(
+        DisclosureButtonProperties(
+          theme: NativeTheme(textScaleFactor: 1.0),
+          textDirection: NativeTextDirection.rtl,
+          label: 'Advanced',
+          style: NativeDisclosureStyle.bezeled,
+          expanded: true,
+          enabled: false,
+        ),
+        fieldCount: 6,
+      );
+    });
+
     test('PickerProperties, with its row titles', () {
       expectSurvives(
         PickerProperties(
@@ -671,6 +694,8 @@ void main() {
       expectSurvives(IconProperties(), fieldCount: 7);
       expectSurvives(BarMaterialProperties(), fieldCount: 3);
       expectSurvives(BoxProperties(), fieldCount: 10);
+      expectSurvives(HelpButtonProperties(), fieldCount: 4);
+      expectSurvives(DisclosureButtonProperties(), fieldCount: 6);
       expectSurvives(PickerProperties(), fieldCount: 9);
       expectSurvives(DatePickerProperties(), fieldCount: 9);
       expectSurvives(NativeSegment(), fieldCount: 3);

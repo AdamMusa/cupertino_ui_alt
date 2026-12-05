@@ -105,6 +105,8 @@ export 'src/native/cupertino_calendar_view.dart' show CupertinoCalendarView;
 export 'src/native/cupertino_color_picker.dart'
     show CupertinoColorPicker, CupertinoColorPickerHandle;
 export 'src/native/cupertino_color_well.dart' show CupertinoColorWell;
+export 'src/native/cupertino_disclosure_button.dart'
+    show CupertinoDisclosureButton, CupertinoDisclosureButtonStyle;
 export 'src/native/cupertino_content_unavailable_view.dart'
     show CupertinoContentUnavailableAlignment, CupertinoContentUnavailableView;
 export 'src/native/cupertino_combo_button.dart'
@@ -115,6 +117,7 @@ export 'src/native/cupertino_file_picker.dart'
     show CupertinoFilePicker, CupertinoFilePickerPath;
 export 'src/native/cupertino_font_picker.dart'
     show CupertinoFontPicker, CupertinoFontPickerHandle, CupertinoFontSelection;
+export 'src/native/cupertino_help_button.dart' show CupertinoHelpButton;
 export 'src/native/cupertino_keyboard_accessory.dart'
     show CupertinoKeyboardAccessory, CupertinoKeyboardAccessoryHandle;
 export 'src/native/cupertino_level_indicator.dart'

@@ -305,6 +305,22 @@ enum CupertinoNativeControl {
   /// grouping box at all, so iOS keeps the painted look.
   box('cupertino_ui_alt/box'),
 
+  /// [CupertinoHelpButton] -> `NSButton` at `NSBezelStyleHelpButton`.
+  ///
+  /// macOS only. The circled question mark a Mac puts in the corner of a sheet.
+  /// There is no help-button class: it is a bezel style, which is why this
+  /// needs no SwiftUI host. UIKit has no counterpart, so iOS draws the circle
+  /// itself.
+  helpButton('cupertino_ui_alt/help_button'),
+
+  /// [CupertinoDisclosureButton] -> `NSButton` at `NSBezelStyleDisclosure` or
+  /// `NSBezelStylePushDisclosure`.
+  ///
+  /// macOS only. The chevron that opens a section, which AppKit turns under
+  /// the user's finger rather than a frame later. Another bezel style, and
+  /// again no counterpart in UIKit.
+  disclosureButton('cupertino_ui_alt/disclosure_button'),
+
   /// A web page -> `WKWebView`.
   ///
   /// On both platforms, and the one control here with no composed form at all:

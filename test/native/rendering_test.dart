@@ -350,7 +350,11 @@ void main() {
       // The promise in the doc comment, kept. `flutter test` runs from the
       // package root, so the file is right here.
       final String readme = File('README.md').readAsStringSync();
-      final RegExp claim = RegExp(r'(\d+) of the (\d+) glyphs');
+      // One optional adjective, because the sentence is prose and not a
+      // format: it reads "1219 of the 1234 distinct glyphs" today and said
+      // "of the 1234 glyphs" before. The two numbers are what this is pinning;
+      // the wording between them is the README's business.
+      final RegExp claim = RegExp(r'(\d+) of the (\d+) (?:\w+ )?glyphs');
       final RegExpMatch? match = claim.firstMatch(readme);
       expect(
         match,
