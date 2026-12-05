@@ -573,6 +573,14 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
   /// coming from Dart, which is what would otherwise fire [onChanged] twice.
   TextEditingValue? _lastFromNative;
 
+  /// Which revision of the caller's text the native field has been sent.
+  ///
+  /// Bumped in [_handleControllerChanged] only when the change is not the
+  /// echo of a keystroke the field originated, so the platform view can tell
+  /// "the caller assigned this" from "this is my own edit coming back". See
+  /// #76 and [TextFieldProperties.textRevision].
+  int _textRevision = 0;
+
   @override
   void initState() {
     super.initState();
@@ -618,8 +626,22 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
   }
 
   void _handleControllerChanged() {
-    // A rebuild pushes the new text down; the native side ignores a value it
-    // already holds, so an echo of its own edit costs nothing.
+    // An echo must not push. This used to rebuild unconditionally, on the
+    // reasoning that "the native side ignores a value it already holds, so an
+    // echo of its own edit costs nothing" -- which holds only while the user
+    // types slower than the round trip. Type faster and the echo for 'hell'
+    // reaches a field that now holds 'hello75', the native guard sees two
+    // different strings, and the stale one is assigned over the newer. Three
+    // of seven characters measured lost on an iPhone 17e; the painted field
+    // took all seven from the same injection. See #76.
+    //
+    // The field already holds this text, so there is nothing to send: the
+    // rebuild existed only to send it. Skipping it also removes one widget
+    // rebuild per keystroke.
+    if (widget.controller.value == _lastFromNative) {
+      return;
+    }
+    _textRevision += 1;
     setState(() {});
   }
 
@@ -683,6 +705,7 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
       theme: NativeCodec.theme(context),
       textDirection: NativeCodec.textDirection(Directionality.of(context)),
       text: value.text,
+      textRevision: _textRevision,
       selectionStart: value.selection.isValid ? value.selection.start : value.text.length,
       selectionEnd: value.selection.isValid ? value.selection.end : value.text.length,
       placeholder: widget.placeholder,
@@ -719,19 +742,50 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
       contentInsets: NativeCodec.insets(widget.padding),
     );
 
-    return Semantics(
-      textField: true,
-      enabled: widget.enabled,
-      label: widget.placeholder,
-      child: NativeMeasuredView(
-        sizedBy: widget.sizedBy,
-        child: NativeControlView<TextFieldProperties>(
-          control: widget.searchStyle
-              ? CupertinoNativeControl.searchTextField
-              : CupertinoNativeControl.textField,
-          properties: properties,
-          bind: _bind,
-          unbind: _unbind,
+    return Focus(
+      // The caller's node, attached to the focus tree. Without this it is
+      // attached to nothing: `focusNode.requestFocus()` cannot find a scope to
+      // ask, so it returns having done nothing, `_handleFocusChanged` never
+      // fires, and the native field is never told to become first responder.
+      // Measured rather than reasoned about -- see #75, where a painted field
+      // raised a 328-point keyboard from the same call and a native one
+      // reported `hasFocus == false`.
+      //
+      // The whole native path hangs off this one widget. Both directions of
+      // the focus mirror -- Flutter asking the system field for first
+      // responder, and `onFocusChange` telling Flutter the system took it --
+      // run through the node's listeners, and neither ran before.
+      //
+      // No `onKeyEvent`: a key that reaches here reached the Flutter view
+      // rather than the platform view, so it is not a keystroke the system
+      // field is handling, and swallowing it would break the traversal this
+      // node exists to enable.
+      focusNode: widget.focusNode,
+      // Both this and `_bind`'s direct `api.focus()` stay, and that is not a
+      // duplicate. They cover the two orders the first frame can happen in:
+      // this one gives the *Flutter* node focus, which is what a `FocusScope`
+      // and the traversal see, while `_bind`'s call reaches the native field
+      // when the platform view is created after the node already took focus
+      // and the listener found `_api` still null. `becomeFirstResponder` twice
+      // is harmless; a field that never becomes first responder is not.
+      autofocus: widget.autofocus,
+      // `includeSemantics: false` because the Semantics below is this field's
+      // own, and a focus node's node would wrap rather than merge with it.
+      includeSemantics: false,
+      child: Semantics(
+        textField: true,
+        enabled: widget.enabled,
+        label: widget.placeholder,
+        child: NativeMeasuredView(
+          sizedBy: widget.sizedBy,
+          child: NativeControlView<TextFieldProperties>(
+            control: widget.searchStyle
+                ? CupertinoNativeControl.searchTextField
+                : CupertinoNativeControl.textField,
+            properties: properties,
+            bind: _bind,
+            unbind: _unbind,
+          ),
         ),
       ),
     );

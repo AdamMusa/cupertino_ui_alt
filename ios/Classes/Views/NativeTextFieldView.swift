@@ -159,6 +159,14 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
     return insets.uiEdgeInsets
   }
 
+  /// The [TextFieldProperties.textRevision] last applied, so an echo of the
+  /// user's own typing can be told from a value the caller assigned.
+  ///
+  /// Nil until the first push, which is why a nil revision on the wire means
+  /// "apply it": a view that has just been created needs the text it was given
+  /// whatever the Dart side is counting.
+  private var lastAppliedTextRevision: Int64?
+
   private func applyText(_ properties: TextFieldProperties) {
     field.font = font(properties)
     field.textColor = ColorCodec.color(properties.foregroundColor)
@@ -166,12 +174,24 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
       field.defaultTextAttributes[.kern] = kern as NSNumber
     }
     let text = properties.text ?? ""
-    // The caret jumps to the end whenever `text` is assigned, so an assignment
-    // that would change nothing is skipped. The comparison is against the text
-    // the field holds, not against whether this push carried a new value:
-    // every keystroke's echo arrives as a whole struct. This is what lets a
-    // keystroke travel to the Dart controller and back without the caret
-    // moving.
+    // Apply the caller's text only when the caller changed it. Every
+    // keystroke's echo arrives as a whole struct, so the value alone cannot
+    // say who asked: during fast typing the echo for 'hell' reaches a field
+    // that already holds 'hello75', the two strings differ, and assigning the
+    // echo destroys the three characters typed in flight. Measured on an
+    // iPhone 17e -- three of seven lost, while the painted field took all
+    // seven from the same injection. See #76.
+    //
+    // The revision is the discriminator. Comparing against the last text
+    // *pushed* fails the other way round: a caller re-assigning a value the
+    // field once held would read as an echo and be ignored.
+    if let revision = properties.textRevision {
+      guard revision != lastAppliedTextRevision else { return }
+      lastAppliedTextRevision = revision
+    }
+    // The second guard is the original one, and it is still right for what it
+    // was for: assigning the value the field already holds moves the caret to
+    // the end, so a push that would change nothing must not assign.
     guard field.text != text else { return }
     field.text = text
   }
