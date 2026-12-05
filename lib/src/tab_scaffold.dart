@@ -13,6 +13,8 @@ import 'package:flutter/widgets.dart';
 
 import 'bottom_tab_bar.dart';
 import 'colors.dart';
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_tab_bar.dart';
 import 'theme.dart';
 
 /// Coordinates tab selection between a [CupertinoTabBar] and a [CupertinoTabScaffold].
@@ -336,8 +338,19 @@ class _CupertinoTabScaffoldState extends State<CupertinoTabScaffold> with Restor
         widget.tabBar.preferredSize.height > existingMediaQuery.viewInsets.bottom) {
       // TODO(xster): Use real size after partial layout instead of preferred size.
       // https://github.com/flutter/flutter/issues/12912
-      final double bottomPadding =
-          widget.tabBar.preferredSize.height + existingMediaQuery.padding.bottom;
+      // cupertino_ui_alt: upstream reads `preferredSize.height +
+      // padding.bottom` here, which is the box the painted bar lays out at.
+      // Where a real UITabBar is rendered instead, that is not the box it
+      // occupies, and content inset by the wrong amount stops short of the bar
+      // or runs under it. `boxHeight` returns upstream's sum on every path
+      // that keeps the painted bar, so nothing moves off the native one. #82.
+      final double bottomPadding = NativeCupertinoTabBar.boxHeight(
+        context: context,
+        items: widget.tabBar.items,
+        border: widget.tabBar.border,
+        height: widget.tabBar.height,
+        bottomInset: existingMediaQuery.padding.bottom,
+      );
 
       // If tab bar opaque, directly stop the main content higher. If
       // translucent, let main content draw behind the tab bar but hint the

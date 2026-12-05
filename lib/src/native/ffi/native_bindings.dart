@@ -24,6 +24,7 @@ typedef _IntQuery = int Function();
 typedef _ColorQuery = int Function();
 typedef _DoubleQuery = double Function();
 typedef _DoubleQueryOf = double Function(int which);
+typedef _DoubleQueryOfDouble = double Function(double value);
 typedef _HapticCall = void Function(int style);
 
 /// Lazily resolved handles to the native symbols.
@@ -67,6 +68,9 @@ abstract final class NativeBindings {
         ),
         systemBarHeight: process.lookupFunction<Double Function(Int32), _DoubleQueryOf>(
           'cupertino_ui_alt_system_bar_height',
+        ),
+        tabBarHeight: process.lookupFunction<Double Function(Double), _DoubleQueryOfDouble>(
+          'cupertino_ui_alt_tab_bar_height',
         ),
         triggerHaptic: process.lookupFunction<Void Function(Int32), _HapticCall>(
           'cupertino_ui_alt_trigger_haptic',
@@ -178,6 +182,29 @@ abstract final class NativeBindings {
     return height > 0.0 && height < 1000.0 ? height : null;
   }
 
+  /// The box a real `UITabBar` occupies when the bar sits in a bottom
+  /// safe-area inset of [bottomInset], in points.
+  ///
+  /// Null when the bridge is unavailable, null on macOS, which has no bottom
+  /// tab bar, and null before there is a window to measure in.
+  ///
+  /// Separate from [systemBarHeight] because a detached bar cannot answer it:
+  /// whether the inset is added to the bar's own height depends on the iOS
+  /// version and the device idiom, and the table is in the native bridge. The
+  /// native side measures a real `UITabBarController` in the app's own key
+  /// window instead of this package reproducing those rules. See #82.
+  static double? tabBarHeight(double bottomInset) {
+    final _Symbols? symbols = _symbols;
+    if (symbols == null || bottomInset < 0.0 || !bottomInset.isFinite) {
+      return null;
+    }
+    final double height = symbols.tabBarHeight(bottomInset);
+    // Read the same way as [systemBarHeight]: 0 means "nothing to measure
+    // here", and an absurd number means the caller is better off with its own
+    // metric than with whatever this was.
+    return height > 0.0 && height < 1000.0 ? height : null;
+  }
+
   /// Plays a haptic, synchronously.
   ///
   /// Does nothing when the bridge is unavailable, and nothing on macOS, which
@@ -195,6 +222,7 @@ class _Symbols {
     required this.isReduceTransparencyEnabled,
     required this.isIncreaseContrastEnabled,
     required this.systemBarHeight,
+    required this.tabBarHeight,
     required this.triggerHaptic,
   });
 
@@ -206,5 +234,6 @@ class _Symbols {
   final _BoolQuery isReduceTransparencyEnabled;
   final _BoolQuery isIncreaseContrastEnabled;
   final _DoubleQueryOf systemBarHeight;
+  final _DoubleQueryOfDouble tabBarHeight;
   final _HapticCall triggerHaptic;
 }

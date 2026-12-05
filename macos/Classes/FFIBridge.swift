@@ -96,6 +96,17 @@ public func cupertinoUiAltSystemBarHeight(_ bar: Int32) -> Double {
   return 0
 }
 
+/// Always 0, for the same reason: AppKit has no bottom tab bar.
+///
+/// A Mac app puts that navigation in a toolbar or a sidebar, so there is no
+/// `NSTabBar` to measure and `CupertinoTabBar` keeps its Flutter-painted look
+/// on macOS. The Dart side reads 0 as "ask the painted bar instead", which
+/// there means upstream's `height` plus the bottom inset.
+@_cdecl("cupertino_ui_alt_tab_bar_height")
+public func cupertinoUiAltTabBarHeight(_ bottomInset: Double) -> Double {
+  return 0
+}
+
 @_cdecl("cupertino_ui_alt_trigger_haptic")
 public func cupertinoUiAltTriggerHaptic(_ style: Int32) {
   // macOS has no Taptic Engine outside Force Touch trackpads, and

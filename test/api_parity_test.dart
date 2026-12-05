@@ -126,6 +126,13 @@ void main() {
       );
     });
 
+    test('CupertinoTabBar.height is upstream\'s 50, moved', () {
+      // #82 moved this one out of bottom_tab_bar.dart as well, so that
+      // CupertinoTabScaffold could compare a caller's height against it. Same
+      // reasoning as the border above: upstream's literal, written out.
+      expect(_tabBar().height, 50.0);
+    });
+
     test('CupertinoModalPopupRoute.barrierColor still defaults to the modal barrier', () {
       final CupertinoModalPopupRoute<void> route = CupertinoModalPopupRoute<void>(
         builder: (BuildContext context) => const SizedBox.shrink(),

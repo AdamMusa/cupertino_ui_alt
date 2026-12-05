@@ -54,9 +54,12 @@ enum CupertinoSystemBar {
   /// window bottom, so `safeAreaInsets.bottom` is 0, it still reports 83.
   ///
   /// So this is not a bar height to add an inset to on iOS 26 and later, and
-  /// it is on iPhone before that. [CupertinoTabBar] does not lay out against
-  /// it either way; its `height` is upstream's API with a `const` default, and
-  /// reconciling the two is #82.
+  /// it is on iPhone before that. Do not try to reconstruct that rule from
+  /// this number: ask [CupertinoNativeSystem.tabBarHeight] instead, which
+  /// measures the installed bar and so gets the rule from UIKit. This entry
+  /// stays because the detached reading is still the right answer to the
+  /// question it asks — what a `UITabBar` makes of itself with nothing around
+  /// it — and because removing it would break callers.
   tabBar,
 
   /// `UINavigationBar` at its standard height, with no large title.
@@ -146,6 +149,37 @@ abstract final class CupertinoNativeSystem {
   /// here; see the note in the bridge.
   static double? systemBarHeight(CupertinoSystemBar bar) =>
       NativeBindings.systemBarHeight(bar.index);
+
+  /// The height a real `UITabBar` occupies when it sits in a bottom safe-area
+  /// inset of [bottomInset], in points, inset included.
+  ///
+  /// This is the whole box, not a height to add the inset to. Null when the
+  /// bridge is unavailable, null on macOS, which has no bottom tab bar, and
+  /// null before the app has a window — ask again on a later frame, or fall
+  /// back to [CupertinoTabBar.height] plus the inset, which is what
+  /// [CupertinoTabBar] itself does.
+  ///
+  /// ## Why this is not [systemBarHeight] with a [CupertinoSystemBar.tabBar]
+  ///
+  /// Because what UIKit does with the inset is three different rules, and a
+  /// detached bar reveals none of them. Measured on iOS 18.0 and 27.0 on both
+  /// idioms: iPhone through iOS 18 adds the inset to a base of 49; iPhone from
+  /// iOS 26 adds it to the same 49 but will not go below an inset of 34, which
+  /// is where the familiar flat 83 comes from and why an inset of 44 still
+  /// takes it to 93; and iPad ignores the inset altogether, at 50 before iOS
+  /// 26 and 64 after.
+  ///
+  /// Reproducing that here would be three version checks and an idiom check
+  /// that are right until the next release. So the native side measures a real
+  /// `UITabBarController` in the app's own key window — where
+  /// `additionalSafeAreaInsets` actually propagates, which it does not outside
+  /// a window — and UIKit applies its own rule. See #82.
+  ///
+  /// The measurement costs 2 to 12 ms and is cached per inset, so a repeat
+  /// call is free. It never shows anything on screen and leaves the app's view
+  /// hierarchy as it found it.
+  static double? tabBarHeight({required double bottomInset}) =>
+      NativeBindings.tabBarHeight(bottomInset);
 
   /// Plays [style] synchronously, with no channel round trip.
   ///

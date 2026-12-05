@@ -727,6 +727,43 @@ says it wants, on the runtime the app is actually running on. Where there is no
 and the fallback is `kMinInteractiveDimensionCupertino`, which is the right
 number for a bar Flutter paints with no system control behind it.
 
+### The tab bar, where asking the bar is not enough
+
+`UITabBar` needed more than a fresher number, and it is worth saying why,
+because the shape of the fix is unusual.
+
+Upstream reserves `height + bottomInset` for a tab bar — 50 points plus the
+bottom safe area. That was within a point of what UIKit wanted for years. It is
+not any more, and neither half of it survives. Measured on iOS 18.0 and 27.0 on
+both idioms, with the inset supplied through `additionalSafeAreaInsets`:
+
+| runtime, idiom | inset 0 | 20 | 25 | 34 | 44 |
+| --- | --- | --- | --- | --- | --- |
+| 18.0 iPhone | 49 | 69 | 74 | 83 | 93 |
+| 18.0 iPad | 50 | 50 | 50 | 50 | 50 |
+| 27.0 iPhone | 83 | 83 | 83 | 83 | 93 |
+| 27.0 iPad | 64 | 64 | 64 | 64 | 64 |
+
+Three rules, not one. iPhone through iOS 18 adds the inset to a base of 49.
+iPhone from iOS 26 adds it to the same 49 but will not take an inset below 34 —
+which is where the familiar flat 83 comes from, and why 44 still moves it to 93.
+iPad ignores the inset altogether, at 50 and then 64. So `50 + inset` was
+33 points short anywhere the inset was 0, and 6 to 11 points over on an iPad.
+
+The catch is that none of that can be read off a bar on its own.
+`additionalSafeAreaInsets` has **no effect** on a view controller whose view is
+not in a window: a detached one reports its base height for every inset. So
+`cupertino_ui_alt_tab_bar_height` borrows the app's own key window, puts a real
+`UITabBarController` in it behind a transparent host view, asks UIKit, and takes
+the host away again. Nothing is drawn, nothing of the app's own hierarchy is
+touched, the reading is cached per inset, and the rules above stay UIKit's
+rather than becoming three version checks here that are right until the next
+release. That was #82.
+
+`CupertinoTabBar.height` is still upstream's API, and a caller who sets it is
+still obeyed: only the default is replaced. `CupertinoTabScaffold` asks the same
+function, so the content it insets stops exactly where the bar starts.
+
 ## Requirements
 
 - Flutter >= 3.47.0, Dart ^3.13.0 (what upstream 1.1.7 requires; pinned in `.fvmrc`)

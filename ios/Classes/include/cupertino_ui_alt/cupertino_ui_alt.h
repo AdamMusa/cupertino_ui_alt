@@ -45,6 +45,18 @@ int32_t cupertino_ui_alt_is_increase_contrast_enabled(void);
 // 48 and the navigation bar from 44 to 54 in iOS 26.
 double cupertino_ui_alt_system_bar_height(int32_t bar);
 
+// Returns the height in points that a real UITabBar occupies when the bar sits
+// in a bottom safe-area inset of `bottom_inset`, or 0 when this platform has no
+// tab bar or no window to measure in.
+//
+// Separate from cupertino_ui_alt_system_bar_height because a detached bar
+// cannot answer this. Whether a UITabBarController adds the inset to the bar
+// depends on the iOS version and the device idiom, and `additionalSafeAreaInsets`
+// has no effect at all on a view outside a window -- so the bar is measured in
+// the app's own key window, where UIKit applies its own rules rather than this
+// package guessing them. See #82.
+double cupertino_ui_alt_tab_bar_height(double bottom_inset);
+
 // Plays a haptic. `style` is a CupertinoHapticStyle index:
 // 0 light, 1 medium, 2 heavy, 3 selection, 4 success, 5 warning, 6 error.
 void cupertino_ui_alt_trigger_haptic(int32_t style);
