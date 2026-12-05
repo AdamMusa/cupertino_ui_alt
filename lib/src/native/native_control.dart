@@ -297,6 +297,14 @@ enum CupertinoNativeControl {
   /// warning and critical thresholds AppKit colours for itself.
   levelIndicator('cupertino_ui_alt/level_indicator'),
 
+  /// [CupertinoBox] -> `NSBox`.
+  ///
+  /// macOS only, and the one entry here that renders *behind* the caller's
+  /// content rather than being the content: a grouping box contains things, and
+  /// a platform view cannot be the parent of a Flutter subtree. UIKit has no
+  /// grouping box at all, so iOS keeps the painted look.
+  box('cupertino_ui_alt/box'),
+
   /// A web page -> `WKWebView`.
   ///
   /// On both platforms, and the one control here with no composed form at all:

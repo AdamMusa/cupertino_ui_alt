@@ -25,6 +25,7 @@ typedef _ColorQuery = int Function();
 typedef _DoubleQuery = double Function();
 typedef _DoubleQueryOf = double Function(int which);
 typedef _DoubleQueryOfDouble = double Function(double value);
+typedef _DoubleQueryOf3 = double Function(int a, int b, int c);
 typedef _HapticCall = void Function(int style);
 
 /// Lazily resolved handles to the native symbols.
@@ -72,6 +73,10 @@ abstract final class NativeBindings {
         tabBarHeight: process.lookupFunction<Double Function(Double), _DoubleQueryOfDouble>(
           'cupertino_ui_alt_tab_bar_height',
         ),
+        boxContentInset:
+            process.lookupFunction<Double Function(Int32, Int32, Int32), _DoubleQueryOf3>(
+              'cupertino_ui_alt_box_content_inset',
+            ),
         triggerHaptic: process.lookupFunction<Void Function(Int32), _HapticCall>(
           'cupertino_ui_alt_trigger_haptic',
         ),
@@ -205,6 +210,34 @@ abstract final class NativeBindings {
     return height > 0.0 && height < 1000.0 ? height : null;
   }
 
+  /// One edge of the content inset an `NSBox` gives what it contains, in
+  /// points, or null when there is nothing to ask.
+  ///
+  /// `boxType` is a `NativeBoxType` index, `titlePosition` an
+  /// `NSBox.TitlePosition` index, and `edge` is 0 left, 1 top, 2 right,
+  /// 3 bottom — Flutter's order, not AppKit's geometry.
+  ///
+  /// Null on iOS, which has no `NSBox`, null for a separator, which holds
+  /// nothing, and null when the bridge is unavailable. Measured, this is nine
+  /// different answers across type and title position, which is why
+  /// `CupertinoBox` asks instead of carrying a table. See #91.
+  static double? boxContentInset({
+    required int boxType,
+    required int titlePosition,
+    required int edge,
+  }) {
+    final _Symbols? symbols = _symbols;
+    if (symbols == null) {
+      return null;
+    }
+    final double inset = symbols.boxContentInset(boxType, titlePosition, edge);
+    // 0 is "nothing to measure here" and is indistinguishable from a genuine
+    // zero inset — which no measured box has, the smallest being 5. A
+    // negative or absurd reading means something is wrong and the caller is
+    // better off with its own layout.
+    return inset > 0.0 && inset < 1000.0 ? inset : null;
+  }
+
   /// Plays a haptic, synchronously.
   ///
   /// Does nothing when the bridge is unavailable, and nothing on macOS, which
@@ -223,6 +256,7 @@ class _Symbols {
     required this.isIncreaseContrastEnabled,
     required this.systemBarHeight,
     required this.tabBarHeight,
+    required this.boxContentInset,
     required this.triggerHaptic,
   });
 
@@ -235,5 +269,6 @@ class _Symbols {
   final _BoolQuery isIncreaseContrastEnabled;
   final _DoubleQueryOf systemBarHeight;
   final _DoubleQueryOfDouble tabBarHeight;
+  final _DoubleQueryOf3 boxContentInset;
   final _HapticCall triggerHaptic;
 }

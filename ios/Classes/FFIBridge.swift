@@ -282,6 +282,18 @@ public func cupertinoUiAltTabBarHeight(_ bottomInset: Double) -> Double {
   }
 }
 
+/// Always 0: UIKit has no `NSBox`.
+///
+/// `CupertinoBox` keeps its Flutter-painted look on iOS, and a painted box
+/// takes its content inset from its own layout rather than from a system
+/// control that is not there. The Dart side reads 0 as "ask the painted box".
+@_cdecl("cupertino_ui_alt_box_content_inset")
+public func cupertinoUiAltBoxContentInset(
+  _ boxType: Int32, _ titlePosition: Int32, _ edge: Int32
+) -> Double {
+  return 0
+}
+
 @_cdecl("cupertino_ui_alt_trigger_haptic")
 public func cupertinoUiAltTriggerHaptic(_ style: Int32) {
   // Generators must be created and fired on the main thread, and holding one

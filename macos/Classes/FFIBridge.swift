@@ -107,6 +107,99 @@ public func cupertinoUiAltTabBarHeight(_ bottomInset: Double) -> Double {
   return 0
 }
 
+/// The content insets an `NSBox` gives whatever it contains, cached by the
+/// box's type and title position.
+///
+/// Keyed on `type * 16 + titlePosition`, which the two indices fit in with
+/// room to spare, and cached because this is read from `build()`.
+private var measuredBoxInsets: [Int32: NSEdgeInsets] = [:]
+
+/// One edge of that inset, in points, in Flutter's edge order.
+///
+/// ## Why this is asked rather than written down
+///
+/// Measured on macOS 27, for a box 200 by 120 with a 10 by 10 content view:
+///
+/// | type | title position | L | T | R | B |
+/// |---|---|---|---|---|---|
+/// | primary | noTitle | 5 | 5 | 5 | 5 |
+/// | primary | aboveTop, atTop | 5 | 17 | 5 | 5 |
+/// | primary | belowTop | 5 | 10 | 5 | 5 |
+/// | primary | aboveBottom | 5 | 5 | 5 | 10 |
+/// | primary | atBottom, belowBottom | 5 | 5 | 5 | 17 |
+/// | custom | all seven | 6 | 6 | 6 | 6 |
+///
+/// Nine answers, and a tenth if AppKit changes one. A primary box moves its
+/// top inset from 5 to 17 to make room for the title; a custom box is a flat 6
+/// -- `contentViewMargins` plus its 1-point border -- and makes no room for a
+/// title at all, so a titled custom box draws over its own content. That is
+/// AppKit's behaviour and this function reports it rather than correcting it.
+///
+/// ## Why a detached box is enough here
+///
+/// Unlike `cupertino_ui_alt_tab_bar_height`, which has to measure inside a
+/// real window because `additionalSafeAreaInsets` does not propagate outside
+/// one, this reading needs no window: measured, a plain `NSBox` with
+/// `layoutSubtreeIfNeeded()` reports the same insets detached as installed,
+/// and the same ones at every box size from 60 by 40 to 900 by 700. It is also
+/// independent of the title string -- empty, one character and 65 all give the
+/// same band.
+///
+/// The one thing that does move it is `titleFont`: 9 points gives a top inset
+/// of 14 where 11 gives 17 and 36 gives 46. `CupertinoBox` exposes neither
+/// `titleFont` nor `contentViewMargins` for exactly that reason, so the
+/// default font is the only one this ever has to measure.
+///
+/// A separator takes no content -- measured, it installs a content view and
+/// then never lays it out -- so it has no inset to report and answers 0.
+@_cdecl("cupertino_ui_alt_box_content_inset")
+public func cupertinoUiAltBoxContentInset(
+  _ boxType: Int32, _ titlePosition: Int32, _ edge: Int32
+) -> Double {
+  onMainThread(default: 0) {
+    guard let type = BoxTypeCodec.boxType(boxType) else { return 0 }
+    guard (0...6).contains(titlePosition), (0...3).contains(edge) else { return 0 }
+    // A separator is a rule, not a container.
+    if type == .separator { return 0 }
+
+    let key = boxType * 16 + titlePosition
+    let insets: NSEdgeInsets
+    if let cached = measuredBoxInsets[key] {
+      insets = cached
+    } else {
+      let width: CGFloat = 200
+      let height: CGFloat = 120
+      let box = NSBox(frame: NSRect(x: 0, y: 0, width: width, height: height))
+      box.boxType = type
+      // Any title does; the band does not depend on the string.
+      box.title = "M"
+      box.titlePosition = BoxTypeCodec.titlePosition(titlePosition)
+      let content = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+      box.contentView = content
+      box.layoutSubtreeIfNeeded()
+      let frame = content.frame
+      // AppKit's origin is bottom-left, so the content's y is its bottom inset
+      // and Flutter's `top` is what is left above it.
+      insets = NSEdgeInsets(
+        top: height - frame.origin.y - frame.height,
+        left: frame.origin.x,
+        bottom: frame.origin.y,
+        right: width - frame.origin.x - frame.width)
+      guard insets.top >= 0, insets.left >= 0, insets.bottom >= 0, insets.right >= 0 else {
+        return 0
+      }
+      measuredBoxInsets[key] = insets
+    }
+
+    switch edge {
+    case 0: return Double(insets.left)
+    case 1: return Double(insets.top)
+    case 2: return Double(insets.right)
+    default: return Double(insets.bottom)
+    }
+  }
+}
+
 @_cdecl("cupertino_ui_alt_trigger_haptic")
 public func cupertinoUiAltTriggerHaptic(_ style: Int32) {
   // macOS has no Taptic Engine outside Force Touch trackpads, and

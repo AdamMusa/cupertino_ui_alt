@@ -247,6 +247,7 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.tokenField,
     CupertinoNativeControl.pathControl,
     CupertinoNativeControl.levelIndicator,
+    CupertinoNativeControl.box,
     CupertinoNativeControl.stepper,
     CupertinoNativeControl.colorWell,
     CupertinoNativeControl.popUpButton,

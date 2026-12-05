@@ -3299,3 +3299,99 @@ abstract class CalendarViewEvents {
   /// iOS only. `NSDatePicker` publishes nothing for this.
   void onVisibleMonthChanged(NativeCalendarDate month);
 }
+
+// ---------------------------------------------------------------------------
+// CupertinoBox — NSBox, macOS only
+// ---------------------------------------------------------------------------
+
+/// `NSBoxType`.
+///
+/// The raw values are AppKit's own -- primary 0, separator 2, custom 4 -- but
+/// Pigeon sends the enum's index, so the Swift side maps these back by name
+/// rather than by number. `NSBoxOldStyle` (1) and `NSBoxSecondary` (3) are
+/// deprecated in AppKit and left out.
+enum NativeBoxType {
+  /// `NSBoxPrimary`. Groups subviews with the standard look, and the only type
+  /// that makes room for a title.
+  primary,
+
+  /// `NSBoxSeparator`. A one-point rule, measured; takes no content.
+  separator,
+
+  /// `NSBoxCustom`. Drawn from the fill, border and corner radius below.
+  custom,
+}
+
+/// `NSBox.TitlePosition`, in AppKit's own order.
+enum NativeBoxTitlePosition {
+  noTitle,
+  aboveTop,
+  atTop,
+  belowTop,
+  aboveBottom,
+  atBottom,
+  belowBottom,
+}
+
+/// `NSBox` -- the standard Mac grouping box, which SwiftUI calls `GroupBox`.
+///
+/// AppKit only; UIKit has no counterpart, so `CupertinoBox` keeps its painted
+/// look on iOS. See #91.
+///
+/// The box renders *behind* the caller's Flutter child rather than containing
+/// it, because a platform view cannot be the parent of a Flutter subtree. The
+/// child is padded into the box's own content area, whose insets are read
+/// through `cupertino_ui_alt_box_content_inset` rather than written down --
+/// measured, they are nine different answers across type and title position.
+class BoxProperties {
+  BoxProperties({
+    this.theme,
+    this.textDirection,
+    this.title,
+    this.titlePosition,
+    this.type,
+    this.fillColor,
+    this.borderColor,
+    this.borderWidth,
+    this.cornerRadius,
+    this.transparent,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The box's title. `NSBox.title`.
+  ///
+  /// Null is sent as the empty string and not left alone, because
+  /// `NSBox.title` defaults to the literal string "Title" -- measured, not
+  /// documented. A box that never set it would otherwise say so on screen.
+  String? title;
+
+  /// Where the title sits. `NSBox.titlePosition`.
+  NativeBoxTitlePosition? titlePosition;
+
+  /// Which of the three looks to draw. `NSBox.boxType`.
+  NativeBoxType? type;
+
+  /// The custom type's fill and border. `NSBox.fillColor`,
+  /// `NSBox.borderColor`, `NSBox.borderWidth` and `NSBox.cornerRadius`.
+  ///
+  /// Only `NativeBoxType.custom` draws from these; the other two types store
+  /// them and ignore them, which is AppKit's behaviour and not this package's.
+  /// Their own defaults are a clear fill, `secondaryLabelColor`, 1.0 and 0.0,
+  /// measured from a real box -- so a null here means "keep AppKit's", not
+  /// "use a number this package chose".
+  int? fillColor;
+  int? borderColor;
+  double? borderWidth;
+  double? cornerRadius;
+
+  /// `NSBox.isTransparent`, which hides the border and fill but keeps the
+  /// layout. False by default, measured.
+  bool? transparent;
+}
+
+@HostApi()
+abstract class BoxApi {
+  void setProperties(BoxProperties properties);
+}
