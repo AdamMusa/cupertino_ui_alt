@@ -312,6 +312,26 @@ enum CupertinoNativeControl {
   /// Apple's tile data and a package cannot draw it.
   mapView('cupertino_ui_alt/map_view'),
 
+  /// A multiline text field -> `UITextView` / `NSTextView`.
+  ///
+  /// Behind [CupertinoTextField] when its `maxLines` is not 1, rather than a
+  /// widget of its own: a text field and a text view are two system controls
+  /// serving one upstream API, and which one is used is a detail of how many
+  /// lines the caller asked for. See [textField] for the single-line case.
+  textView('cupertino_ui_alt/text_view'),
+
+  /// A month of days -> `UICalendarView` / `NSDatePicker` in its calendar
+  /// style.
+  ///
+  /// iOS 16 for `UICalendarView`; on macOS `NSDatePicker.clockAndCalendar`
+  /// draws a month grid at every supported version, so there is no floor
+  /// there. A counterpart rather than an equivalent -- see
+  /// [CupertinoCalendarView] for what AppKit's does not do.
+  calendarView(
+    'cupertino_ui_alt/calendar_view',
+    minimumIOS: CupertinoOSVersion(16),
+  ),
+
   /// The blur behind a bar, a sidebar or a sheet ->
   /// `UIVisualEffectView` / `NSVisualEffectView`.
   ///

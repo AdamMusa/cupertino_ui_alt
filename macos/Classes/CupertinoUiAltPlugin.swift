@@ -97,6 +97,12 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     // WebKit and MapKit -- and both are on iOS and macOS.
     register(NativeWebViewView.self, as: "cupertino_ui_alt/web_view")
     register(NativeMapViewView.self, as: "cupertino_ui_alt/map_view")
+    // The multiline half of CupertinoTextField: an NSTextView in an
+    // NSScrollView, which is what a multiline field is on a Mac.
+    register(NativeTextViewView.self, as: "cupertino_ui_alt/text_view")
+    // NSDatePicker in its calendar style, at every supported version -- no
+    // gate here, unlike iOS, where UICalendarView is 16.
+    register(NativeCalendarViewView.self, as: "cupertino_ui_alt/calendar_view")
     // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
     // navigation in a toolbar or a sidebar, so CupertinoTabBar keeps its
     // Flutter-painted look. See CupertinoNativeBackend.supportedControls.

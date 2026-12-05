@@ -235,6 +235,17 @@ class _GalleryPageState extends State<GalleryPage> {
   String _tappedPin = 'none yet';
   String _photoPicked = 'nothing yet';
 
+  // The editing model. A multiline field is a different system control behind
+  // the same upstream API, so the interesting thing about this row is that
+  // there is nothing special about it: it is a CupertinoTextField with a
+  // maxLines.
+  final TextEditingController _notes = TextEditingController(
+    text: 'A real UITextView on iOS and a real NSTextView on macOS.\n'
+        'Same CupertinoTextField, two system controls.',
+  );
+  final TextEditingController _comment = TextEditingController();
+  DateTime? _day = DateTime.now();
+
   /// Rows for the pop-up and pull-down buttons. No callbacks: a pop-up
   /// button reports the chosen row through `onSelected`, which is the whole
   /// point of it.
@@ -275,6 +286,8 @@ class _GalleryPageState extends State<GalleryPage> {
     _search.dispose();
     _searchBar.dispose();
     _comboBox.dispose();
+    _notes.dispose();
+    _comment.dispose();
     // A panel this page opened is this page's to close: NSColorPanel and
     // NSFontPanel are the application's, so one left open outlives the widget
     // that opened it and would go on reporting to a dead callback.
@@ -900,6 +913,60 @@ class _GalleryPageState extends State<GalleryPage> {
                       });
                     },
                     child: const Text('Choose files'),
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'The editing model',
+              footer:
+                  'A CupertinoTextField with a maxLines that is not 1 is a '
+                  'real UITextView on iOS and a real NSTextView in an '
+                  'NSScrollView on macOS — the same upstream API, a different '
+                  'system control behind it, and no code change to ask for '
+                  'it. The system view owns the caret, the selection, the '
+                  'edit menu and dictation, exactly as the single-line field '
+                  'does. The placeholder is the one part drawn by this '
+                  'package: neither UITextView nor NSTextView has one, so it '
+                  'is a label pinned where the first glyph goes. '
+                  'CupertinoCalendarView is UICalendarView on iOS 16 and up, '
+                  'and NSDatePicker in its calendar style on macOS — a '
+                  'counterpart rather than an equivalent, with a painted '
+                  'month grid everywhere else.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Multiline',
+                  note: 'maxLines: 4. A UITextView / NSTextView.',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoTextField(
+                    controller: _notes,
+                    maxLines: 4,
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Growing',
+                  note: 'maxLines: null, minLines: 2 — the box grows with the '
+                      'text rather than scrolling.',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoTextField(
+                    controller: _comment,
+                    placeholder: 'Write a comment...',
+                    maxLines: null,
+                    minLines: 2,
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Calendar',
+                  note: 'Picked: ${_day == null ? 'nothing' : '${_day!.year}-'
+                      '${_day!.month.toString().padLeft(2, '0')}-'
+                      '${_day!.day.toString().padLeft(2, '0')}'}',
+                  wide: true,
+                  build: (BuildContext context) => Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: CupertinoCalendarView(
+                      selected: _day,
+                      onSelected: (DateTime? day) => setState(() => _day = day),
+                    ),
                   ),
                 ),
               ],

@@ -4245,6 +4245,430 @@ struct NativePhotoPickerRequest: Hashable {
   }
 }
 
+/// A multiline `CupertinoTextField`, behind `UITextView` or `NSTextView`.
+///
+/// Separate from [TextFieldProperties] rather than a flag on it, because the
+/// two controls are genuinely different and sharing one struct would mean a
+/// pile of fields that are `nil` for one of them. A text field has a clear
+/// button, a search style and a secure-entry mode; a text view has a line
+/// count, its own scrolling and a container inset. The handful they share --
+/// the text, the selection, the typography -- is cheap to repeat and clearer
+/// than one struct that is half-empty whichever control reads it.
+///
+/// `isRichText` is turned off on the macOS side rather than exposed here.
+/// There is no property for a caller to set, because there is no configuration
+/// in which it should be on: a text view that accepts pasted fonts and colours
+/// is not a `CupertinoTextField`, whatever its `maxLines` says.
+///
+/// Which default it is turned off *from* depends on how the view was made, and
+/// the distinction is worth recording because this schema first got it wrong.
+/// Measured on macOS 27.0.1: `NSTextView(frame:)` has `isRichText`,
+/// `usesFontPanel` and `usesRuler` all **true**, while the text view that
+/// `NSTextView.scrollableTextView()` hands back has all three **false**. So
+/// the claim "rich text is on by default" is true of the class and false of
+/// the factory. The macOS side assembles the scroll view and text view by hand
+/// rather than using that factory, and sets all three explicitly, so it does
+/// not depend on either default.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct TextViewProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  var text: String? = nil
+  var selectionStart: Int64? = nil
+  var selectionEnd: Int64? = nil
+  /// The prompt shown while the view is empty.
+  ///
+  /// Drawn by this package rather than by the system, and it is the one part
+  /// of this control that is. Measured, because it decides the whole design:
+  /// `UITextView` has no placeholder at all -- `tv.placeholder` does not
+  /// compile against the iOS SDK -- and `NSTextView` *responds* to
+  /// `placeholderString` and `setPlaceholderString:` at runtime while the
+  /// compiler rejects both, so that route is private API and not a public one.
+  ///
+  /// So each platform adds a label subview, pinned to the text container's
+  /// own origin so it sits exactly where the first glyph will, hidden as soon
+  /// as there is text. The control under it is a real `UITextView`; what is
+  /// supplied is a label the class omits, not an imitation of the editor.
+  ///
+  /// Falling back to [EditableText] whenever a placeholder is set was the
+  /// alternative, and it was rejected: a multiline field nearly always has one
+  /// ("Write a comment..."), so it would have left the common case unnative
+  /// and the control barely worth having.
+  var placeholder: String? = nil
+  var chrome: NativeTextFieldChrome? = nil
+  var enabled: Bool? = nil
+  var readOnly: Bool? = nil
+  var keyboardType: NativeKeyboardType? = nil
+  var textInputAction: NativeTextInputAction? = nil
+  var textCapitalization: NativeTextCapitalization? = nil
+  var textAlign: NativeTextAlign? = nil
+  var autocorrect: Bool? = nil
+  var enableSuggestions: Bool? = nil
+  /// Whether the system turns "..." into an ellipsis and "--" into a dash, and
+  /// straight quotes into curly ones.
+  ///
+  /// Carried rather than decided here, because upstream decides it:
+  /// `CupertinoTextField.smartDashesType` and `smartQuotesType` default to
+  /// **enabled** unless `obscureText` is on. A text view that turned them off
+  /// because plain text "ought" to be straight would quietly disagree with the
+  /// same widget at `maxLines: 1`, and with the caller's own default.
+  var smartDashes: Bool? = nil
+  var smartQuotes: Bool? = nil
+  var maxLength: Int64? = nil
+  var keyboardAppearance: NativeBrightness? = nil
+  /// The tallest the view grows before it starts scrolling, or null for no
+  /// limit.
+  ///
+  /// Null is `CupertinoTextField.maxLines: null`, which upstream reads as "as
+  /// tall as the text". It is not a scrolling view with no limit: the box still
+  /// comes from the parent, and the composed form laid out underneath by
+  /// `NativeMeasuredView` is what decides the height, exactly as it does for
+  /// every other control here. The native side does not compute a height from
+  /// this at all -- it is carried so the view knows whether to let its content
+  /// scroll, which is the one behaviour that cannot be read off the box.
+  var maxLines: Int64? = nil
+  /// The shortest the view is drawn, in lines, or null for one line's worth.
+  var minLines: Int64? = nil
+  /// Whether the view takes the whole height it is given rather than the
+  /// height of its text.
+  var expands: Bool? = nil
+  /// Whether the view scrolls its own content.
+  ///
+  /// False is a view that shows what fits and no more, which is what
+  /// `maxLines: null` inside a scrolling parent wants -- two scrollers nested
+  /// in each other is the bug this exists to avoid.
+  var scrollEnabled: Bool? = nil
+  var fontSize: Double? = nil
+  var fontWeight: NativeFontWeight? = nil
+  var letterSpacing: Double? = nil
+  /// The line height as a multiple of the font size, from
+  /// `TextStyle.height`, or null to leave the font's own leading alone.
+  ///
+  /// A text field has one line and no use for this; a text view has many, and
+  /// a caller who set `height: 1.5` on a multiline field means it.
+  var lineHeight: Double? = nil
+  var foregroundColor: Int64? = nil
+  var placeholderColor: Int64? = nil
+  /// The placeholder label's size, or null to use the text's own.
+  ///
+  /// Carried separately from [fontSize] for the same reason
+  /// [TextFieldProperties.placeholderFontSize] is: the placeholder is drawn by
+  /// this package rather than by the system, so nothing else would give it a
+  /// size, and a caller who set one on `placeholderStyle` means it.
+  var placeholderFontSize: Double? = nil
+  var cursorColor: Int64? = nil
+  var backgroundColor: Int64? = nil
+  var borderColor: Int64? = nil
+  var borderWidth: Double? = nil
+  var borderRadius: Double? = nil
+  var contentInsets: NativeEdgeInsets? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> TextViewProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let text: String? = nilOrValue(pigeonVar_list[2])
+    let selectionStart: Int64? = nilOrValue(pigeonVar_list[3])
+    let selectionEnd: Int64? = nilOrValue(pigeonVar_list[4])
+    let placeholder: String? = nilOrValue(pigeonVar_list[5])
+    let chrome: NativeTextFieldChrome? = nilOrValue(pigeonVar_list[6])
+    let enabled: Bool? = nilOrValue(pigeonVar_list[7])
+    let readOnly: Bool? = nilOrValue(pigeonVar_list[8])
+    let keyboardType: NativeKeyboardType? = nilOrValue(pigeonVar_list[9])
+    let textInputAction: NativeTextInputAction? = nilOrValue(pigeonVar_list[10])
+    let textCapitalization: NativeTextCapitalization? = nilOrValue(pigeonVar_list[11])
+    let textAlign: NativeTextAlign? = nilOrValue(pigeonVar_list[12])
+    let autocorrect: Bool? = nilOrValue(pigeonVar_list[13])
+    let enableSuggestions: Bool? = nilOrValue(pigeonVar_list[14])
+    let smartDashes: Bool? = nilOrValue(pigeonVar_list[15])
+    let smartQuotes: Bool? = nilOrValue(pigeonVar_list[16])
+    let maxLength: Int64? = nilOrValue(pigeonVar_list[17])
+    let keyboardAppearance: NativeBrightness? = nilOrValue(pigeonVar_list[18])
+    let maxLines: Int64? = nilOrValue(pigeonVar_list[19])
+    let minLines: Int64? = nilOrValue(pigeonVar_list[20])
+    let expands: Bool? = nilOrValue(pigeonVar_list[21])
+    let scrollEnabled: Bool? = nilOrValue(pigeonVar_list[22])
+    let fontSize: Double? = nilOrValue(pigeonVar_list[23])
+    let fontWeight: NativeFontWeight? = nilOrValue(pigeonVar_list[24])
+    let letterSpacing: Double? = nilOrValue(pigeonVar_list[25])
+    let lineHeight: Double? = nilOrValue(pigeonVar_list[26])
+    let foregroundColor: Int64? = nilOrValue(pigeonVar_list[27])
+    let placeholderColor: Int64? = nilOrValue(pigeonVar_list[28])
+    let placeholderFontSize: Double? = nilOrValue(pigeonVar_list[29])
+    let cursorColor: Int64? = nilOrValue(pigeonVar_list[30])
+    let backgroundColor: Int64? = nilOrValue(pigeonVar_list[31])
+    let borderColor: Int64? = nilOrValue(pigeonVar_list[32])
+    let borderWidth: Double? = nilOrValue(pigeonVar_list[33])
+    let borderRadius: Double? = nilOrValue(pigeonVar_list[34])
+    let contentInsets: NativeEdgeInsets? = nilOrValue(pigeonVar_list[35])
+
+    return TextViewProperties(
+      theme: theme,
+      textDirection: textDirection,
+      text: text,
+      selectionStart: selectionStart,
+      selectionEnd: selectionEnd,
+      placeholder: placeholder,
+      chrome: chrome,
+      enabled: enabled,
+      readOnly: readOnly,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      textCapitalization: textCapitalization,
+      textAlign: textAlign,
+      autocorrect: autocorrect,
+      enableSuggestions: enableSuggestions,
+      smartDashes: smartDashes,
+      smartQuotes: smartQuotes,
+      maxLength: maxLength,
+      keyboardAppearance: keyboardAppearance,
+      maxLines: maxLines,
+      minLines: minLines,
+      expands: expands,
+      scrollEnabled: scrollEnabled,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      letterSpacing: letterSpacing,
+      lineHeight: lineHeight,
+      foregroundColor: foregroundColor,
+      placeholderColor: placeholderColor,
+      placeholderFontSize: placeholderFontSize,
+      cursorColor: cursorColor,
+      backgroundColor: backgroundColor,
+      borderColor: borderColor,
+      borderWidth: borderWidth,
+      borderRadius: borderRadius,
+      contentInsets: contentInsets
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      text,
+      selectionStart,
+      selectionEnd,
+      placeholder,
+      chrome,
+      enabled,
+      readOnly,
+      keyboardType,
+      textInputAction,
+      textCapitalization,
+      textAlign,
+      autocorrect,
+      enableSuggestions,
+      smartDashes,
+      smartQuotes,
+      maxLength,
+      keyboardAppearance,
+      maxLines,
+      minLines,
+      expands,
+      scrollEnabled,
+      fontSize,
+      fontWeight,
+      letterSpacing,
+      lineHeight,
+      foregroundColor,
+      placeholderColor,
+      placeholderFontSize,
+      cursorColor,
+      backgroundColor,
+      borderColor,
+      borderWidth,
+      borderRadius,
+      contentInsets,
+    ]
+  }
+  static func == (lhs: TextViewProperties, rhs: TextViewProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.selectionStart, rhs.selectionStart) && deepEqualsCupertinoNative(lhs.selectionEnd, rhs.selectionEnd) && deepEqualsCupertinoNative(lhs.placeholder, rhs.placeholder) && deepEqualsCupertinoNative(lhs.chrome, rhs.chrome) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled) && deepEqualsCupertinoNative(lhs.readOnly, rhs.readOnly) && deepEqualsCupertinoNative(lhs.keyboardType, rhs.keyboardType) && deepEqualsCupertinoNative(lhs.textInputAction, rhs.textInputAction) && deepEqualsCupertinoNative(lhs.textCapitalization, rhs.textCapitalization) && deepEqualsCupertinoNative(lhs.textAlign, rhs.textAlign) && deepEqualsCupertinoNative(lhs.autocorrect, rhs.autocorrect) && deepEqualsCupertinoNative(lhs.enableSuggestions, rhs.enableSuggestions) && deepEqualsCupertinoNative(lhs.smartDashes, rhs.smartDashes) && deepEqualsCupertinoNative(lhs.smartQuotes, rhs.smartQuotes) && deepEqualsCupertinoNative(lhs.maxLength, rhs.maxLength) && deepEqualsCupertinoNative(lhs.keyboardAppearance, rhs.keyboardAppearance) && deepEqualsCupertinoNative(lhs.maxLines, rhs.maxLines) && deepEqualsCupertinoNative(lhs.minLines, rhs.minLines) && deepEqualsCupertinoNative(lhs.expands, rhs.expands) && deepEqualsCupertinoNative(lhs.scrollEnabled, rhs.scrollEnabled) && deepEqualsCupertinoNative(lhs.fontSize, rhs.fontSize) && deepEqualsCupertinoNative(lhs.fontWeight, rhs.fontWeight) && deepEqualsCupertinoNative(lhs.letterSpacing, rhs.letterSpacing) && deepEqualsCupertinoNative(lhs.lineHeight, rhs.lineHeight) && deepEqualsCupertinoNative(lhs.foregroundColor, rhs.foregroundColor) && deepEqualsCupertinoNative(lhs.placeholderColor, rhs.placeholderColor) && deepEqualsCupertinoNative(lhs.placeholderFontSize, rhs.placeholderFontSize) && deepEqualsCupertinoNative(lhs.cursorColor, rhs.cursorColor) && deepEqualsCupertinoNative(lhs.backgroundColor, rhs.backgroundColor) && deepEqualsCupertinoNative(lhs.borderColor, rhs.borderColor) && deepEqualsCupertinoNative(lhs.borderWidth, rhs.borderWidth) && deepEqualsCupertinoNative(lhs.borderRadius, rhs.borderRadius) && deepEqualsCupertinoNative(lhs.contentInsets, rhs.contentInsets)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("TextViewProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: text, hasher: &hasher)
+    deepHashCupertinoNative(value: selectionStart, hasher: &hasher)
+    deepHashCupertinoNative(value: selectionEnd, hasher: &hasher)
+    deepHashCupertinoNative(value: placeholder, hasher: &hasher)
+    deepHashCupertinoNative(value: chrome, hasher: &hasher)
+    deepHashCupertinoNative(value: enabled, hasher: &hasher)
+    deepHashCupertinoNative(value: readOnly, hasher: &hasher)
+    deepHashCupertinoNative(value: keyboardType, hasher: &hasher)
+    deepHashCupertinoNative(value: textInputAction, hasher: &hasher)
+    deepHashCupertinoNative(value: textCapitalization, hasher: &hasher)
+    deepHashCupertinoNative(value: textAlign, hasher: &hasher)
+    deepHashCupertinoNative(value: autocorrect, hasher: &hasher)
+    deepHashCupertinoNative(value: enableSuggestions, hasher: &hasher)
+    deepHashCupertinoNative(value: smartDashes, hasher: &hasher)
+    deepHashCupertinoNative(value: smartQuotes, hasher: &hasher)
+    deepHashCupertinoNative(value: maxLength, hasher: &hasher)
+    deepHashCupertinoNative(value: keyboardAppearance, hasher: &hasher)
+    deepHashCupertinoNative(value: maxLines, hasher: &hasher)
+    deepHashCupertinoNative(value: minLines, hasher: &hasher)
+    deepHashCupertinoNative(value: expands, hasher: &hasher)
+    deepHashCupertinoNative(value: scrollEnabled, hasher: &hasher)
+    deepHashCupertinoNative(value: fontSize, hasher: &hasher)
+    deepHashCupertinoNative(value: fontWeight, hasher: &hasher)
+    deepHashCupertinoNative(value: letterSpacing, hasher: &hasher)
+    deepHashCupertinoNative(value: lineHeight, hasher: &hasher)
+    deepHashCupertinoNative(value: foregroundColor, hasher: &hasher)
+    deepHashCupertinoNative(value: placeholderColor, hasher: &hasher)
+    deepHashCupertinoNative(value: placeholderFontSize, hasher: &hasher)
+    deepHashCupertinoNative(value: cursorColor, hasher: &hasher)
+    deepHashCupertinoNative(value: backgroundColor, hasher: &hasher)
+    deepHashCupertinoNative(value: borderColor, hasher: &hasher)
+    deepHashCupertinoNative(value: borderWidth, hasher: &hasher)
+    deepHashCupertinoNative(value: borderRadius, hasher: &hasher)
+    deepHashCupertinoNative(value: contentInsets, hasher: &hasher)
+  }
+}
+
+/// How a calendar view reports and takes a date.
+///
+/// Days since the Unix epoch rather than a timestamp, and that is deliberate:
+/// a calendar selects a *day*, not an instant, and a timestamp forces every
+/// hop across the channel to pick a time of day and a zone to express it in.
+/// Two devices in different zones would then disagree about which square is
+/// selected. A day number is the same number everywhere.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeCalendarDate: Hashable {
+  var daysSinceEpoch: Int64? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeCalendarDate? {
+    let daysSinceEpoch: Int64? = nilOrValue(pigeonVar_list[0])
+
+    return NativeCalendarDate(
+      daysSinceEpoch: daysSinceEpoch
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      daysSinceEpoch
+    ]
+  }
+  static func == (lhs: NativeCalendarDate, rhs: NativeCalendarDate) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.daysSinceEpoch, rhs.daysSinceEpoch)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeCalendarDate")
+    deepHashCupertinoNative(value: daysSinceEpoch, hasher: &hasher)
+  }
+}
+
+/// `UICalendarView` on iOS 16+, `NSDatePicker` in its calendar style on macOS.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct CalendarViewProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  /// The chosen day, or null for a calendar with nothing selected.
+  ///
+  /// Null is a real state on **iOS only**, and this schema first claimed it
+  /// was a real state on both. `UICalendarSelectionSingleDate.selectedDate` is
+  /// optional and clears properly. `NSDatePicker.dateValue` is a non-optional
+  /// `Date`, and setting `objectValue` to nil on either the picker or its cell
+  /// is silently ignored -- measured, the value reads back unchanged. Nor is
+  /// "leave it alone" an option: a fresh `NSDatePicker` sits on **2001-01-01**,
+  /// the Cocoa reference date, so a calendar given no selection would open on
+  /// a month twenty-five years ago.
+  ///
+  /// So the macOS side shows **today** for a null selection, without reporting
+  /// a selection it was not given, and the Dart doc says so. The difference is
+  /// the control's, not this package's: AppKit has no way to express a
+  /// date picker with no date.
+  var selected: NativeCalendarDate? = nil
+  var minimum: NativeCalendarDate? = nil
+  var maximum: NativeCalendarDate? = nil
+  /// The month to show, or null to let the view choose.
+  ///
+  /// `UICalendarView.visibleDateComponents`. Ignored on macOS, where
+  /// `NSDatePicker` has no equivalent -- the visible month follows the
+  /// selection and there is no way to scroll it from code.
+  var visibleMonth: NativeCalendarDate? = nil
+  var enabled: Bool? = nil
+  /// The colour of the selection and the today marker.
+  ///
+  /// iOS only, and inert on macOS rather than approximated. Measured:
+  /// `NSDatePicker` does not respond to `setTintColor:`, `tintColor` or
+  /// `setContentTintColor:`, and it is not KVC-compliant for the key --
+  /// `setValue(_:forKey: "tintColor")` raises `NSUnknownKeyException`. Its
+  /// `textColor` *is* settable and changes nothing in this style: the same
+  /// picker rendered untouched and with `textColor = .systemPink` differs in
+  /// **0 pixels**. The field is carried for uniformity and the macOS side
+  /// ignores it, which is the honest option where the control has no such
+  /// setting at all.
+  var tintColor: Int64? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> CalendarViewProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let selected: NativeCalendarDate? = nilOrValue(pigeonVar_list[2])
+    let minimum: NativeCalendarDate? = nilOrValue(pigeonVar_list[3])
+    let maximum: NativeCalendarDate? = nilOrValue(pigeonVar_list[4])
+    let visibleMonth: NativeCalendarDate? = nilOrValue(pigeonVar_list[5])
+    let enabled: Bool? = nilOrValue(pigeonVar_list[6])
+    let tintColor: Int64? = nilOrValue(pigeonVar_list[7])
+
+    return CalendarViewProperties(
+      theme: theme,
+      textDirection: textDirection,
+      selected: selected,
+      minimum: minimum,
+      maximum: maximum,
+      visibleMonth: visibleMonth,
+      enabled: enabled,
+      tintColor: tintColor
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      selected,
+      minimum,
+      maximum,
+      visibleMonth,
+      enabled,
+      tintColor,
+    ]
+  }
+  static func == (lhs: CalendarViewProperties, rhs: CalendarViewProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.selected, rhs.selected) && deepEqualsCupertinoNative(lhs.minimum, rhs.minimum) && deepEqualsCupertinoNative(lhs.maximum, rhs.maximum) && deepEqualsCupertinoNative(lhs.visibleMonth, rhs.visibleMonth) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled) && deepEqualsCupertinoNative(lhs.tintColor, rhs.tintColor)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("CalendarViewProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: selected, hasher: &hasher)
+    deepHashCupertinoNative(value: minimum, hasher: &hasher)
+    deepHashCupertinoNative(value: maximum, hasher: &hasher)
+    deepHashCupertinoNative(value: visibleMonth, hasher: &hasher)
+    deepHashCupertinoNative(value: enabled, hasher: &hasher)
+    deepHashCupertinoNative(value: tintColor, hasher: &hasher)
+  }
+}
+
 private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -4562,6 +4986,12 @@ private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
       return MapViewProperties.fromList(self.readValue() as! [Any?])
     case 213:
       return NativePhotoPickerRequest.fromList(self.readValue() as! [Any?])
+    case 214:
+      return TextViewProperties.fromList(self.readValue() as! [Any?])
+    case 215:
+      return NativeCalendarDate.fromList(self.readValue() as! [Any?])
+    case 216:
+      return CalendarViewProperties.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -4824,6 +5254,15 @@ private class CupertinoNativePigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.toList())
     } else if let value = value as? NativePhotoPickerRequest {
       super.writeByte(213)
+      super.writeValue(value.toList())
+    } else if let value = value as? TextViewProperties {
+      super.writeByte(214)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeCalendarDate {
+      super.writeByte(215)
+      super.writeValue(value.toList())
+    } else if let value = value as? CalendarViewProperties {
+      super.writeByte(216)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -7977,6 +8416,301 @@ class PhotoPickerApiSetup {
       }
     } else {
       dismissChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol TextViewApi {
+  func setProperties(properties: TextViewProperties) throws
+  /// Makes the native view first responder.
+  func focus() throws
+  func unfocus() throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class TextViewApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `TextViewApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: TextViewApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.TextViewApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! TextViewProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+    /// Makes the native view first responder.
+    let focusChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.TextViewApi.focus\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      focusChannel.setMessageHandler { _, reply in
+        do {
+          try api.focus()
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      focusChannel.setMessageHandler(nil)
+    }
+    let unfocusChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.TextViewApi.unfocus\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      unfocusChannel.setMessageHandler { _, reply in
+        do {
+          try api.unfocus()
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      unfocusChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol TextViewEventsProtocol {
+  func onChanged(text textArg: String, selectionStart selectionStartArg: Int64, selectionEnd selectionEndArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The action key was pressed.
+  ///
+  /// Only ever sent where a newline is not what the key means. A text view's
+  /// Return inserts a line break, which is the whole point of a multiline
+  /// field, so this fires only when [TextViewProperties.textInputAction] names
+  /// something else -- `done`, `send`, `search` -- and the native side then
+  /// swallows the newline rather than inserting it and reporting both.
+  func onSubmitted(text textArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  func onTap(completion: @escaping (Result<Void, PigeonError>) -> Void)
+  func onFocusChange(focused focusedArg: Bool, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The view's content height changed, in points.
+  ///
+  /// A text field never needs this: it is one line and its height is its
+  /// font's. A text view's content grows as the user types, and a caller whose
+  /// field is `maxLines: null` has a box that should grow with it. Flutter
+  /// cannot measure the native layout, so the native side reports it.
+  ///
+  /// Sent only when the value actually changes, because it is computed on
+  /// every edit and an unchanged height is a rebuild for nothing.
+  func onContentHeightChanged(height heightArg: Double, completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class TextViewEvents: TextViewEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  func onChanged(text textArg: String, selectionStart selectionStartArg: Int64, selectionEnd selectionEndArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([textArg, selectionStartArg, selectionEndArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The action key was pressed.
+  ///
+  /// Only ever sent where a newline is not what the key means. A text view's
+  /// Return inserts a line break, which is the whole point of a multiline
+  /// field, so this fires only when [TextViewProperties.textInputAction] names
+  /// something else -- `done`, `send`, `search` -- and the native side then
+  /// swallows the newline rather than inserting it and reporting both.
+  func onSubmitted(text textArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onSubmitted\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([textArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  func onTap(completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onTap\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage(nil) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  func onFocusChange(focused focusedArg: Bool, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onFocusChange\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([focusedArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The view's content height changed, in points.
+  ///
+  /// A text field never needs this: it is one line and its height is its
+  /// font's. A text view's content grows as the user types, and a caller whose
+  /// field is `maxLines: null` has a box that should grow with it. Flutter
+  /// cannot measure the native layout, so the native side reports it.
+  ///
+  /// Sent only when the value actually changes, because it is computed on
+  /// every edit and an unchanged height is a rebuild for nothing.
+  func onContentHeightChanged(height heightArg: Double, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onContentHeightChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([heightArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol CalendarViewApi {
+  func setProperties(properties: CalendarViewProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class CalendarViewApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `CalendarViewApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: CalendarViewApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.CalendarViewApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! CalendarViewProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol CalendarViewEventsProtocol {
+  /// The user picked a day, or cleared the selection.
+  ///
+  /// Not sent for a day pushed down from Dart: a programmatic selection is
+  /// something the caller already knows about, and echoing it back is how a
+  /// value control ends up in a loop.
+  func onSelected(date dateArg: NativeCalendarDate, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The visible month changed, because the user paged the calendar.
+  ///
+  /// iOS only. `NSDatePicker` publishes nothing for this.
+  func onVisibleMonthChanged(month monthArg: NativeCalendarDate, completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class CalendarViewEvents: CalendarViewEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// The user picked a day, or cleared the selection.
+  ///
+  /// Not sent for a day pushed down from Dart: a programmatic selection is
+  /// something the caller already knows about, and echoing it back is how a
+  /// value control ends up in a loop.
+  func onSelected(date dateArg: NativeCalendarDate, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.CalendarViewEvents.onSelected\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([dateArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The visible month changed, because the user paged the calendar.
+  ///
+  /// iOS only. `NSDatePicker` publishes nothing for this.
+  func onVisibleMonthChanged(month monthArg: NativeCalendarDate, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.CalendarViewEvents.onVisibleMonthChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([monthArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
     }
   }
 }

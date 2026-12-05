@@ -2916,3 +2916,312 @@ abstract class PhotoPickerApi {
   /// Takes the picker down, if it is still up.
   void dismiss(int id);
 }
+
+// ---------------------------------------------------------------------------
+// The editing model — UITextView / NSTextView, and UICalendarView
+// ---------------------------------------------------------------------------
+
+/// A multiline `CupertinoTextField`, behind `UITextView` or `NSTextView`.
+///
+/// Separate from [TextFieldProperties] rather than a flag on it, because the
+/// two controls are genuinely different and sharing one struct would mean a
+/// pile of fields that are `nil` for one of them. A text field has a clear
+/// button, a search style and a secure-entry mode; a text view has a line
+/// count, its own scrolling and a container inset. The handful they share --
+/// the text, the selection, the typography -- is cheap to repeat and clearer
+/// than one struct that is half-empty whichever control reads it.
+///
+/// `isRichText` is turned off on the macOS side rather than exposed here.
+/// There is no property for a caller to set, because there is no configuration
+/// in which it should be on: a text view that accepts pasted fonts and colours
+/// is not a `CupertinoTextField`, whatever its `maxLines` says.
+///
+/// Which default it is turned off *from* depends on how the view was made, and
+/// the distinction is worth recording because this schema first got it wrong.
+/// Measured on macOS 27.0.1: `NSTextView(frame:)` has `isRichText`,
+/// `usesFontPanel` and `usesRuler` all **true**, while the text view that
+/// `NSTextView.scrollableTextView()` hands back has all three **false**. So
+/// the claim "rich text is on by default" is true of the class and false of
+/// the factory. The macOS side assembles the scroll view and text view by hand
+/// rather than using that factory, and sets all three explicitly, so it does
+/// not depend on either default.
+class TextViewProperties {
+  TextViewProperties({
+    this.theme,
+    this.textDirection,
+    this.text,
+    this.selectionStart,
+    this.selectionEnd,
+    this.placeholder,
+    this.placeholderFontSize,
+    this.chrome,
+    this.enabled,
+    this.readOnly,
+    this.keyboardType,
+    this.textInputAction,
+    this.textCapitalization,
+    this.textAlign,
+    this.autocorrect,
+    this.enableSuggestions,
+    this.smartDashes,
+    this.smartQuotes,
+    this.maxLength,
+    this.keyboardAppearance,
+    this.maxLines,
+    this.minLines,
+    this.expands,
+    this.scrollEnabled,
+    this.fontSize,
+    this.fontWeight,
+    this.letterSpacing,
+    this.lineHeight,
+    this.foregroundColor,
+    this.placeholderColor,
+    this.cursorColor,
+    this.backgroundColor,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.contentInsets,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  String? text;
+
+  int? selectionStart;
+  int? selectionEnd;
+
+  /// The prompt shown while the view is empty.
+  ///
+  /// Drawn by this package rather than by the system, and it is the one part
+  /// of this control that is. Measured, because it decides the whole design:
+  /// `UITextView` has no placeholder at all -- `tv.placeholder` does not
+  /// compile against the iOS SDK -- and `NSTextView` *responds* to
+  /// `placeholderString` and `setPlaceholderString:` at runtime while the
+  /// compiler rejects both, so that route is private API and not a public one.
+  ///
+  /// So each platform adds a label subview, pinned to the text container's
+  /// own origin so it sits exactly where the first glyph will, hidden as soon
+  /// as there is text. The control under it is a real `UITextView`; what is
+  /// supplied is a label the class omits, not an imitation of the editor.
+  ///
+  /// Falling back to [EditableText] whenever a placeholder is set was the
+  /// alternative, and it was rejected: a multiline field nearly always has one
+  /// ("Write a comment..."), so it would have left the common case unnative
+  /// and the control barely worth having.
+  String? placeholder;
+
+  NativeTextFieldChrome? chrome;
+
+  bool? enabled;
+  bool? readOnly;
+
+  NativeKeyboardType? keyboardType;
+  NativeTextInputAction? textInputAction;
+  NativeTextCapitalization? textCapitalization;
+  NativeTextAlign? textAlign;
+  bool? autocorrect;
+  bool? enableSuggestions;
+
+  /// Whether the system turns "..." into an ellipsis and "--" into a dash, and
+  /// straight quotes into curly ones.
+  ///
+  /// Carried rather than decided here, because upstream decides it:
+  /// `CupertinoTextField.smartDashesType` and `smartQuotesType` default to
+  /// **enabled** unless `obscureText` is on. A text view that turned them off
+  /// because plain text "ought" to be straight would quietly disagree with the
+  /// same widget at `maxLines: 1`, and with the caller's own default.
+  bool? smartDashes;
+  bool? smartQuotes;
+
+  int? maxLength;
+  NativeBrightness? keyboardAppearance;
+
+  /// The tallest the view grows before it starts scrolling, or null for no
+  /// limit.
+  ///
+  /// Null is `CupertinoTextField.maxLines: null`, which upstream reads as "as
+  /// tall as the text". It is not a scrolling view with no limit: the box still
+  /// comes from the parent, and the composed form laid out underneath by
+  /// `NativeMeasuredView` is what decides the height, exactly as it does for
+  /// every other control here. The native side does not compute a height from
+  /// this at all -- it is carried so the view knows whether to let its content
+  /// scroll, which is the one behaviour that cannot be read off the box.
+  int? maxLines;
+
+  /// The shortest the view is drawn, in lines, or null for one line's worth.
+  int? minLines;
+
+  /// Whether the view takes the whole height it is given rather than the
+  /// height of its text.
+  bool? expands;
+
+  /// Whether the view scrolls its own content.
+  ///
+  /// False is a view that shows what fits and no more, which is what
+  /// `maxLines: null` inside a scrolling parent wants -- two scrollers nested
+  /// in each other is the bug this exists to avoid.
+  bool? scrollEnabled;
+
+  double? fontSize;
+  NativeFontWeight? fontWeight;
+  double? letterSpacing;
+
+  /// The line height as a multiple of the font size, from
+  /// `TextStyle.height`, or null to leave the font's own leading alone.
+  ///
+  /// A text field has one line and no use for this; a text view has many, and
+  /// a caller who set `height: 1.5` on a multiline field means it.
+  double? lineHeight;
+
+  int? foregroundColor;
+  int? placeholderColor;
+
+  /// The placeholder label's size, or null to use the text's own.
+  ///
+  /// Carried separately from [fontSize] for the same reason
+  /// [TextFieldProperties.placeholderFontSize] is: the placeholder is drawn by
+  /// this package rather than by the system, so nothing else would give it a
+  /// size, and a caller who set one on `placeholderStyle` means it.
+  double? placeholderFontSize;
+
+  int? cursorColor;
+  int? backgroundColor;
+  int? borderColor;
+  double? borderWidth;
+  double? borderRadius;
+  NativeEdgeInsets? contentInsets;
+}
+
+@HostApi()
+abstract class TextViewApi {
+  void setProperties(TextViewProperties properties);
+
+  /// Makes the native view first responder.
+  void focus();
+
+  void unfocus();
+}
+
+@FlutterApi()
+abstract class TextViewEvents {
+  void onChanged(String text, int selectionStart, int selectionEnd);
+
+  /// The action key was pressed.
+  ///
+  /// Only ever sent where a newline is not what the key means. A text view's
+  /// Return inserts a line break, which is the whole point of a multiline
+  /// field, so this fires only when [TextViewProperties.textInputAction] names
+  /// something else -- `done`, `send`, `search` -- and the native side then
+  /// swallows the newline rather than inserting it and reporting both.
+  void onSubmitted(String text);
+
+  void onTap();
+
+  void onFocusChange(bool focused);
+
+  /// The view's content height changed, in points.
+  ///
+  /// A text field never needs this: it is one line and its height is its
+  /// font's. A text view's content grows as the user types, and a caller whose
+  /// field is `maxLines: null` has a box that should grow with it. Flutter
+  /// cannot measure the native layout, so the native side reports it.
+  ///
+  /// Sent only when the value actually changes, because it is computed on
+  /// every edit and an unchanged height is a rebuild for nothing.
+  void onContentHeightChanged(double height);
+}
+
+/// How a calendar view reports and takes a date.
+///
+/// Days since the Unix epoch rather than a timestamp, and that is deliberate:
+/// a calendar selects a *day*, not an instant, and a timestamp forces every
+/// hop across the channel to pick a time of day and a zone to express it in.
+/// Two devices in different zones would then disagree about which square is
+/// selected. A day number is the same number everywhere.
+class NativeCalendarDate {
+  NativeCalendarDate({this.daysSinceEpoch});
+
+  int? daysSinceEpoch;
+}
+
+/// `UICalendarView` on iOS 16+, `NSDatePicker` in its calendar style on macOS.
+class CalendarViewProperties {
+  CalendarViewProperties({
+    this.theme,
+    this.textDirection,
+    this.selected,
+    this.minimum,
+    this.maximum,
+    this.visibleMonth,
+    this.enabled,
+    this.tintColor,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The chosen day, or null for a calendar with nothing selected.
+  ///
+  /// Null is a real state on **iOS only**, and this schema first claimed it
+  /// was a real state on both. `UICalendarSelectionSingleDate.selectedDate` is
+  /// optional and clears properly. `NSDatePicker.dateValue` is a non-optional
+  /// `Date`, and setting `objectValue` to nil on either the picker or its cell
+  /// is silently ignored -- measured, the value reads back unchanged. Nor is
+  /// "leave it alone" an option: a fresh `NSDatePicker` sits on **2001-01-01**,
+  /// the Cocoa reference date, so a calendar given no selection would open on
+  /// a month twenty-five years ago.
+  ///
+  /// So the macOS side shows **today** for a null selection, without reporting
+  /// a selection it was not given, and the Dart doc says so. The difference is
+  /// the control's, not this package's: AppKit has no way to express a
+  /// date picker with no date.
+  NativeCalendarDate? selected;
+
+  NativeCalendarDate? minimum;
+  NativeCalendarDate? maximum;
+
+  /// The month to show, or null to let the view choose.
+  ///
+  /// `UICalendarView.visibleDateComponents`. Ignored on macOS, where
+  /// `NSDatePicker` has no equivalent -- the visible month follows the
+  /// selection and there is no way to scroll it from code.
+  NativeCalendarDate? visibleMonth;
+
+  bool? enabled;
+
+  /// The colour of the selection and the today marker.
+  ///
+  /// iOS only, and inert on macOS rather than approximated. Measured:
+  /// `NSDatePicker` does not respond to `setTintColor:`, `tintColor` or
+  /// `setContentTintColor:`, and it is not KVC-compliant for the key --
+  /// `setValue(_:forKey: "tintColor")` raises `NSUnknownKeyException`. Its
+  /// `textColor` *is* settable and changes nothing in this style: the same
+  /// picker rendered untouched and with `textColor = .systemPink` differs in
+  /// **0 pixels**. The field is carried for uniformity and the macOS side
+  /// ignores it, which is the honest option where the control has no such
+  /// setting at all.
+  int? tintColor;
+}
+
+@HostApi()
+abstract class CalendarViewApi {
+  void setProperties(CalendarViewProperties properties);
+}
+
+@FlutterApi()
+abstract class CalendarViewEvents {
+  /// The user picked a day, or cleared the selection.
+  ///
+  /// Not sent for a day pushed down from Dart: a programmatic selection is
+  /// something the caller already knows about, and echoing it back is how a
+  /// value control ends up in a loop.
+  void onSelected(NativeCalendarDate date);
+
+  /// The visible month changed, because the user paged the calendar.
+  ///
+  /// iOS only. `NSDatePicker` publishes nothing for this.
+  void onVisibleMonthChanged(NativeCalendarDate month);
+}

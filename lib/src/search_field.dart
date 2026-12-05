@@ -544,6 +544,10 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
           'restorationId is set': widget.restorationId != null,
         }) ??
         NativeCupertinoTextField.fallbackReason(
+          // A search field is a UISearchTextField or an NSSearchField, both
+          // single-line, so there is no text view for it to route to.
+          multiline: false,
+          searchStyle: true,
           inputFormatters: null,
           maxLines: 1,
           minLines: null,

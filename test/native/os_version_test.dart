@@ -82,6 +82,13 @@ void main() {
       expect(CupertinoNativeControl.comboButton.minimumIOS, isNull);
       expect(CupertinoNativeControl.pasteControl.minimumMacOS, isNull);
       expect(CupertinoNativeControl.contentUnavailableView.minimumMacOS, isNull);
+
+      // The calendar is the other shape: both platforms have one, but only
+      // UIKit's is recent. `NSDatePicker` has drawn a month grid at every
+      // version this package supports, so a macOS minimum here would be
+      // inventing a floor that does not exist.
+      expect(CupertinoNativeControl.calendarView.minimumIOS, const CupertinoOSVersion(16));
+      expect(CupertinoNativeControl.calendarView.minimumMacOS, isNull);
     });
 
     test('every other control is satisfied by the deployment floor', () {
@@ -99,6 +106,7 @@ void main() {
       expect(gatedOnIOS, <CupertinoNativeControl>[
         CupertinoNativeControl.pasteControl,
         CupertinoNativeControl.contentUnavailableView,
+        CupertinoNativeControl.calendarView,
       ]);
     });
   });

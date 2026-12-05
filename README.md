@@ -523,6 +523,87 @@ This applies to the example app in this repository too. Its macOS runner is
 generated rather than committed, so the entitlement is not there until you add
 it — which is worth doing before deciding the web-view row is broken.
 
+## The editing model
+
+Two controls that own an editing or selection model of their own rather than a
+value.
+
+### A multiline field is a different control, not a different widget
+
+`CupertinoTextField(maxLines: 5)` renders a real `UITextView` on iOS and a real
+`NSTextView` in an `NSScrollView` on macOS. **There is no new widget and no
+code change** — `maxLines != 1` is simply which system control goes behind the
+same upstream API, decided on the Dart side.
+
+This used to be a `fallbackReason`: *"maxLines is not 1; a system text field is
+single-line"*. That was true about `UITextField` and `NSTextField`, and it was
+never a reason to leave multiline unnative — only a reason to put a different
+control behind it. Everything else in that list still applies: a text view can
+express no more of `inputFormatters`, `prefix`, `strutStyle` or the rest than a
+text field can, and a field configured with any of them keeps upstream's
+`EditableText`. A **search** field stays single-line too, because
+`UISearchTextField` and `NSSearchField` are both text fields and there is no
+multiline form to route to.
+
+**The placeholder is the one part this package draws.** Neither class has one,
+and that is measured rather than assumed: `UITextView` has no placeholder at
+all, and `NSTextView` *responds* to `placeholderString` and
+`setPlaceholderString:` at runtime while the compiler rejects both — private
+API, so not that route. So each platform adds a label subview pinned to the
+text container's own origin, which means `textContainerInset` and
+`lineFragmentPadding` both come into the position (measured: `UITextView`
+defaults to an inset of `(8, 0, 8, 0)` and a padding of `5`, neither of them
+zero). The control underneath is a real text view; what is supplied is a label
+the class omits.
+
+Falling back whenever a placeholder was set was the alternative, and it was
+rejected: a multiline field nearly always has one, so it would have left the
+common case unnative.
+
+Smart quotes and dashes are **carried from the caller, not decided here**.
+Upstream defaults `smartQuotesType` and `smartDashesType` to enabled, so a text
+view that turned them off because plain text "ought" to be straight would
+quietly disagree with the same widget at `maxLines: 1`.
+
+### `CupertinoCalendarView`
+
+`UICalendarView` on iOS 16 and up; `NSDatePicker` in its calendar style on
+macOS, at its measured intrinsic size of 138.5 × 148. Upstream has no
+counterpart — `CupertinoDatePicker` is a wheel, a different control for a
+different job — so this is an addition.
+
+A counterpart is not an equivalent, and the class doc says so rather than
+implying parity: the AppKit side has no decorations and no multi-date
+selection. Two further differences are measured and documented rather than
+papered over:
+
+* **`tintColor` is inert on macOS.** `NSDatePicker` does not respond to
+  `setTintColor:` and is not KVC-compliant for the key; its `textColor` is
+  settable and changes nothing in this style — the same picker rendered with
+  and without it differs in **0 pixels**.
+* **A null selection is an iOS-only state.** `NSDatePicker.dateValue` is a
+  non-optional `Date` and setting `objectValue` to nil is silently ignored. A
+  fresh picker also sits on 2001-01-01, the Cocoa reference date, so "leave it
+  alone" would open on a month twenty-five years ago. The macOS side shows
+  **today** instead, without reporting a selection it was not given.
+
+Unlike the framework views above, this one has a real painted fallback — a grid
+of day numbers *is* a drawing — and that is what renders on Android, on iOS 15
+and under `flutter test`. One limitation worth stating: the painted grid always
+starts its week on **Sunday**. The first day of the week is CLDR data,
+`CupertinoLocalizations` does not publish it, and `intl`'s locale data throws
+until an app has called `initializeDateFormatting`, which an app using this
+package may never do. The native calendars start the week where the system
+does.
+
+The day crossing the channel is a **day number**, not a timestamp: a calendar
+selects a day, and a timestamp would force every hop to pick a time of day and
+a zone, so two devices in different zones would disagree about which square is
+lit. Worth knowing because the obvious conversion is wrong —
+`difference(epoch).inDays` is off by one for **every date inside daylight
+saving**, since the difference is an hour short of a whole number of days and
+integer division truncates down.
+
 ## The extras
 
 `CupertinoNativeSystem` is the only addition to upstream's *control* API
