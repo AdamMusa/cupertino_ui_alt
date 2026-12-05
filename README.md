@@ -249,7 +249,12 @@ blurs its *UIKit* backdrop, which is exactly those layers.
 Four widgets are deliberate non-goals rather than future work, each for a
 structural reason recorded in `lib/src/native/native_control.dart`.
 `CupertinoContextMenu` needs UIKit's preview interaction to own the previewed
-subtree, which is Flutter content. `CupertinoScrollbar` and
+subtree, which is Flutter content — and on macOS, where `NSMenu` *can* host a
+view, it still has no way to style a default or a destructive item and the
+preview would become a still image rather than the caller's widget, so it is
+painted there too. What it did gain on macOS is the gesture the platform
+actually uses: a right-click, or a Control-click, opens it at once instead of
+only a press and hold. `CupertinoScrollbar` and
 `CupertinoSliverRefreshControl` both belong to a `UIScrollView` that does not
 exist, because Flutter owns the scrolling. `CupertinoSheetRoute` would need
 `UISheetPresentationController` to present a view controller, and the sheet's

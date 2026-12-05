@@ -11,7 +11,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback, HardwareKeyboard;
 import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
@@ -417,7 +417,30 @@ class _CupertinoContextMenuState extends State<CupertinoContextMenu> with Ticker
       ..onTapDown = _onTapDown
       ..onTapUp = _onTapUp
       ..onTap = _onTap;
+    // cupertino_ui_alt: a Mac asks for a context menu by right-clicking, and
+    // `NSView.menu` / `rightMouseDown` is the only trigger AppKit sanctions.
+    // Until #81 this widget ignored it entirely -- measured, a right-click
+    // pushed no route and left the frame byte-identical -- so a Mac user's
+    // one instinct produced nothing at all. Wired here rather than inside the
+    // callback so that no secondary pointer is claimed on iOS, where upstream's
+    // behaviour stays exactly as it was.
+    if (_opensOnSecondaryClick) {
+      _tapGestureRecognizer.onSecondaryTapUp = _onSecondaryTapUp;
+    }
   }
+
+  /// Whether a secondary click should open the menu.
+  ///
+  /// macOS only, and deliberately not "anywhere there is a mouse". Upstream's
+  /// behaviour is the baseline this package matches, and the case for adding a
+  /// gesture is that the *platform* expects it; iOS has no right-click, and on
+  /// the web the secondary button belongs to the browser's own menu.
+  ///
+  /// Read from [defaultTargetPlatform] rather than from `Platform.isMacOS` so
+  /// that a widget test can reach it through
+  /// `debugDefaultTargetPlatformOverride`.
+  static bool get _opensOnSecondaryClick =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
 
   void _listenerCallback() {
     if (_openController.status != AnimationStatus.reverse && _openController.value >= _midpoint) {
@@ -593,6 +616,32 @@ class _CupertinoContextMenuState extends State<CupertinoContextMenu> with Ticker
   }
 
   void _onTapDown(TapDownDetails details) {
+    // cupertino_ui_alt: on a Mac, Control-click is a synonym for a right-click.
+    // Whether the engine delivers it as a secondary button or as a primary one
+    // with the modifier set could not be measured here -- it needs a real
+    // Control-click and the machine this was built on had no one at it -- so
+    // both are handled. If it arrives as a secondary button, this branch never
+    // runs and [_onSecondaryTapUp] does the work; if it arrives as a primary
+    // one, this opens the menu without the press-and-hold the user did not do.
+    final bool controlClick =
+        _opensOnSecondaryClick && HardwareKeyboard.instance.isControlPressed;
+    _beginOpening(animated: !controlClick);
+  }
+
+  /// Opens the menu the way a right-click should: at once.
+  ///
+  /// Deliberately the *same* path as a long press rather than a second way of
+  /// pushing the route. Everything the route needs -- the child's rect, the
+  /// scale factor, the decoy that covers `_ContextMenuRoute`'s offscreen first
+  /// frame -- is set up by [_beginOpening], and the only difference is that the
+  /// controller is jumped to its end instead of being walked there over
+  /// [_previewLongPressTimeout]. A grow-and-settle animation is the feedback
+  /// for a press being held; a click has nothing to give feedback about.
+  void _onSecondaryTapUp(TapUpDetails details) {
+    _beginOpening(animated: false);
+  }
+
+  void _beginOpening({required bool animated}) {
     _openController.addListener(_listenerCallback);
     setState(() {
       _childHidden = true;
@@ -630,7 +679,17 @@ class _CupertinoContextMenuState extends State<CupertinoContextMenu> with Ticker
       },
     );
     Overlay.of(context, rootOverlay: true, debugRequiredFor: widget).insert(_lastOverlayEntry!);
-    _openController.forward();
+    if (animated) {
+      _openController.forward();
+      return;
+    }
+    // Jumping the controller to its end drives the whole of the rest of the
+    // sequence exactly as a completed animation does: the status listener
+    // fires `completed`, which pushes the route and then takes the decoy away
+    // one frame later. Setting the value also runs `_listenerCallback`, so the
+    // recognizer is resolved and the haptic fires -- on a Mac the latter is a
+    // no-op, and there is no second behaviour here worth a flag to suppress.
+    _openController.value = _openController.upperBound;
   }
 
   @override
