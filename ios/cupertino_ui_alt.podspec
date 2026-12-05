@@ -13,7 +13,11 @@ small dart:ffi bridge for synchronous trait reads.
   s.source_files     = 'Classes/**/*.{swift,h}'
   s.public_header_files = 'Classes/include/**/*.h'
   s.dependency 'Flutter'
-  s.platform         = :ios, '13.0'
+  # UIApplication's key window is only reachable through UIWindowScene from
+  # iOS 15, and that read is how the FFI bridge answers for the system accent
+  # colour. UIButton.Configuration -- the only route to the authentic tinted
+  # and filled backgrounds, and to Liquid Glass on iOS 26 -- is iOS 15 too.
+  s.platform         = :ios, '15.0'
   s.swift_version    = '5.0'
 
   s.pod_target_xcconfig = {

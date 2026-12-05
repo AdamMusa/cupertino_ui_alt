@@ -246,7 +246,7 @@ in — so code that uses them still runs in tests and on other platforms.
 ## Requirements
 
 - Flutter >= 3.47.0, Dart ^3.13.0 (what upstream 1.1.7 requires; pinned in `.fvmrc`)
-- iOS 13+, macOS 10.15+ (`NSSwitch`)
+- iOS 15+, macOS 11+ (`UIButton.Configuration`; SF Symbols on AppKit)
 
 Liquid Glass needs nothing but a newer SDK: build against iOS 26 / macOS 26 or
 later and the system controls adopt it, while older releases keep the materials
