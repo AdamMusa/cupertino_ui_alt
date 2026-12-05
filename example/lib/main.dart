@@ -213,6 +213,17 @@ class _GalleryPageState extends State<GalleryPage> {
   String _clickedComponent = 'none yet';
   double _capacity = 62;
 
+  // The presenters. Each reports what came back so the row says what the
+  // system actually did, which for these four is the whole point: there is no
+  // composed form to compare against, so an empty row and a working row look
+  // the same until the result is on screen.
+  String _shared = 'nothing yet';
+  Color _picked = CupertinoColors.systemBlue;
+  CupertinoColorPickerHandle? _colorPicker;
+  CupertinoFontSelection? _font;
+  CupertinoFontPickerHandle? _fontPicker;
+  String _filePicked = 'nothing yet';
+
   /// Rows for the pop-up and pull-down buttons. No callbacks: a pop-up
   /// button reports the chosen row through `onSelected`, which is the whole
   /// point of it.
@@ -253,6 +264,11 @@ class _GalleryPageState extends State<GalleryPage> {
     _search.dispose();
     _searchBar.dispose();
     _comboBox.dispose();
+    // A panel this page opened is this page's to close: NSColorPanel and
+    // NSFontPanel are the application's, so one left open outlives the widget
+    // that opened it and would go on reporting to a dead callback.
+    _colorPicker?.dismiss();
+    _fontPicker?.dismiss();
     super.dispose();
   }
 
@@ -728,6 +744,151 @@ class _GalleryPageState extends State<GalleryPage> {
                       actionLabel: 'New Draft',
                       onAction: () => setState(() => _lastToolbarItem = 'New Draft'),
                     ),
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'The presenters',
+              footer:
+                  'These four are presented rather than embedded, and none of '
+                  'them has a composed form to fall back on — which is the '
+                  'opposite of every other row in this app. A share sheet is '
+                  "the system's list of what the user has installed that can "
+                  'take this content; a package cannot know it. A file picker '
+                  'reaches outside the sandbox, which only the system can '
+                  'authorise. So where there is no system interface these do '
+                  'nothing and answer null, and that is distinct from the '
+                  'user cancelling. The two panels stream: NSColorPanel and '
+                  'NSFontPanel are one shared, modeless window each for the '
+                  'whole application, so they report every change until they '
+                  'close and hand back a handle rather than a result.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Share sheet',
+                  note: 'UIActivityViewController / NSSharingServicePicker. '
+                      'Last: $_shared',
+                  build: (BuildContext context) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () async {
+                      final CupertinoShareResult? result = await CupertinoShareSheet.show(
+                        context,
+                        items: <CupertinoShareItem>[
+                          const CupertinoShareItem.text('From cupertino_ui_alt'),
+                          CupertinoShareItem.link(Uri.parse('https://pub.dev/packages/cupertino_ui')),
+                        ],
+                        subject: 'A real share sheet',
+                      );
+                      if (!context.mounted) {
+                        return;
+                      }
+                      setState(() {
+                        // Three outcomes, and the row shows which: no system
+                        // sheet at all, a sheet the user walked away from, and
+                        // a share that happened.
+                        _shared = switch (result) {
+                          null => 'no system sheet here',
+                          CupertinoShareResult(completed: false) => 'dismissed',
+                          CupertinoShareResult(:final String? activityType) =>
+                            activityType ?? 'shared',
+                        };
+                      });
+                    },
+                    child: const Text('Share'),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Colour picker',
+                  note: 'UIColorPickerViewController / NSColorPanel. Streams '
+                      'every colour, not just the last.',
+                  build: (BuildContext context) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      _colorPicker?.dismiss();
+                      _colorPicker = CupertinoColorPicker.show(
+                        context,
+                        initialColor: _picked,
+                        title: 'Pick a colour',
+                        onChanged: (Color color) => setState(() => _picked = color),
+                        onClosed: () => setState(() => _colorPicker = null),
+                      );
+                      setState(() {});
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: _picked,
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: CupertinoColors.separator.resolveFrom(context),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(_colorPicker == null ? 'Pick' : 'Close'),
+                      ],
+                    ),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Font picker',
+                  note: 'UIFontPickerViewController / NSFontPanel. '
+                      '${_font?.familyName ?? 'no font chosen'}'
+                      '${_font?.size == null ? '' : ' at ${_font!.size!.round()}pt'}',
+                  build: (BuildContext context) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () {
+                      _fontPicker?.dismiss();
+                      _fontPicker = CupertinoFontPicker.show(
+                        context,
+                        initialFont: _font,
+                        onChanged: (CupertinoFontSelection font) =>
+                            setState(() => _font = font),
+                        onClosed: () => setState(() => _fontPicker = null),
+                      );
+                      setState(() {});
+                    },
+                    child: Text(
+                      _fontPicker == null ? 'Pick' : 'Close',
+                      // The point of the picker, shown rather than described:
+                      // the family it came back with is what TextStyle takes.
+                      style: _font?.toTextStyle(),
+                    ),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'File picker',
+                  note: 'UIDocumentPickerViewController / NSOpenPanel. '
+                      'Last: $_filePicked',
+                  build: (BuildContext context) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () async {
+                      final List<String>? paths = await CupertinoFilePicker.openFiles(
+                        context,
+                        allowsMultiple: true,
+                        allowedExtensions: const <String>['png', 'jpg', 'pdf', 'txt'],
+                      );
+                      if (!context.mounted) {
+                        return;
+                      }
+                      setState(() {
+                        // Null and empty are different answers, and this is
+                        // the row that proves it: null means there was no
+                        // picker, empty means the user closed one.
+                        _filePicked = switch (paths) {
+                          null => 'no system picker here',
+                          <String>[] => 'cancelled',
+                          final List<String> chosen => chosen
+                              .map((String p) => p.split('/').last)
+                              .join(', '),
+                        };
+                      });
+                    },
+                    child: const Text('Choose files'),
                   ),
                 ),
               ],

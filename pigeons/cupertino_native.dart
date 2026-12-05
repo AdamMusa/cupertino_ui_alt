@@ -2088,3 +2088,391 @@ abstract class MenuApi {
   /// Takes down the menu popped up under [id], if it is still open.
   void dismiss(int id);
 }
+
+// ---------------------------------------------------------------------------
+// The presenters that are not modal
+// ---------------------------------------------------------------------------
+//
+// An alert and a menu complete: they go up, the user chooses, one value comes
+// back. The four below do not all work that way, and the schema has to say
+// which is which rather than pretend they are uniform.
+//
+// The share sheet and the file picker complete, so they are `@async` host
+// methods like the alert's. The colour and font pickers do not: on macOS they
+// are `NSColorPanel` and `NSFontPanel`, which are *shared, app-wide, modeless*
+// panels -- one per application, not one per call -- and they stream changes
+// for as long as they are open rather than returning anything. On iOS the
+// matching controllers are modal, but a `UIColorPickerViewController` also
+// reports every colour the user moves through, not only the last one, and a
+// caller painting a preview wants those. So both pickers are a void `present`
+// plus a `@FlutterApi` of events, keyed by the request's own id exactly as a
+// control's channel is keyed by its platform-view id.
+
+/// One thing a share sheet is given.
+///
+/// Exactly one field is set. The three are not interchangeable to either
+/// system: `UIActivityViewController` and `NSSharingServicePicker` both offer a
+/// different set of destinations for a URL than for the text of one, and a file
+/// is offered to things that take files.
+class NativeShareItem {
+  NativeShareItem({this.text, this.url, this.filePath});
+
+  String? text;
+
+  /// A link, as its string. Sent down as a string rather than parsed on this
+  /// side because what both systems want is their own URL type, and a string
+  /// that neither can parse should fail on the side that knows the rules.
+  String? url;
+
+  /// A file on disk, by path.
+  String? filePath;
+}
+
+class NativeShareRequest {
+  NativeShareRequest({
+    this.id,
+    this.items,
+    this.subject,
+    this.excludedActivityTypes,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this sheet for [ShareApi.dismiss].
+  int? id;
+
+  List<NativeShareItem>? items;
+
+  /// The subject line a destination that has one should use -- Mail, mostly.
+  ///
+  /// iOS only, and not for want of plumbing: `UIActivityViewController` takes
+  /// it through `UIActivityItemSource`, and `NSSharingServicePicker` has no
+  /// equivalent at all. A Mac's sharing services read the subject from the
+  /// items themselves.
+  String? subject;
+
+  /// Activity types to leave out of the sheet, as
+  /// `UIActivity.ActivityType` raw values -- "com.apple.UIKit.activity.Print"
+  /// and the like.
+  ///
+  /// iOS only. `NSSharingServicePicker` filters through a delegate that is
+  /// handed the services, so the same list cannot be applied blind; a Mac
+  /// caller gets the whole picker.
+  List<String>? excludedActivityTypes;
+
+  /// What the sheet points at, in logical pixels from the top-left of the
+  /// Flutter view. See [NativeMenuRequest.anchor].
+  ///
+  /// Required in practice rather than by type: on iPad a
+  /// `UIActivityViewController` is a popover and UIKit raises if it has
+  /// nothing to point at, and `NSSharingServicePicker` shows relative to a
+  /// rect in a view. A null anchor is answered with the Flutter view's own
+  /// bottom centre, which is where a phone's sheet comes from anyway.
+  NativeRect? anchor;
+
+  /// The appearance to pin the sheet to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// iOS only, and unlike `subject` and `excludedActivityTypes` this one is not
+  /// a matter of the API: `NSSharingServicePicker` has no appearance property
+  /// and the picker is not a view this plugin owns, so the only lever would be
+  /// setting `appearance` on the Flutter view -- recolouring the whole app's
+  /// content in order to position a popover. The macOS side ignores it.
+  NativeBrightness? brightness;
+}
+
+class NativeShareResult {
+  NativeShareResult({this.completed, this.activityType});
+
+  /// Whether the user actually shared, as against dismissing the sheet.
+  bool? completed;
+
+  /// What they shared to: the `UIActivity.ActivityType` raw value on iOS, the
+  /// `NSSharingService.title` on macOS.
+  ///
+  /// Null when nothing was chosen, and also when the system declines to say --
+  /// iOS reports no activity type for some extensions.
+  String? activityType;
+}
+
+@HostApi()
+abstract class ShareApi {
+  /// Puts the sheet up and completes when it goes away.
+  @async
+  NativeShareResult present(NativeShareRequest request);
+
+  /// Takes the sheet down, if it is still up.
+  void dismiss(int id);
+}
+
+class NativeColorPickerRequest {
+  NativeColorPickerRequest({
+    this.id,
+    this.initialColor,
+    this.supportsAlpha,
+    this.title,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this picker for [ColorPickerApi.dismiss], and is the suffix
+  /// its [ColorPickerEvents] channel is bound under.
+  int? id;
+
+  /// The colour to open on, as `NativeColor`'s own encoding.
+  int? initialColor;
+
+  /// Whether the picker offers an opacity control.
+  /// `UIColorPickerViewController.supportsAlpha` and
+  /// `NSColorPanel.showsAlpha`.
+  ///
+  /// The macOS one is a property of the shared panel, so setting it here
+  /// changes it for the whole application until something changes it back --
+  /// which is a property of `NSColorPanel`, not a choice this package made.
+  bool? supportsAlpha;
+
+  /// The picker's title.
+  ///
+  /// `UIColorPickerViewController.title` and `NSColorPanel.title`. The macOS
+  /// one is the shared panel's, so it stays until something sets it again --
+  /// the same leak `supportsAlpha` has, and the reason a null title is left
+  /// alone rather than written through as an empty string.
+  String? title;
+
+  /// Where the picker comes from, in logical pixels from the top-left of the
+  /// Flutter view. iPad popovers need it; `NSColorPanel` is a free-floating
+  /// window and ignores it.
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// On macOS this is the shared panel's `appearance` and it leaks exactly as
+  /// [supportsAlpha] does: measured, it survives the panel being closed and
+  /// reopened, so a picker that pinned itself dark leaves the next one dark.
+  /// Which is why null is left alone instead of being written through.
+  NativeBrightness? brightness;
+}
+
+@HostApi()
+abstract class ColorPickerApi {
+  /// Opens the picker. Returns as soon as it is up, not when it closes: what
+  /// the user does arrives through [ColorPickerEvents].
+  void present(NativeColorPickerRequest request);
+
+  /// Closes the picker opened under [id], if this package still has it open.
+  void dismiss(int id);
+}
+
+@FlutterApi()
+abstract class ColorPickerEvents {
+  /// A colour the user has moved to, in `NativeColor`'s encoding.
+  ///
+  /// Sent for every colour, not only the one they settle on, because that is
+  /// what both systems report and a caller painting a live preview needs them.
+  void onChanged(int color);
+
+  /// The picker has closed.
+  ///
+  /// On macOS this fires when the panel's window closes. It does *not* fire
+  /// because another part of the application took the shared panel over, which
+  /// it can: `NSColorPanel` has one instance and whoever asks last owns it,
+  /// and measured, a takeover is invisible from the losing side -- no
+  /// notification, no close, nothing to observe.
+  ///
+  /// It does fire, though, when the *second* call through this package
+  /// supersedes the first. Not for symmetry: a handle that never reaches a
+  /// terminal state is a handle whose event channel is never torn down, and
+  /// this package knows about its own second call where it cannot know about
+  /// anyone else's.
+  void onClosed();
+}
+
+/// The font a picker came back with.
+///
+/// Not a font object: a `UIFontDescriptor` and an `NSFont` have no Flutter
+/// counterpart, and a `TextStyle` cannot be built from either without going
+/// through names and numbers anyway. So this is the part of the selection
+/// Flutter can actually act on.
+class NativeFontSelection {
+  NativeFontSelection({
+    this.familyName,
+    this.postScriptName,
+    this.size,
+    this.bold,
+    this.italic,
+  });
+
+  /// The family, which is what `TextStyle.fontFamily` takes.
+  String? familyName;
+
+  /// The specific face within the family, as the system names it -- the
+  /// `NSFontNameAttribute` / `postscriptName`. Carried because a family plus a
+  /// weight does not identify a face: "Helvetica Neue Condensed Black" is one
+  /// of the fourteen faces `availableMembers(ofFontFamily:)` reports under
+  /// that one family name on macOS 27, and the family itself is all
+  /// `TextStyle.fontFamily` can carry.
+  String? postScriptName;
+
+  /// Points, in the system's own unit, which is the same as Flutter's logical
+  /// pixel on both platforms.
+  double? size;
+
+  /// The two traits that survive the trip.
+  ///
+  /// `UIFontDescriptor.SymbolicTraits` and `NSFontTraitMask` both carry more --
+  /// condensed, expanded, monospace, a nine-step weight -- and none of the rest
+  /// has a `TextStyle` field to land in. A caller who needs them has
+  /// [postScriptName], which names the face exactly.
+  bool? bold;
+  bool? italic;
+}
+
+class NativeFontPickerRequest {
+  NativeFontPickerRequest({
+    this.id,
+    this.initialFont,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this picker for [FontPickerApi.dismiss], and is the suffix its
+  /// [FontPickerEvents] channel is bound under.
+  int? id;
+
+  /// The font to open on, or null to open on whatever the system offers.
+  NativeFontSelection? initialFont;
+
+  /// Where the picker comes from. See [NativeColorPickerRequest.anchor].
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  NativeBrightness? brightness;
+}
+
+@HostApi()
+abstract class FontPickerApi {
+  /// Opens the picker. What the user does arrives through
+  /// [FontPickerEvents], for the reason [ColorPickerApi.present] gives.
+  void present(NativeFontPickerRequest request);
+
+  /// Closes the picker opened under [id], if this package still has it open.
+  void dismiss(int id);
+}
+
+@FlutterApi()
+abstract class FontPickerEvents {
+  /// The font the user has chosen.
+  ///
+  /// Once on iOS, where `UIFontPickerViewController` is modal and reports the
+  /// one selection it was dismissed with. Repeatedly on macOS, where
+  /// `NSFontPanel` is modeless and sends `changeFont(_:)` as the user moves
+  /// through the list.
+  void onChanged(NativeFontSelection font);
+
+  /// The picker has closed. See [ColorPickerEvents.onClosed].
+  void onClosed();
+}
+
+/// What a file picker is for.
+///
+/// Three different system classes, not three configurations of one:
+/// `UIDocumentPickerViewController` opens in two of these modes and cannot
+/// save, and macOS splits open and save across `NSOpenPanel` and
+/// `NSSavePanel`.
+enum NativeFilePickerMode { openFile, openDirectory, save }
+
+class NativeFilePickerRequest {
+  NativeFilePickerRequest({
+    this.id,
+    this.mode,
+    this.allowsMultiple,
+    this.allowedExtensions,
+    this.suggestedName,
+    this.initialDirectory,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this picker for [FilePickerApi.dismiss].
+  int? id;
+
+  NativeFilePickerMode? mode;
+
+  /// Whether more than one file may be chosen. Ignored when saving.
+  bool? allowsMultiple;
+
+  /// What may be chosen, as bare file extensions -- "png", "pdf" -- without
+  /// the dot.
+  ///
+  /// Extensions rather than the UTIs both systems actually want, because a
+  /// `UTType` identifier is not something a Flutter caller has any way to know
+  /// and is not the same string on both platforms for everything. The native
+  /// side turns each one into the system's type for that extension; an
+  /// extension the system has no type for is dropped rather than failing the
+  /// whole call, and the native side's own documentation says so. Null or
+  /// empty means everything.
+  List<String>? allowedExtensions;
+
+  /// The name to put in the save field. Saving only.
+  String? suggestedName;
+
+  /// The directory to open in, by path, or null for wherever the system last
+  /// left the user.
+  String? initialDirectory;
+
+  /// Where the picker comes from, and dead in the normal path on both
+  /// platforms — kept because it costs nothing and a popover with no source
+  /// raises.
+  ///
+  /// Unlike the other three, this picker is never a popover. A
+  /// `UIDocumentPickerViewController` is a form sheet on iPad and a page sheet
+  /// on iPhone, so there is nothing to point at; and on macOS a panel is
+  /// either a sheet AppKit centres on its parent or a free-standing window the
+  /// window server places, neither of which takes a rect at all.
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// Both pickers here are hosted out of process --
+  /// `com.apple.appkit.xpc.openAndSavePanelService` -- so this reaches what
+  /// the host process draws and may not reach the file list itself. Set
+  /// anyway; null, which is the common case, asks for nothing either way.
+  NativeBrightness? brightness;
+}
+
+@HostApi()
+abstract class FilePickerApi {
+  /// Puts the picker up and completes with the paths chosen, empty if the user
+  /// cancelled.
+  ///
+  /// The paths are readable when they arrive, which on iOS is work rather than
+  /// a given: a `UIDocumentPickerViewController` hands back security-scoped
+  /// URLs that are valid only inside a
+  /// `startAccessingSecurityScopedResource` pair, and a path out of one is
+  /// useless to Dart's `File`. The two open modes answer that differently,
+  /// because the right answer differs:
+  ///
+  ///  * [NativeFilePickerMode.openFile] copies each chosen file into the app's
+  ///    own temporary directory and returns *that* path -- a copy the caller
+  ///    owns, rather than a reference it has no right to read. A copy that
+  ///    fails drops that one file rather than failing the call, so a caller
+  ///    handed fewer paths than the user chose knows why.
+  ///  * [NativeFilePickerMode.openDirectory] does not copy. Copying a folder
+  ///    tree into `tmp` is the wrong answer above trivial sizes, and it throws
+  ///    away the thing the user actually granted, which is access to *that*
+  ///    folder. So the scope is opened and left open, and the folder's real
+  ///    path is returned: the sandbox extension is process-wide, so Dart's
+  ///    `Directory` works under it knowing nothing about any of this. The
+  ///    costs, which the Dart side documents: nothing releases the scope but
+  ///    the app exiting, and the path must not be persisted across launches --
+  ///    the durable form is a security-scoped bookmark, which this schema has
+  ///    no field for.
+  @async
+  List<String> present(NativeFilePickerRequest request);
+
+  /// Takes the picker down, if it is still up.
+  void dismiss(int id);
+}

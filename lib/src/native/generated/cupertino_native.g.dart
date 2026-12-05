@@ -375,6 +375,14 @@ enum NativeAlertStyle { alert, actionSheet }
 /// equivalents `NSAlert` gives its buttons.
 enum NativeAlertActionStyle { normal, cancel, destructive }
 
+/// What a file picker is for.
+///
+/// Three different system classes, not three configurations of one:
+/// `UIDocumentPickerViewController` opens in two of these modes and cannot
+/// save, and macOS splits open and save across `NSOpenPanel` and
+/// `NSSavePanel`.
+enum NativeFilePickerMode { openFile, openDirectory, save }
+
 /// Insets in logical pixels.
 ///
 /// A struct rather than the four-element `List<double>` the untyped layer
@@ -3563,6 +3571,531 @@ class NativeMenuRequest {
   int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
 }
 
+/// One thing a share sheet is given.
+///
+/// Exactly one field is set. The three are not interchangeable to either
+/// system: `UIActivityViewController` and `NSSharingServicePicker` both offer a
+/// different set of destinations for a URL than for the text of one, and a file
+/// is offered to things that take files.
+class NativeShareItem {
+  NativeShareItem({this.text, this.url, this.filePath});
+
+  String? text;
+
+  /// A link, as its string. Sent down as a string rather than parsed on this
+  /// side because what both systems want is their own URL type, and a string
+  /// that neither can parse should fail on the side that knows the rules.
+  String? url;
+
+  /// A file on disk, by path.
+  String? filePath;
+
+  List<Object?> _toList() {
+    return <Object?>[text, url, filePath];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeShareItem decode(Object result) {
+    result as List<Object?>;
+    return NativeShareItem(
+      text: result[0] as String?,
+      url: result[1] as String?,
+      filePath: result[2] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeShareItem || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(text, other.text) &&
+        _deepEquals(url, other.url) &&
+        _deepEquals(filePath, other.filePath);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class NativeShareRequest {
+  NativeShareRequest({
+    this.id,
+    this.items,
+    this.subject,
+    this.excludedActivityTypes,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this sheet for [ShareApi.dismiss].
+  int? id;
+
+  List<NativeShareItem>? items;
+
+  /// The subject line a destination that has one should use -- Mail, mostly.
+  ///
+  /// iOS only, and not for want of plumbing: `UIActivityViewController` takes
+  /// it through `UIActivityItemSource`, and `NSSharingServicePicker` has no
+  /// equivalent at all. A Mac's sharing services read the subject from the
+  /// items themselves.
+  String? subject;
+
+  /// Activity types to leave out of the sheet, as
+  /// `UIActivity.ActivityType` raw values -- "com.apple.UIKit.activity.Print"
+  /// and the like.
+  ///
+  /// iOS only. `NSSharingServicePicker` filters through a delegate that is
+  /// handed the services, so the same list cannot be applied blind; a Mac
+  /// caller gets the whole picker.
+  List<String>? excludedActivityTypes;
+
+  /// What the sheet points at, in logical pixels from the top-left of the
+  /// Flutter view. See [NativeMenuRequest.anchor].
+  ///
+  /// Required in practice rather than by type: on iPad a
+  /// `UIActivityViewController` is a popover and UIKit raises if it has
+  /// nothing to point at, and `NSSharingServicePicker` shows relative to a
+  /// rect in a view. A null anchor is answered with the Flutter view's own
+  /// bottom centre, which is where a phone's sheet comes from anyway.
+  NativeRect? anchor;
+
+  /// The appearance to pin the sheet to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// iOS only, and unlike `subject` and `excludedActivityTypes` this one is not
+  /// a matter of the API: `NSSharingServicePicker` has no appearance property
+  /// and the picker is not a view this plugin owns, so the only lever would be
+  /// setting `appearance` on the Flutter view -- recolouring the whole app's
+  /// content in order to position a popover. The macOS side ignores it.
+  NativeBrightness? brightness;
+
+  List<Object?> _toList() {
+    return <Object?>[id, items, subject, excludedActivityTypes, anchor, brightness];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeShareRequest decode(Object result) {
+    result as List<Object?>;
+    return NativeShareRequest(
+      id: result[0] as int?,
+      items: (result[1] as List<Object?>?)?.cast<NativeShareItem>(),
+      subject: result[2] as String?,
+      excludedActivityTypes: (result[3] as List<Object?>?)?.cast<String>(),
+      anchor: result[4] as NativeRect?,
+      brightness: result[5] as NativeBrightness?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeShareRequest || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(items, other.items) &&
+        _deepEquals(subject, other.subject) &&
+        _deepEquals(excludedActivityTypes, other.excludedActivityTypes) &&
+        _deepEquals(anchor, other.anchor) &&
+        _deepEquals(brightness, other.brightness);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class NativeShareResult {
+  NativeShareResult({this.completed, this.activityType});
+
+  /// Whether the user actually shared, as against dismissing the sheet.
+  bool? completed;
+
+  /// What they shared to: the `UIActivity.ActivityType` raw value on iOS, the
+  /// `NSSharingService.title` on macOS.
+  ///
+  /// Null when nothing was chosen, and also when the system declines to say --
+  /// iOS reports no activity type for some extensions.
+  String? activityType;
+
+  List<Object?> _toList() {
+    return <Object?>[completed, activityType];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeShareResult decode(Object result) {
+    result as List<Object?>;
+    return NativeShareResult(completed: result[0] as bool?, activityType: result[1] as String?);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeShareResult || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(completed, other.completed) && _deepEquals(activityType, other.activityType);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class NativeColorPickerRequest {
+  NativeColorPickerRequest({
+    this.id,
+    this.initialColor,
+    this.supportsAlpha,
+    this.title,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this picker for [ColorPickerApi.dismiss], and is the suffix
+  /// its [ColorPickerEvents] channel is bound under.
+  int? id;
+
+  /// The colour to open on, as `NativeColor`'s own encoding.
+  int? initialColor;
+
+  /// Whether the picker offers an opacity control.
+  /// `UIColorPickerViewController.supportsAlpha` and
+  /// `NSColorPanel.showsAlpha`.
+  ///
+  /// The macOS one is a property of the shared panel, so setting it here
+  /// changes it for the whole application until something changes it back --
+  /// which is a property of `NSColorPanel`, not a choice this package made.
+  bool? supportsAlpha;
+
+  /// The picker's title.
+  ///
+  /// `UIColorPickerViewController.title` and `NSColorPanel.title`. The macOS
+  /// one is the shared panel's, so it stays until something sets it again --
+  /// the same leak `supportsAlpha` has, and the reason a null title is left
+  /// alone rather than written through as an empty string.
+  String? title;
+
+  /// Where the picker comes from, in logical pixels from the top-left of the
+  /// Flutter view. iPad popovers need it; `NSColorPanel` is a free-floating
+  /// window and ignores it.
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// On macOS this is the shared panel's `appearance` and it leaks exactly as
+  /// [supportsAlpha] does: measured, it survives the panel being closed and
+  /// reopened, so a picker that pinned itself dark leaves the next one dark.
+  /// Which is why null is left alone instead of being written through.
+  NativeBrightness? brightness;
+
+  List<Object?> _toList() {
+    return <Object?>[id, initialColor, supportsAlpha, title, anchor, brightness];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeColorPickerRequest decode(Object result) {
+    result as List<Object?>;
+    return NativeColorPickerRequest(
+      id: result[0] as int?,
+      initialColor: result[1] as int?,
+      supportsAlpha: result[2] as bool?,
+      title: result[3] as String?,
+      anchor: result[4] as NativeRect?,
+      brightness: result[5] as NativeBrightness?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeColorPickerRequest || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(initialColor, other.initialColor) &&
+        _deepEquals(supportsAlpha, other.supportsAlpha) &&
+        _deepEquals(title, other.title) &&
+        _deepEquals(anchor, other.anchor) &&
+        _deepEquals(brightness, other.brightness);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// The font a picker came back with.
+///
+/// Not a font object: a `UIFontDescriptor` and an `NSFont` have no Flutter
+/// counterpart, and a `TextStyle` cannot be built from either without going
+/// through names and numbers anyway. So this is the part of the selection
+/// Flutter can actually act on.
+class NativeFontSelection {
+  NativeFontSelection({this.familyName, this.postScriptName, this.size, this.bold, this.italic});
+
+  /// The family, which is what `TextStyle.fontFamily` takes.
+  String? familyName;
+
+  /// The specific face within the family, as the system names it -- the
+  /// `NSFontNameAttribute` / `postscriptName`. Carried because a family plus a
+  /// weight does not identify a face: "Helvetica Neue Condensed Black" is one
+  /// of the fourteen faces `availableMembers(ofFontFamily:)` reports under
+  /// that one family name on macOS 27, and the family itself is all
+  /// `TextStyle.fontFamily` can carry.
+  String? postScriptName;
+
+  /// Points, in the system's own unit, which is the same as Flutter's logical
+  /// pixel on both platforms.
+  double? size;
+
+  /// The two traits that survive the trip.
+  ///
+  /// `UIFontDescriptor.SymbolicTraits` and `NSFontTraitMask` both carry more --
+  /// condensed, expanded, monospace, a nine-step weight -- and none of the rest
+  /// has a `TextStyle` field to land in. A caller who needs them has
+  /// [postScriptName], which names the face exactly.
+  bool? bold;
+
+  bool? italic;
+
+  List<Object?> _toList() {
+    return <Object?>[familyName, postScriptName, size, bold, italic];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeFontSelection decode(Object result) {
+    result as List<Object?>;
+    return NativeFontSelection(
+      familyName: result[0] as String?,
+      postScriptName: result[1] as String?,
+      size: result[2] as double?,
+      bold: result[3] as bool?,
+      italic: result[4] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeFontSelection || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(familyName, other.familyName) &&
+        _deepEquals(postScriptName, other.postScriptName) &&
+        _deepEquals(size, other.size) &&
+        _deepEquals(bold, other.bold) &&
+        _deepEquals(italic, other.italic);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class NativeFontPickerRequest {
+  NativeFontPickerRequest({this.id, this.initialFont, this.anchor, this.brightness});
+
+  /// Identifies this picker for [FontPickerApi.dismiss], and is the suffix its
+  /// [FontPickerEvents] channel is bound under.
+  int? id;
+
+  /// The font to open on, or null to open on whatever the system offers.
+  NativeFontSelection? initialFont;
+
+  /// Where the picker comes from. See [NativeColorPickerRequest.anchor].
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  NativeBrightness? brightness;
+
+  List<Object?> _toList() {
+    return <Object?>[id, initialFont, anchor, brightness];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeFontPickerRequest decode(Object result) {
+    result as List<Object?>;
+    return NativeFontPickerRequest(
+      id: result[0] as int?,
+      initialFont: result[1] as NativeFontSelection?,
+      anchor: result[2] as NativeRect?,
+      brightness: result[3] as NativeBrightness?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeFontPickerRequest || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(initialFont, other.initialFont) &&
+        _deepEquals(anchor, other.anchor) &&
+        _deepEquals(brightness, other.brightness);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class NativeFilePickerRequest {
+  NativeFilePickerRequest({
+    this.id,
+    this.mode,
+    this.allowsMultiple,
+    this.allowedExtensions,
+    this.suggestedName,
+    this.initialDirectory,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this picker for [FilePickerApi.dismiss].
+  int? id;
+
+  NativeFilePickerMode? mode;
+
+  /// Whether more than one file may be chosen. Ignored when saving.
+  bool? allowsMultiple;
+
+  /// What may be chosen, as bare file extensions -- "png", "pdf" -- without
+  /// the dot.
+  ///
+  /// Extensions rather than the UTIs both systems actually want, because a
+  /// `UTType` identifier is not something a Flutter caller has any way to know
+  /// and is not the same string on both platforms for everything. The native
+  /// side turns each one into the system's type for that extension; an
+  /// extension the system has no type for is dropped rather than failing the
+  /// whole call, and the native side's own documentation says so. Null or
+  /// empty means everything.
+  List<String>? allowedExtensions;
+
+  /// The name to put in the save field. Saving only.
+  String? suggestedName;
+
+  /// The directory to open in, by path, or null for wherever the system last
+  /// left the user.
+  String? initialDirectory;
+
+  /// Where the picker comes from, and dead in the normal path on both
+  /// platforms — kept because it costs nothing and a popover with no source
+  /// raises.
+  ///
+  /// Unlike the other three, this picker is never a popover. A
+  /// `UIDocumentPickerViewController` is a form sheet on iPad and a page sheet
+  /// on iPhone, so there is nothing to point at; and on macOS a panel is
+  /// either a sheet AppKit centres on its parent or a free-standing window the
+  /// window server places, neither of which takes a rect at all.
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// Both pickers here are hosted out of process --
+  /// `com.apple.appkit.xpc.openAndSavePanelService` -- so this reaches what
+  /// the host process draws and may not reach the file list itself. Set
+  /// anyway; null, which is the common case, asks for nothing either way.
+  NativeBrightness? brightness;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      id,
+      mode,
+      allowsMultiple,
+      allowedExtensions,
+      suggestedName,
+      initialDirectory,
+      anchor,
+      brightness,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeFilePickerRequest decode(Object result) {
+    result as List<Object?>;
+    return NativeFilePickerRequest(
+      id: result[0] as int?,
+      mode: result[1] as NativeFilePickerMode?,
+      allowsMultiple: result[2] as bool?,
+      allowedExtensions: (result[3] as List<Object?>?)?.cast<String>(),
+      suggestedName: result[4] as String?,
+      initialDirectory: result[5] as String?,
+      anchor: result[6] as NativeRect?,
+      brightness: result[7] as NativeBrightness?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeFilePickerRequest || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(mode, other.mode) &&
+        _deepEquals(allowsMultiple, other.allowsMultiple) &&
+        _deepEquals(allowedExtensions, other.allowedExtensions) &&
+        _deepEquals(suggestedName, other.suggestedName) &&
+        _deepEquals(initialDirectory, other.initialDirectory) &&
+        _deepEquals(anchor, other.anchor) &&
+        _deepEquals(brightness, other.brightness);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -3666,113 +4199,137 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is NativeAlertActionStyle) {
       buffer.putUint8(160);
       writeValue(buffer, value.index);
-    } else if (value is NativeEdgeInsets) {
+    } else if (value is NativeFilePickerMode) {
       buffer.putUint8(161);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeRect) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeEdgeInsets) {
       buffer.putUint8(162);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTheme) {
+    } else if (value is NativeRect) {
       buffer.putUint8(163);
       writeValue(buffer, value.encode());
-    } else if (value is SwitchProperties) {
+    } else if (value is NativeTheme) {
       buffer.putUint8(164);
       writeValue(buffer, value.encode());
-    } else if (value is ToggleProperties) {
+    } else if (value is SwitchProperties) {
       buffer.putUint8(165);
       writeValue(buffer, value.encode());
-    } else if (value is SliderProperties) {
+    } else if (value is ToggleProperties) {
       buffer.putUint8(166);
       writeValue(buffer, value.encode());
-    } else if (value is ActivityIndicatorProperties) {
+    } else if (value is SliderProperties) {
       buffer.putUint8(167);
       writeValue(buffer, value.encode());
-    } else if (value is LinearActivityIndicatorProperties) {
+    } else if (value is ActivityIndicatorProperties) {
       buffer.putUint8(168);
       writeValue(buffer, value.encode());
-    } else if (value is ButtonProperties) {
+    } else if (value is LinearActivityIndicatorProperties) {
       buffer.putUint8(169);
       writeValue(buffer, value.encode());
-    } else if (value is ComboButtonProperties) {
+    } else if (value is ButtonProperties) {
       buffer.putUint8(170);
       writeValue(buffer, value.encode());
-    } else if (value is StepperProperties) {
+    } else if (value is ComboButtonProperties) {
       buffer.putUint8(171);
       writeValue(buffer, value.encode());
-    } else if (value is PageControlProperties) {
+    } else if (value is StepperProperties) {
       buffer.putUint8(172);
       writeValue(buffer, value.encode());
-    } else if (value is ColorWellProperties) {
+    } else if (value is PageControlProperties) {
       buffer.putUint8(173);
       writeValue(buffer, value.encode());
-    } else if (value is PopUpButtonProperties) {
+    } else if (value is ColorWellProperties) {
       buffer.putUint8(174);
       writeValue(buffer, value.encode());
-    } else if (value is NativeToolbarItem) {
+    } else if (value is PopUpButtonProperties) {
       buffer.putUint8(175);
       writeValue(buffer, value.encode());
-    } else if (value is ToolbarProperties) {
+    } else if (value is NativeToolbarItem) {
       buffer.putUint8(176);
       writeValue(buffer, value.encode());
-    } else if (value is SearchBarProperties) {
+    } else if (value is ToolbarProperties) {
       buffer.putUint8(177);
       writeValue(buffer, value.encode());
-    } else if (value is ComboBoxProperties) {
+    } else if (value is SearchBarProperties) {
       buffer.putUint8(178);
       writeValue(buffer, value.encode());
-    } else if (value is TokenFieldProperties) {
+    } else if (value is ComboBoxProperties) {
       buffer.putUint8(179);
       writeValue(buffer, value.encode());
-    } else if (value is PathControlProperties) {
+    } else if (value is TokenFieldProperties) {
       buffer.putUint8(180);
       writeValue(buffer, value.encode());
-    } else if (value is LevelIndicatorProperties) {
+    } else if (value is PathControlProperties) {
       buffer.putUint8(181);
       writeValue(buffer, value.encode());
-    } else if (value is PasteControlProperties) {
+    } else if (value is LevelIndicatorProperties) {
       buffer.putUint8(182);
       writeValue(buffer, value.encode());
-    } else if (value is ContentUnavailableProperties) {
+    } else if (value is PasteControlProperties) {
       buffer.putUint8(183);
       writeValue(buffer, value.encode());
-    } else if (value is IconProperties) {
+    } else if (value is ContentUnavailableProperties) {
       buffer.putUint8(184);
       writeValue(buffer, value.encode());
-    } else if (value is BarMaterialProperties) {
+    } else if (value is IconProperties) {
       buffer.putUint8(185);
       writeValue(buffer, value.encode());
-    } else if (value is PickerProperties) {
+    } else if (value is BarMaterialProperties) {
       buffer.putUint8(186);
       writeValue(buffer, value.encode());
-    } else if (value is DatePickerProperties) {
+    } else if (value is PickerProperties) {
       buffer.putUint8(187);
       writeValue(buffer, value.encode());
-    } else if (value is NativeSegment) {
+    } else if (value is DatePickerProperties) {
       buffer.putUint8(188);
       writeValue(buffer, value.encode());
-    } else if (value is SegmentedControlProperties) {
+    } else if (value is NativeSegment) {
       buffer.putUint8(189);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTabBarItem) {
+    } else if (value is SegmentedControlProperties) {
       buffer.putUint8(190);
       writeValue(buffer, value.encode());
-    } else if (value is TabBarProperties) {
+    } else if (value is NativeTabBarItem) {
       buffer.putUint8(191);
       writeValue(buffer, value.encode());
-    } else if (value is TextFieldProperties) {
+    } else if (value is TabBarProperties) {
       buffer.putUint8(192);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertAction) {
+    } else if (value is TextFieldProperties) {
       buffer.putUint8(193);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertRequest) {
+    } else if (value is NativeAlertAction) {
       buffer.putUint8(194);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuItem) {
+    } else if (value is NativeAlertRequest) {
       buffer.putUint8(195);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuRequest) {
+    } else if (value is NativeMenuItem) {
       buffer.putUint8(196);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeMenuRequest) {
+      buffer.putUint8(197);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeShareItem) {
+      buffer.putUint8(198);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeShareRequest) {
+      buffer.putUint8(199);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeShareResult) {
+      buffer.putUint8(200);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeColorPickerRequest) {
+      buffer.putUint8(201);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeFontSelection) {
+      buffer.putUint8(202);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeFontPickerRequest) {
+      buffer.putUint8(203);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeFilePickerRequest) {
+      buffer.putUint8(204);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -3879,77 +4436,94 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : NativeAlertActionStyle.values[value];
       case 161:
-        return NativeEdgeInsets.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeFilePickerMode.values[value];
       case 162:
-        return NativeRect.decode(readValue(buffer)!);
+        return NativeEdgeInsets.decode(readValue(buffer)!);
       case 163:
-        return NativeTheme.decode(readValue(buffer)!);
+        return NativeRect.decode(readValue(buffer)!);
       case 164:
-        return SwitchProperties.decode(readValue(buffer)!);
+        return NativeTheme.decode(readValue(buffer)!);
       case 165:
-        return ToggleProperties.decode(readValue(buffer)!);
+        return SwitchProperties.decode(readValue(buffer)!);
       case 166:
-        return SliderProperties.decode(readValue(buffer)!);
+        return ToggleProperties.decode(readValue(buffer)!);
       case 167:
-        return ActivityIndicatorProperties.decode(readValue(buffer)!);
+        return SliderProperties.decode(readValue(buffer)!);
       case 168:
-        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
+        return ActivityIndicatorProperties.decode(readValue(buffer)!);
       case 169:
-        return ButtonProperties.decode(readValue(buffer)!);
+        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
       case 170:
-        return ComboButtonProperties.decode(readValue(buffer)!);
+        return ButtonProperties.decode(readValue(buffer)!);
       case 171:
-        return StepperProperties.decode(readValue(buffer)!);
+        return ComboButtonProperties.decode(readValue(buffer)!);
       case 172:
-        return PageControlProperties.decode(readValue(buffer)!);
+        return StepperProperties.decode(readValue(buffer)!);
       case 173:
-        return ColorWellProperties.decode(readValue(buffer)!);
+        return PageControlProperties.decode(readValue(buffer)!);
       case 174:
-        return PopUpButtonProperties.decode(readValue(buffer)!);
+        return ColorWellProperties.decode(readValue(buffer)!);
       case 175:
-        return NativeToolbarItem.decode(readValue(buffer)!);
+        return PopUpButtonProperties.decode(readValue(buffer)!);
       case 176:
-        return ToolbarProperties.decode(readValue(buffer)!);
+        return NativeToolbarItem.decode(readValue(buffer)!);
       case 177:
-        return SearchBarProperties.decode(readValue(buffer)!);
+        return ToolbarProperties.decode(readValue(buffer)!);
       case 178:
-        return ComboBoxProperties.decode(readValue(buffer)!);
+        return SearchBarProperties.decode(readValue(buffer)!);
       case 179:
-        return TokenFieldProperties.decode(readValue(buffer)!);
+        return ComboBoxProperties.decode(readValue(buffer)!);
       case 180:
-        return PathControlProperties.decode(readValue(buffer)!);
+        return TokenFieldProperties.decode(readValue(buffer)!);
       case 181:
-        return LevelIndicatorProperties.decode(readValue(buffer)!);
+        return PathControlProperties.decode(readValue(buffer)!);
       case 182:
-        return PasteControlProperties.decode(readValue(buffer)!);
+        return LevelIndicatorProperties.decode(readValue(buffer)!);
       case 183:
-        return ContentUnavailableProperties.decode(readValue(buffer)!);
+        return PasteControlProperties.decode(readValue(buffer)!);
       case 184:
-        return IconProperties.decode(readValue(buffer)!);
+        return ContentUnavailableProperties.decode(readValue(buffer)!);
       case 185:
-        return BarMaterialProperties.decode(readValue(buffer)!);
+        return IconProperties.decode(readValue(buffer)!);
       case 186:
-        return PickerProperties.decode(readValue(buffer)!);
+        return BarMaterialProperties.decode(readValue(buffer)!);
       case 187:
-        return DatePickerProperties.decode(readValue(buffer)!);
+        return PickerProperties.decode(readValue(buffer)!);
       case 188:
-        return NativeSegment.decode(readValue(buffer)!);
+        return DatePickerProperties.decode(readValue(buffer)!);
       case 189:
-        return SegmentedControlProperties.decode(readValue(buffer)!);
+        return NativeSegment.decode(readValue(buffer)!);
       case 190:
-        return NativeTabBarItem.decode(readValue(buffer)!);
+        return SegmentedControlProperties.decode(readValue(buffer)!);
       case 191:
-        return TabBarProperties.decode(readValue(buffer)!);
+        return NativeTabBarItem.decode(readValue(buffer)!);
       case 192:
-        return TextFieldProperties.decode(readValue(buffer)!);
+        return TabBarProperties.decode(readValue(buffer)!);
       case 193:
-        return NativeAlertAction.decode(readValue(buffer)!);
+        return TextFieldProperties.decode(readValue(buffer)!);
       case 194:
-        return NativeAlertRequest.decode(readValue(buffer)!);
+        return NativeAlertAction.decode(readValue(buffer)!);
       case 195:
-        return NativeMenuItem.decode(readValue(buffer)!);
+        return NativeAlertRequest.decode(readValue(buffer)!);
       case 196:
+        return NativeMenuItem.decode(readValue(buffer)!);
+      case 197:
         return NativeMenuRequest.decode(readValue(buffer)!);
+      case 198:
+        return NativeShareItem.decode(readValue(buffer)!);
+      case 199:
+        return NativeShareRequest.decode(readValue(buffer)!);
+      case 200:
+        return NativeShareResult.decode(readValue(buffer)!);
+      case 201:
+        return NativeColorPickerRequest.decode(readValue(buffer)!);
+      case 202:
+        return NativeFontSelection.decode(readValue(buffer)!);
+      case 203:
+        return NativeFontPickerRequest.decode(readValue(buffer)!);
+      case 204:
+        return NativeFilePickerRequest.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -6319,6 +6893,378 @@ class MenuApi {
   Future<void> dismiss(int id) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.cupertino_ui_alt.MenuApi.dismiss$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+class ShareApi {
+  /// Constructor for [ShareApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  ShareApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Puts the sheet up and completes when it goes away.
+  Future<NativeShareResult> present(NativeShareRequest request) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.ShareApi.present$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as NativeShareResult;
+  }
+
+  /// Takes the sheet down, if it is still up.
+  Future<void> dismiss(int id) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.ShareApi.dismiss$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+class ColorPickerApi {
+  /// Constructor for [ColorPickerApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  ColorPickerApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Opens the picker. Returns as soon as it is up, not when it closes: what
+  /// the user does arrives through [ColorPickerEvents].
+  Future<void> present(NativeColorPickerRequest request) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.ColorPickerApi.present$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// Closes the picker opened under [id], if this package still has it open.
+  Future<void> dismiss(int id) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.ColorPickerApi.dismiss$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class ColorPickerEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// A colour the user has moved to, in `NativeColor`'s encoding.
+  ///
+  /// Sent for every colour, not only the one they settle on, because that is
+  /// what both systems report and a caller painting a live preview needs them.
+  void onChanged(int color);
+
+  /// The picker has closed.
+  ///
+  /// On macOS this fires when the panel's window closes. It does *not* fire
+  /// because another part of the application took the shared panel over, which
+  /// it can: `NSColorPanel` has one instance and whoever asks last owns it,
+  /// and measured, a takeover is invisible from the losing side -- no
+  /// notification, no close, nothing to observe.
+  ///
+  /// It does fire, though, when the *second* call through this package
+  /// supersedes the first. Not for symmetry: a handle that never reaches a
+  /// terminal state is a handle whose event channel is never torn down, and
+  /// this package knows about its own second call where it cannot know about
+  /// anyone else's.
+  void onClosed();
+
+  static void setUp(
+    ColorPickerEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.ColorPickerEvents.onChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final int arg_color = args[0]! as int;
+          try {
+            api.onChanged(arg_color);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.ColorPickerEvents.onClosed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onClosed();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class FontPickerApi {
+  /// Constructor for [FontPickerApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  FontPickerApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Opens the picker. What the user does arrives through
+  /// [FontPickerEvents], for the reason [ColorPickerApi.present] gives.
+  Future<void> present(NativeFontPickerRequest request) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.FontPickerApi.present$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// Closes the picker opened under [id], if this package still has it open.
+  Future<void> dismiss(int id) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.FontPickerApi.dismiss$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class FontPickerEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// The font the user has chosen.
+  ///
+  /// Once on iOS, where `UIFontPickerViewController` is modal and reports the
+  /// one selection it was dismissed with. Repeatedly on macOS, where
+  /// `NSFontPanel` is modeless and sends `changeFont(_:)` as the user moves
+  /// through the list.
+  void onChanged(NativeFontSelection font);
+
+  /// The picker has closed. See [ColorPickerEvents.onClosed].
+  void onClosed();
+
+  static void setUp(
+    FontPickerEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.FontPickerEvents.onChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final NativeFontSelection arg_font = args[0]! as NativeFontSelection;
+          try {
+            api.onChanged(arg_font);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.FontPickerEvents.onClosed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onClosed();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class FilePickerApi {
+  /// Constructor for [FilePickerApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  FilePickerApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Puts the picker up and completes with the paths chosen, empty if the user
+  /// cancelled.
+  ///
+  /// The paths are readable when they arrive, which on iOS is work rather than
+  /// a given: a `UIDocumentPickerViewController` hands back security-scoped
+  /// URLs that are valid only inside a
+  /// `startAccessingSecurityScopedResource` pair, and a path out of one is
+  /// useless to Dart's `File`. The two open modes answer that differently,
+  /// because the right answer differs:
+  ///
+  ///  * [NativeFilePickerMode.openFile] copies each chosen file into the app's
+  ///    own temporary directory and returns *that* path -- a copy the caller
+  ///    owns, rather than a reference it has no right to read. A copy that
+  ///    fails drops that one file rather than failing the call, so a caller
+  ///    handed fewer paths than the user chose knows why.
+  ///  * [NativeFilePickerMode.openDirectory] does not copy. Copying a folder
+  ///    tree into `tmp` is the wrong answer above trivial sizes, and it throws
+  ///    away the thing the user actually granted, which is access to *that*
+  ///    folder. So the scope is opened and left open, and the folder's real
+  ///    path is returned: the sandbox extension is process-wide, so Dart's
+  ///    `Directory` works under it knowing nothing about any of this. The
+  ///    costs, which the Dart side documents: nothing releases the scope but
+  ///    the app exiting, and the path must not be persisted across launches --
+  ///    the durable form is a security-scoped bookmark, which this schema has
+  ///    no field for.
+  Future<List<String>> present(NativeFilePickerRequest request) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.FilePickerApi.present$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
+  }
+
+  /// Takes the picker down, if it is still up.
+  Future<void> dismiss(int id) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.FilePickerApi.dismiss$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,

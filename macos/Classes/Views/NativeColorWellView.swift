@@ -9,12 +9,19 @@ import AppKit
 ///
 /// `NSColorPanel` is one window for the whole application. Which well it edits
 /// is decided by `activate(_:)`, so that is the moment -- and the only moment --
-/// at which it is safe for this well to set anything on it. The counterpart
+/// at which it is safe for this well to set anything on it.
+///
+/// Not by target and action, though: measured on macOS 26, a well's
+/// `activate(true)` leaves the panel's target exactly where it was, and a
+/// separately installed target goes on receiving every colour the well is
+/// being used to pick. The two mechanisms do not contend, so this well taking
+/// the panel over does not take it away from anything else that asked the
+/// panel to report to it. The counterpart
 /// matters just as much: a well that is still active when its platform view
 /// goes away would leave the panel editing a well the user cannot see, and the
 /// panel's reference to it would keep the whole view alive.
 private final class NativePanelOwningColorWell: NSColorWell {
-  /// Called after this well has become the panel's target.
+  /// Called after this well has become the well the shared panel edits.
   var onActivate: (() -> Void)?
 
   override func activate(_ exclusive: Bool) {

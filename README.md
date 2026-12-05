@@ -340,6 +340,105 @@ a sidebar in a real system material, overlaid with an edge-drag and a scrim on a
 narrow window, and placed beside the content on a wide one — which is what
 `UISplitViewController` does.
 
+## The presenters, which break the rule on purpose
+
+Everything above is a control that gets embedded, and every one of them has a
+Flutter-painted implementation to fall back on. That is the shape of the whole
+package: a `CupertinoSwitch` is a `UISwitch` where there is one and a painted
+switch everywhere else, and no caller has to ask which.
+
+Four additions do not work that way, and the difference is deliberate:
+
+| | iOS | macOS |
+|---|---|---|
+| `CupertinoShareSheet` | `UIActivityViewController` | `NSSharingServicePicker` |
+| `CupertinoColorPicker` | `UIColorPickerViewController` | `NSColorPanel` |
+| `CupertinoFontPicker` | `UIFontPickerViewController` | `NSFontPanel` |
+| `CupertinoFilePicker` | `UIDocumentPickerViewController` | `NSOpenPanel` / `NSSavePanel` |
+
+None is embedded — each is *presented* by the application, so none is a
+platform view and none appears in the widget tree. And none has a composed
+fallback worth the name. **A share sheet is the operating system's list of
+everything the user has installed that can receive this content**: AirDrop,
+Messages, every share extension they have added. A package cannot draw that,
+because it cannot know what is installed. A file picker reaches outside the
+app's sandbox, which only the system can authorise. The two panels could in
+principle be painted, but a `UIColorPickerViewController` carries the system
+eyedropper and the user's own saved swatches, and a painted panel would
+silently lose both.
+
+So where the system interface is not there, these four **do nothing, visibly**:
+no window opens and the call answers null. Null is the documented signal, and
+it is distinct from the user cancelling, which answers a result that says so.
+That is the opposite of the rule everywhere else in this package, which is
+exactly why it is written down here rather than left to be discovered.
+
+Two of them stream rather than complete. `NSColorPanel` and `NSFontPanel` are
+shared, app-wide, modeless panels — one instance per application, not one per
+call — and they report changes for as long as they are open. So those two take
+a callback and hand back a handle to close what they opened, while the share
+sheet and the file picker complete with a result like an alert does.
+
+```dart
+// Completing. Null means there was no sheet; `completed: false` means the
+// user dismissed one. Those are different answers and stay different.
+final CupertinoShareResult? result = await CupertinoShareSheet.show(
+  context,
+  items: <CupertinoShareItem>[
+    const CupertinoShareItem.text('Look at this'),
+    CupertinoShareItem.link(Uri.parse('https://example.com')),
+  ],
+);
+
+// Streaming. The handle is how you close what you opened — and you must, if
+// the widget that opened it goes away: the panel belongs to the application,
+// not to the call.
+final CupertinoColorPickerHandle? picker = CupertinoColorPicker.show(
+  context,
+  initialColor: color,
+  onChanged: (Color next) => setState(() => color = next),
+);
+
+// Three modes, three return shapes, because the modes are three system
+// classes rather than three configurations of one.
+final List<String>? files = await CupertinoFilePicker.openFiles(
+  context,
+  allowsMultiple: true,
+  allowedExtensions: const <String>['png', 'pdf'],
+);
+```
+
+`null` from any of these means *there was no system interface here* — ask
+`isAvailable(context)` first if the button should be greyed out rather than
+dead. An empty list, or a result whose `completed` is false, means there was
+one and the user walked away.
+
+Two things to know before they look like bugs. **`CupertinoFilePicker.save` is
+macOS only**, and not for want of plumbing: nothing on iOS hands an app a path
+to write to, so it answers null there however healthy the backend is — ask
+`isSaveAvailable`. And **the shared panels leak their configuration**:
+`showsAlpha`, the window title and a pinned appearance are the panel's, not the
+picker's, and measured, they survive it closing. A picker that asked for no
+alpha slider leaves the next one without it. That is `NSColorPanel`, not a
+choice this package made, which is why a null is left alone rather than written
+through.
+
+A font selection styles by **family**, never by PostScript name:
+
+```dart
+CupertinoFontPicker.show(context, onChanged: (CupertinoFontSelection font) {
+  setState(() => style = font.toTextStyle());
+});
+```
+
+Flutter resolves a non-asset `fontFamily` through Core Text's family-name
+attribute, and a PostScript name matches nothing there — the text would fall
+back to the system font with no error at all. So the exact face the user
+picked is not reachable through a `TextStyle`: "Helvetica Neue Condensed Black"
+is one of fourteen faces under `Helvetica Neue`, and what crosses is the family
+plus bold and italic. `postScriptName` is carried anyway, because it names the
+face exactly — persist that, and hand it back as `initialFont`.
+
 ## The extras
 
 `CupertinoNativeSystem` is the only addition to upstream's *control* API
