@@ -6,8 +6,6 @@
 /// @docImport '../cupertino_pop_up_button.dart';
 library;
 
-import 'dart:io' show Platform;
-
 import 'package:flutter/widgets.dart';
 
 import '../generated/cupertino_native.g.dart';
@@ -75,7 +73,7 @@ class NativeCupertinoPopUpButton extends StatefulWidget {
     return CupertinoNativeBackend.describeFallback(<String, bool>{
       'icon has no NSPopUpButton equivalent in the pop-up presentation, where '
               'the control draws the selected row':
-          Platform.isMacOS && !pullsDown && symbol != null,
+          CupertinoNativeBackend.isAppKit && !pullsDown && symbol != null,
     });
   }
 
