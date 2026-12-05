@@ -21,22 +21,34 @@ import 'backends/native_toolbar.dart';
 import 'native_backend.dart';
 import 'native_control.dart';
 import 'native_measured_view.dart';
+import 'native_system.dart';
 
-/// The height of a toolbar at its standard height.
+/// The height of a toolbar where the system has no height to offer.
 ///
-/// `UIToolbar` publishes no constant for this and has no intrinsic size a
-/// platform view would inherit, but the number is a documented UIKit metric
-/// rather than a guess: the iOS Human Interface Guidelines specify a 44-point
-/// standard toolbar height — 32 points in the compact height a landscape
-/// iPhone uses — and 44 is [kMinInteractiveDimensionCupertino], which is the
-/// same figure [CupertinoNavigationBar] takes for its own persistent height,
-/// because it is the same bar metric.
+/// 44 is [kMinInteractiveDimensionCupertino], the Cupertino minimum tappable
+/// square, and it is the right number for a bar this package *paints*: on
+/// macOS, on Android, on the web and under `flutter test` there is no
+/// `UIToolbar` behind it for the height to have to match.
 ///
-/// The painted bar is this widget's measure, so this is also the box a real
-/// `UIToolbar` is handed. The compact height is not expressed here: it belongs
-/// to a bar UIKit is laying out inside a window, and a toolbar placed by
-/// Flutter is sized by whatever put it there.
+/// It is **not** a UIKit metric, which is what it was mistaken for until #78.
+/// It only happened to equal one: a standard `UIToolbar` was 44 points high
+/// through iOS 18, and iOS 26 made it 48. So where there is a real bar to
+/// match, the height comes from [_toolbarHeight] asking it, and this is only
+/// the floor to stand on when nobody answers.
 const double _kToolbarHeight = kMinInteractiveDimensionCupertino;
+
+/// The height to lay a toolbar out at, asked of UIKit where UIKit is listening.
+///
+/// The painted bar is this widget's measure — it lays out, it is never
+/// painted, and the real `UIToolbar` fills the box it produced — so this one
+/// number decides the size of the system control. Reading it from the bar is
+/// the difference between a `UIToolbar` drawn at its own height and one
+/// squeezed into four points less of it on every iOS 26 device.
+///
+/// Falls back to [_kToolbarHeight] wherever the synchronous bridge has nothing
+/// to say, which is every platform without a `UIToolbar` on it.
+double _toolbarHeight() =>
+    CupertinoNativeSystem.systemBarHeight(CupertinoSystemBar.toolbar) ?? _kToolbarHeight;
 
 /// The weight the painted bar draws a [CupertinoToolbarItemStyle.done] label
 /// in.
@@ -292,8 +304,8 @@ class CupertinoToolbar extends StatelessWidget {
       return composed(measuring: false);
     }
     // The composed bar is also the measure: it lays out, it is never painted,
-    // and the `UIToolbar` fills the box it produced. See _kToolbarHeight for
-    // where that box's height comes from.
+    // and the `UIToolbar` fills the box it produced. See _toolbarHeight for
+    // where that box's height comes from, and why it is not a constant.
     return NativeMeasuredView(
       sizedBy: composed(measuring: true),
       child: NativeCupertinoToolbar(
@@ -387,7 +399,7 @@ class _ComposedToolbar extends StatelessWidget {
       context,
     );
     return SizedBox(
-      height: _kToolbarHeight,
+      height: _toolbarHeight(),
       child: ColoredBox(
         color: surface,
         // A Row, so the leading item leads in LTR and trails in RTL, which is
