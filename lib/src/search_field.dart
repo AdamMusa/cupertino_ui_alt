@@ -533,16 +533,20 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
     required Widget prefix,
     required Widget suffix,
   }) {
+    // The three questions a search field has that a text field does not --
+    // its two icons and the behaviour behind the clear button -- and then
+    // every question the two share. cursorWidth, cursorHeight and
+    // restorationId used to be asked on both sides of this `??`, with a
+    // different wording for restorationId and with the values handed down
+    // below hardcoded to their defaults, so the same property had two answers
+    // and only one of them was explained. They are asked once now, by the
+    // function whose wording explains them, and the real values reach it.
     final String? fallback =
-        CupertinoNativeBackend.describeFallback(<String, bool>{
-          // UISearchTextField's clear button clears the field, which is
-          // exactly what the default suffix does. A caller who put their own
-          // behaviour on it means something else by that button.
-          'onSuffixTap replaces the clear button\'s behaviour': widget.onSuffixTap != null,
-          'cursorWidth is not the default': widget.cursorWidth != 2.0,
-          'cursorHeight is set': widget.cursorHeight != null,
-          'restorationId is set': widget.restorationId != null,
-        }) ??
+        NativeCupertinoTextField.searchFallbackReason(
+          onSuffixTap: widget.onSuffixTap,
+          prefixIcon: widget.prefixIcon,
+          suffixIcon: widget.suffixIcon,
+        ) ??
         NativeCupertinoTextField.fallbackReason(
           // A search field is a UISearchTextField or an NSSearchField, both
           // single-line, so there is no text view for it to route to.
@@ -562,10 +566,10 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
           contentInsertionConfiguration: null,
           undoController: null,
           scrollController: null,
-          restorationId: null,
+          restorationId: widget.restorationId,
           showCursor: null,
-          cursorWidth: 2.0,
-          cursorHeight: null,
+          cursorWidth: widget.cursorWidth,
+          cursorHeight: widget.cursorHeight,
           enableInteractiveSelection: true,
           obscuringCharacter: null,
           textAlignVertical: null,
@@ -614,10 +618,12 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
       style: textStyle,
       cursorColor: widget.cursorColor,
       backgroundColor: decoration.color,
-      borderRadius: switch (decoration.borderRadius) {
-        final BorderRadius radius => radius.topLeft.x,
-        _ => null,
-      },
+      // Resolved rather than matched on, for the reason the same read in
+      // `lib/src/text_field.dart` gives: a BorderRadiusDirectional has no
+      // topLeft until it is, and matching only BorderRadius dropped its
+      // rounding in silence. Every radius whose corners disagree has already
+      // been refused, so whichever corner is read is the radius.
+      borderRadius: decoration.borderRadius?.resolve(Directionality.of(context)).topLeft.x,
       padding: padding,
       clearButtonMode: widget.suffixMode,
       autofillHints: const <String>[],

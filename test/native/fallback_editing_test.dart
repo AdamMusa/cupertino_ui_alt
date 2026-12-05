@@ -34,8 +34,14 @@
 //    the two-reason answer *is* the two one-reason answers joined, which pins
 //    the order and proves each single answer is exactly one entry.
 //  * **Three gaps found while writing this**, each left in place and marked
-//    `skip:` with the reason. They are reported rather than fixed; this file
-//    changes nothing under `lib/`.
+//    `skip:` with the reason. Tranche 9 fixed all three as #60, so the three
+//    tests run now and the groups around them have grown: the decoration
+//    group covers the two halves of "one corner radius" and the two kinds of
+//    border geometry separately, and the context-menu group covers a
+//    suppressed menu as a reason of its own. Added in the same tranche, for
+//    #61: the search field's own three reasons, which were a map inlined in
+//    `_buildNative` that no test could reach, and are now
+//    `NativeCupertinoTextField.searchFallbackReason`.
 
 import 'package:cupertino_ui_alt/cupertino_ui_alt.dart';
 import 'package:cupertino_ui_alt/src/native/backends/native_search_bar.dart';
@@ -228,10 +234,25 @@ void main() {
       expect(reasonFor(contextMenuBuilder: ownContextMenu, defaultContextMenu: false), isNotNull);
     });
 
-    test('a builder is needed for a custom menu to be a reason at all', () {
-      // Both halves of the `&&`, one at a time. Neither alone refuses.
-      expect(reasonFor(defaultContextMenu: false), isNull);
+    test('the two ways of not having the default menu are two reasons, not one', () {
+      // This used to be one entry reading `!defaultContextMenu &&
+      // contextMenuBuilder != null`, and the test here asserted that neither
+      // half alone refused -- which is how `contextMenuBuilder: null` got
+      // through. There are two entries now, and they are not the same answer:
+      // a reason that could not tell "your menu" from "no menu" would be
+      // telling whoever reads it the wrong thing about the field they wrote.
+      final String? custom = reasonFor(
+        contextMenuBuilder: ownContextMenu,
+        defaultContextMenu: false,
+      );
+      final String? suppressed = reasonFor(defaultContextMenu: false);
+      expect(custom, isNotNull);
+      expect(suppressed, isNotNull);
+      expect(custom, isNot(suppressed));
+      // And the half that still is not a reason: upstream's own builder, which
+      // is what `defaultContextMenu: true` means, whatever is passed beside it.
       expect(reasonFor(contextMenuBuilder: ownContextMenu, defaultContextMenu: true), isNull);
+      expect(reasonFor(), isNull);
     });
 
     test('a field asked for no context menu at all is refused', () {
@@ -244,13 +265,18 @@ void main() {
       // that shows the system edit menu on long press, which is the property
       // being dropped in silence that this function exists to prevent.
       //
-      // The entry reads `!defaultContextMenu && contextMenuBuilder != null`,
-      // and the second half is what lets this through: with no builder there
-      // is nothing to compare, and the absence is read as agreement.
+      // The entry used to read `!defaultContextMenu && contextMenuBuilder !=
+      // null`, and the second half was what let this through: with no builder
+      // there was nothing to compare, and the absence was read as agreement.
+      //
+      // The reading of null was checked in the SDK before the entry was split:
+      // `EditableText._createSelectionOverlay` passes `contextMenuBuilder:
+      // null` straight to `TextSelectionOverlay`, whose `showToolbar` returns
+      // before inserting anything when its builder is null, and whose
+      // `_handleSelectionChanged` disposes the overlay outright when the
+      // builder and `selectionControls` are both null. No toolbar either way.
       expect(reasonFor(contextMenuBuilder: null, defaultContextMenu: false), isNotNull);
-    }, skip: '#60: Found by this test: a suppressed context menu is not a fallback '
-        'reason, so CupertinoTextField(contextMenuBuilder: null) silently gets '
-        'the system edit menu back. Reported; lib/ not touched.');
+    });
 
     test('the two line-count conditionals belong to the multiline routing', () {
       // Not duplicated here — `editing_model_test.dart` owns them. What is
@@ -420,19 +446,21 @@ void main() {
     });
 
     test('a decoration that is not a rectangle, or not a Border, is refused', () {
-      // Three shapes a BoxDecoration can take that the wire cannot carry and
-      // that no entry asks about. The wire has backgroundColor, borderColor,
-      // borderWidth and one borderRadius, and the call site in
-      // `lib/src/text_field.dart` reads the radius through
-      // `switch (decoration?.borderRadius) { final BorderRadius value => ... }`
-      // and the border through `switch (decoration?.border) { final Border
-      // border => border.top, _ => null }` — so anything directional falls
-      // through to null and is dropped where it is read, with no reason given.
+      // Three shapes a BoxDecoration can take that the wire cannot carry. The
+      // wire has backgroundColor, borderColor, borderWidth and one
+      // borderRadius, and the call site in `lib/src/text_field.dart` used to
+      // read the radius through `switch (decoration?.borderRadius) { final
+      // BorderRadius value => ... }` and the border through `switch
+      // (decoration?.border) { final Border border => border.top, _ => null }`
+      // — so anything directional fell through to null and was dropped where
+      // it was read, with no reason given.
       //
       //  * a circle is drawn as a rectangle with square corners;
-      //  * a uniform BorderDirectional is uniform, so it passes the border
-      //    entry, and then loses its border entirely;
-      //  * a BorderRadiusDirectional loses its rounding.
+      //  * a uniform BorderDirectional is uniform, so it passed the border
+      //    entry, and then lost its border entirely;
+      //  * a BorderRadiusDirectional lost its rounding, unless its corners all
+      //    agree — which the test below this one is about, because that one is
+      //    resolved now rather than refused.
       expect(reasonFor(decoration: const BoxDecoration(shape: BoxShape.circle)), isNotNull);
       expect(
         reasonFor(
@@ -455,10 +483,126 @@ void main() {
         ),
         isNotNull,
       );
-    }, skip: '#60: Found by this test: shape, BorderDirectional and '
-        'BorderRadiusDirectional are all expressible as far as this function is '
-        'concerned and are then discarded by the call site. Reported; lib/ not '
-        'touched.');
+    });
+
+    test('a uniform BorderDirectional is refused for being directional, not for '
+        'being uneven', () {
+      // The distinction the fix turns on, and the one a single catch-all
+      // reason would have hidden. A uniform BorderDirectional *is* uniform, so
+      // it is not the non-uniform-border reason that fires for it; it is the
+      // one about the border's type. Asserted as two different strings rather
+      // than as isNotNull twice, which both of these were already.
+      final String? directional = reasonFor(
+        decoration: const BoxDecoration(
+          border: BorderDirectional(
+            top: BorderSide(width: 2.0),
+            bottom: BorderSide(width: 2.0),
+            start: BorderSide(width: 2.0),
+            end: BorderSide(width: 2.0),
+          ),
+        ),
+      );
+      final String? uneven = reasonFor(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(width: 2.0), bottom: BorderSide(width: 1.0)),
+        ),
+      );
+      expect(directional, isNotNull);
+      expect(uneven, isNotNull);
+      expect(directional, isNot(uneven));
+      // And a BorderDirectional that is uneven as well says both, in map
+      // order: the unevenness first, the type second.
+      expect(
+        reasonFor(
+          decoration: const BoxDecoration(
+            border: BorderDirectional(top: BorderSide(width: 2.0), start: BorderSide(width: 1.0)),
+          ),
+        ),
+        '$uneven, $directional',
+      );
+    });
+
+    test('a directional radius whose corners all agree is resolved, not refused', () {
+      // The other half of the judgement in #60. A BorderDirectional is refused
+      // outright, because CupertinoTextField's own build method reads
+      // `widget.decoration?.border as Border?` before any of this is reached
+      // and throws on one — so there is no painted rendering for a native one
+      // to match. A radius has no such cast anywhere, and the wire carries one
+      // radius, so a directional radius whose four corners agree is a radius
+      // the system field can draw and the call sites resolve it.
+      expect(
+        reasonFor(
+          decoration: const BoxDecoration(borderRadius: BorderRadiusDirectional.all(
+            Radius.circular(8.0),
+          )),
+        ),
+        isNull,
+      );
+      expect(
+        reasonFor(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadiusDirectional.horizontal(
+              start: Radius.circular(8.0),
+              end: Radius.circular(8.0),
+            ),
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('one corner radius is two claims, and the reason says which one failed', () {
+      // `borderRadius: radius?.topLeft.x` is the whole of what crosses the
+      // wire, so "uniform" here means two things: four corners that agree, and
+      // a corner that is circular rather than elliptical. They are two entries
+      // and two strings, so a caller is told which of the two they tripped.
+      final String? uneven = reasonFor(
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.only(topLeft: Radius.circular(20.0)),
+        ),
+      );
+      final String? elliptical = reasonFor(
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.elliptical(10.0, 4.0)),
+        ),
+      );
+      expect(uneven, isNotNull);
+      expect(elliptical, isNotNull);
+      expect(uneven, isNot(elliptical));
+      // Both at once, in map order. A radius that is elliptical *and* uneven
+      // loses two different numbers off the wire and says so twice.
+      expect(
+        reasonFor(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.only(topLeft: Radius.elliptical(10.0, 4.0)),
+          ),
+        ),
+        '$uneven, $elliptical',
+      );
+      // And the directions, which is what `_cornerRadii` reads both of: the
+      // same shape written directionally gives the same answers.
+      expect(
+        reasonFor(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadiusDirectional.only(topStart: Radius.circular(20.0)),
+          ),
+        ),
+        uneven,
+      );
+    });
+
+    test('a radius at zero, and none at all, are both the plain field', () {
+      // The empty directions of the two entries above. Neither an absent
+      // radius nor BorderRadius.zero has corners that disagree or a corner
+      // that is elliptical, and a comparison written backwards — `length < 2`,
+      // or `radius.x == radius.y` — would refuse every field in the package.
+      expect(reasonFor(decoration: const BoxDecoration()), isNull);
+      expect(reasonFor(decoration: const BoxDecoration(borderRadius: BorderRadius.zero)), isNull);
+      expect(
+        reasonFor(decoration: const BoxDecoration(borderRadius: BorderRadius.all(Radius.zero))),
+        isNull,
+      );
+    });
 
     test('a blend mode is refused', () {
       // The fourth of the same kind, separate because it is the one a caller
@@ -474,8 +618,45 @@ void main() {
         ),
         isNotNull,
       );
-    }, skip: '#60: Found by this test: backgroundBlendMode has no entry, so the fill '
-        'is sent as an ordinary colour. Reported; lib/ not touched.');
+    });
+
+    test('the circle and the blend mode are each a reason of their own', () {
+      // Four decoration entries were added at once for #60 and all four had to
+      // be distinguishable, for the reason the single-property group states:
+      // two keys written the same in a map literal means the second silently
+      // replaces the first, and every isNotNull above would still pass.
+      final Set<String?> reasons = <String?>{
+        reasonFor(decoration: const BoxDecoration(shape: BoxShape.circle)),
+        reasonFor(
+          decoration: const BoxDecoration(
+            color: Color(0x80FFFFFF),
+            backgroundBlendMode: BlendMode.multiply,
+          ),
+        ),
+        reasonFor(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.only(topLeft: Radius.circular(20.0)),
+          ),
+        ),
+        reasonFor(
+          decoration: const BoxDecoration(
+            borderRadius: BorderRadius.all(Radius.elliptical(10.0, 4.0)),
+          ),
+        ),
+        reasonFor(
+          decoration: const BoxDecoration(
+            border: BorderDirectional(
+              top: BorderSide(width: 2.0),
+              bottom: BorderSide(width: 2.0),
+              start: BorderSide(width: 2.0),
+              end: BorderSide(width: 2.0),
+            ),
+          ),
+        ),
+      };
+      expect(reasons, hasLength(5));
+      expect(reasons, everyElement(isNotNull));
+    });
   });
 
   group('reasons that fire together', () {
@@ -563,6 +744,171 @@ void main() {
           'a reason that is not present': false,
           'nor is this one': false,
         }),
+        isNull,
+      );
+    });
+  });
+
+  group('the search field, which has three questions of its own', () {
+    // `NativeCupertinoTextField.searchFallbackReason`. Until #61 this was a
+    // map literal inlined in `CupertinoSearchTextField._buildNative`, fed
+    // straight to `shouldRenderNatively` and never named — so nothing in the
+    // suite could ask it anything, and the two icon reasons it was missing
+    // were missing for as long as that was true.
+
+    test('the icons a search field is born with are what the system draws', () {
+      // Read off the widget rather than rebuilt here, so a change to the
+      // default glyphs reaches this test instead of going around it. These two
+      // have to stay expressible: UISearchTextField and NSSearchField draw
+      // their own magnifier and their own clear button, and sending ours would
+      // draw each of them twice.
+      const CupertinoSearchTextField plain = CupertinoSearchTextField();
+      expect(
+        NativeCupertinoTextField.searchFallbackReason(
+          onSuffixTap: null,
+          prefixIcon: plain.prefixIcon,
+          suffixIcon: plain.suffixIcon,
+        ),
+        isNull,
+      );
+    });
+
+    test('either icon replaced is a reason, and not the same reason', () {
+      const CupertinoSearchTextField plain = CupertinoSearchTextField();
+      final String? prefix = NativeCupertinoTextField.searchFallbackReason(
+        onSuffixTap: null,
+        prefixIcon: const Icon(CupertinoIcons.person),
+        suffixIcon: plain.suffixIcon,
+      );
+      final String? suffix = NativeCupertinoTextField.searchFallbackReason(
+        onSuffixTap: null,
+        prefixIcon: plain.prefixIcon,
+        suffixIcon: const Icon(CupertinoIcons.clear_thick),
+      );
+      expect(prefix, isNotNull);
+      expect(suffix, isNotNull);
+      expect(prefix, isNot(suffix));
+      // And both at once, in map order, which is the order the constructor
+      // declares them in.
+      expect(
+        NativeCupertinoTextField.searchFallbackReason(
+          onSuffixTap: null,
+          prefixIcon: const Icon(CupertinoIcons.person),
+          suffixIcon: const Icon(CupertinoIcons.clear_thick),
+        ),
+        '$prefix, $suffix',
+      );
+    });
+
+    test('the same glyph dressed differently is still not the system\'s', () {
+      // The reason the comparison is every field and not just `icon`. The
+      // system's magnifier is the system's: it is drawn in the colour and at
+      // the size UISearchTextField picks, and `itemColor`/`itemSize` reach it
+      // through an IconTheme the native path does not have. So a default glyph
+      // given a colour, a size, a weight or a shadow of its own is as
+      // inexpressible as a different glyph.
+      const CupertinoSearchTextField plain = CupertinoSearchTextField();
+      for (final Icon dressed in <Icon>[
+        const Icon(CupertinoIcons.search, color: Color(0xFFFF0000)),
+        const Icon(CupertinoIcons.search, size: 40.0),
+        const Icon(CupertinoIcons.search, weight: 700.0),
+        const Icon(CupertinoIcons.search, shadows: <Shadow>[Shadow(blurRadius: 2.0)]),
+        const Icon(CupertinoIcons.search, semanticLabel: 'find'),
+      ]) {
+        expect(
+          NativeCupertinoTextField.searchFallbackReason(
+            onSuffixTap: null,
+            prefixIcon: dressed,
+            suffixIcon: plain.suffixIcon,
+          ),
+          isNotNull,
+          reason: '$dressed was read as the system magnifier',
+        );
+      }
+      // And a prefixIcon that is not an Icon at all. The slot is typed Widget.
+      expect(
+        NativeCupertinoTextField.searchFallbackReason(
+          onSuffixTap: null,
+          prefixIcon: const Text('@'),
+          suffixIcon: plain.suffixIcon,
+        ),
+        isNotNull,
+      );
+    });
+
+    test('the comparison is on what the Icon says, not on which Icon it is', () {
+      // The measurement the fix rests on, kept here because the obvious
+      // simplification of `isSystemSearchIcon` is `icon == const
+      // Icon(CupertinoIcons.search)`, and that is always false. `Icon` does
+      // not override `==`, so equality is identity — and const *widget*
+      // instances are not canonicalised under `--track-widget-creation`, which
+      // is on for debug builds and for `flutter test`. Every widget
+      // constructor call gets its own creation location and the location is
+      // part of the constant.
+      //
+      // These two assertions are the only thing in this file that depends on
+      // how the test host was compiled, and they name the flag so a failure
+      // explains itself: with `--no-track-widget-creation` both are true, and
+      // the comparison in `isSystemSearchIcon` is right either way.
+      const String tracked = 'this assumes the default --track-widget-creation';
+      expect(
+        identical(const Icon(CupertinoIcons.search), const Icon(CupertinoIcons.search)),
+        isFalse,
+        reason: tracked,
+      );
+      expect(
+        const Icon(CupertinoIcons.search) == const Icon(CupertinoIcons.search),
+        isFalse,
+        reason: tracked,
+      );
+      // It is only the widget: a plain const class and the IconData itself do
+      // canonicalise, which is what makes the field-by-field read work.
+      expect(identical(CupertinoIcons.search, CupertinoIcons.search), isTrue);
+      // So an Icon built at run time, with the default glyph and nothing else,
+      // has to be accepted — an identity test would refuse it, and would
+      // refuse the constructor's own default too.
+      const CupertinoSearchTextField plain = CupertinoSearchTextField();
+      // Built through a list so the expression cannot be const-folded back
+      // into the same constant the default is, which is the whole point.
+      final IconData glyph = <IconData>[CupertinoIcons.search].first;
+      expect(
+        NativeCupertinoTextField.searchFallbackReason(
+          onSuffixTap: null,
+          prefixIcon: Icon(glyph),
+          suffixIcon: plain.suffixIcon,
+        ),
+        isNull,
+      );
+    });
+
+    test('a replaced clear-button behaviour is a reason, as it already was', () {
+      const CupertinoSearchTextField plain = CupertinoSearchTextField();
+      expect(
+        NativeCupertinoTextField.searchFallbackReason(
+          onSuffixTap: () {},
+          prefixIcon: plain.prefixIcon,
+          suffixIcon: plain.suffixIcon,
+        ),
+        isNotNull,
+      );
+    });
+
+    test('the properties both entry points have are asked once, by the function '
+        'that explains them', () {
+      // cursorWidth, cursorHeight and restorationId used to be asked in the
+      // search field's own map as well as in `fallbackReason`, and the search
+      // field's copy said only `'restorationId is set'` where the shared one
+      // says why. Worse, the values handed to the shared one were hardcoded to
+      // their defaults, so it was answering about a field nobody configured.
+      // The three are not parameters here any more, which this call is what
+      // compile-checks, and the wording that survived is the explaining one.
+      expect(reasonFor(restorationId: 'the-field'), contains('EditableText'));
+      expect(
+        NativeCupertinoTextField.searchFallbackReason(
+          onSuffixTap: null,
+          prefixIcon: const Icon(CupertinoIcons.search),
+          suffixIcon: const Icon(CupertinoIcons.xmark_circle_fill),
+        ),
         isNull,
       );
     });

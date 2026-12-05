@@ -196,6 +196,14 @@ class NativeCupertinoSegmentedControl extends StatefulWidget {
   }
 
   /// The segments for [children], or null if any of them has no native form.
+  ///
+  /// An empty map describes as an empty list of segments rather than as no
+  /// native form, which is deliberate only in the sense that it is
+  /// unreachable: `CupertinoSegmentedControl` asserts `children.length >= 2`.
+  /// Said here because the sibling describers disagree about the empty case —
+  /// [NativeMenuDescriber.describe] and [NativeCupertinoPicker.describeTitles]
+  /// both refuse it — and the next reader should know this one is not an
+  /// oversight that survived. See #68.
   static List<NativeSegment>? describeAll<T extends Object>(
     Map<T, Widget> children,
     Set<T> disabledChildren,

@@ -212,6 +212,21 @@ List<String> _widgetFields(String source) {
       .toList();
 }
 
+/// [NativeCupertinoPopUpButton.fallbackReason] with a title, since most of
+/// these tests are about the icon and a pull-down with no title at all is its
+/// own case.
+String? popUpReason({
+  required bool pullsDown,
+  String? title = 'Options',
+  required String? symbol,
+}) {
+  return NativeCupertinoPopUpButton.fallbackReason(
+    pullsDown: pullsDown,
+    title: title,
+    symbol: symbol,
+  );
+}
+
 void main() {
   group('a toolbar item UIKit would draw as nothing', () {
     test('an ordinary bar renders natively', () {
@@ -343,19 +358,13 @@ void main() {
 
   group("the pop-up button's icon, which only AppKit has nowhere to put", () {
     test('an icon on a pull-down, and a pop-up with no icon, both render natively', () {
-      // Three of the four cells, and they are the same on both platforms.
-      expect(
-        NativeCupertinoPopUpButton.fallbackReason(pullsDown: false, symbol: null),
-        isNull,
-      );
-      expect(
-        NativeCupertinoPopUpButton.fallbackReason(pullsDown: true, symbol: null),
-        isNull,
-      );
-      expect(
-        NativeCupertinoPopUpButton.fallbackReason(pullsDown: true, symbol: 'gear'),
-        isNull,
-      );
+      // Three of the four icon cells, and they are the same on both
+      // platforms. A title is passed throughout this group except where the
+      // test is about its absence: a pull-down's title and its symbol are
+      // what fill its label, so the two cannot be varied independently.
+      expect(popUpReason(pullsDown: false, symbol: null), isNull);
+      expect(popUpReason(pullsDown: true, symbol: null), isNull);
+      expect(popUpReason(pullsDown: true, symbol: 'gear'), isNull);
     });
 
     test('an icon on a pop-up is a problem AppKit has and UIKit does not', () {
@@ -366,10 +375,7 @@ void main() {
       // machine exercises one half and a Linux or iOS runner the other --
       // asserted as a consequence of the platform rather than as a fixed
       // answer, which is the only honest form this test has.
-      final String? reason = NativeCupertinoPopUpButton.fallbackReason(
-        pullsDown: false,
-        symbol: 'gear',
-      );
+      final String? reason = popUpReason(pullsDown: false, symbol: 'gear');
       expect(reason, CupertinoNativeBackend.isAppKit ? isNotNull : isNull);
     });
 
@@ -380,24 +386,23 @@ void main() {
       // fixed title and image and marks no row. Pinning the pair means a
       // condition that lost its `pullsDown` test would fail here rather than
       // merely becoming more conservative.
+      expect(popUpReason(pullsDown: true, symbol: 'gear'), isNull);
       expect(
-        NativeCupertinoPopUpButton.fallbackReason(pullsDown: true, symbol: 'gear'),
-        isNull,
-      );
-      expect(
-        NativeCupertinoPopUpButton.fallbackReason(pullsDown: false, symbol: 'gear'),
+        popUpReason(pullsDown: false, symbol: 'gear'),
         CupertinoNativeBackend.isAppKit ? isNotNull : isNull,
       );
     });
 
     test('its platform test agrees with the accessor the siblings use', () {
-      // This reason reads `dart:io`'s `Platform.isMacOS` directly, where the
-      // other two configuration-and-platform reasons in the package --
-      // NativeCupertinoStepper's and NativeCupertinoDatePicker's -- read
+      // This reason used to read `dart:io`'s `Platform.isMacOS` directly,
+      // where the other two configuration-and-platform reasons in the package
+      // -- NativeCupertinoStepper's and NativeCupertinoDatePicker's -- read
       // `CupertinoNativeBackend.isAppKit`, which exists for exactly this job
-      // and says so in its doc. The two agree everywhere `dart:io` exists, so
-      // this is pinning that the odd one out is not *also* answering
-      // differently.
+      // and says so in its doc. It now reads the accessor too. The two agree
+      // everywhere `dart:io` exists, so this stays as the guard that they do:
+      // `isAppKit` is `!kIsWeb && Platform.isMacOS`, and a difference between
+      // them would mean the accessor had stopped meaning what the siblings
+      // read it for.
       expect(Platform.isMacOS, CupertinoNativeBackend.isAppKit);
     });
   });
@@ -414,50 +419,52 @@ void main() {
       // group up, where an unmappable icon on an item with no label takes the
       // whole bar back rather than show a blank. The difference is defensible
       // for a *pop-up*, which still draws the selected row's title and so is
-      // never blank -- but a pull-down shows a fixed title and image and
-      // nothing else, and `CupertinoPopUpButton`'s own assert admits an
-      // icon-only pull-down. See the skipped test below.
+      // never blank. For a pull-down it was not, and the test below is where
+      // that was fixed.
       expect(
-        NativeCupertinoPopUpButton.fallbackReason(
-          pullsDown: false,
-          symbol: CupertinoSfSymbols.nameFor(_noSymbol),
-        ),
-        NativeCupertinoPopUpButton.fallbackReason(pullsDown: false, symbol: null),
+        popUpReason(pullsDown: false, symbol: CupertinoSfSymbols.nameFor(_noSymbol)),
+        popUpReason(pullsDown: false, symbol: null),
       );
+      // A *titled* pull-down still swallows the unmappable icon, and that is
+      // the right answer: the label has the title in it, so the button is not
+      // blank, and refusing would cost a very ordinary button its native form
+      // over a missing glyph.
       expect(
-        NativeCupertinoPopUpButton.fallbackReason(
-          pullsDown: true,
-          symbol: CupertinoSfSymbols.nameFor(_noSymbol),
-        ),
+        popUpReason(pullsDown: true, symbol: CupertinoSfSymbols.nameFor(_noSymbol)),
         isNull,
       );
     });
 
-    test(
-      'a pull-down with no title and an unmappable icon would reach the system blank',
-      () {
-        // `CupertinoPopUpButton(items: ..., icon: CupertinoIcons.bluetooth,
-        // pullsDown: true)` passes the constructor's assert -- it has an icon
-        // -- and arrives here as `pullsDown: true, symbol: null`, which is
-        // null, which is the native path. On iOS the UIButton's configuration
-        // then gets no image and no title; on macOS the pull-down's label item
-        // is `NSMenuItem(title: "")` with no image. Either way it is a blank
-        // button that still takes taps, which is the exact shape
-        // NativeCupertinoToolbar.fallbackReason exists to refuse.
-        //
-        // The function cannot currently answer this: it is not told the title,
-        // so it cannot tell an icon-only pull-down from a titled one. Fixing
-        // it is a signature change in lib/, which this tranche does not touch.
-        expect(
-          NativeCupertinoPopUpButton.fallbackReason(pullsDown: true, symbol: null),
-          isNotNull,
-        );
-      },
-      skip:
-          '#59: Reported: fallbackReason takes no title, so an icon-only pull-down '
-          'whose icon has no SF Symbol renders natively as a blank button. The '
-          'toolbar declines exactly this shape. Needs a lib/ change.',
-    );
+    test('a pull-down with no title and an unmappable icon keeps the painter', () {
+      // #59. `CupertinoPopUpButton(items: ..., icon: CupertinoIcons.bluetooth,
+      // pullsDown: true)` passes the constructor's assert -- it has an icon --
+      // and arrives here with no title and, because no SF Symbol draws that
+      // glyph, no symbol either. A pull-down's label is exactly those two
+      // things: `UIButton.Configuration.title` plus `.image` on iOS, and the
+      // hidden first NSMenuItem that `usesItemFromMenu` reads on macOS. With
+      // neither, both platforms draw an empty label -- a blank button that
+      // still takes taps, the exact shape
+      // NativeCupertinoToolbar.fallbackReason exists to refuse.
+      expect(popUpReason(pullsDown: true, title: null, symbol: null), isNotNull);
+    });
+
+    test('and the three neighbouring cells are unaffected', () {
+      // The boundary, in all three directions. A title rescues it, a symbol
+      // rescues it, and a *pop-up* with neither is fine because the control
+      // draws the selected row.
+      expect(popUpReason(pullsDown: true, title: 'Options', symbol: null), isNull);
+      expect(popUpReason(pullsDown: true, title: null, symbol: 'gear'), isNull);
+      expect(popUpReason(pullsDown: false, title: null, symbol: null), isNull);
+    });
+
+    test('an empty title is a title, because the caller asked for one', () {
+      // `Text('')` describes as the empty string, which is a label the caller
+      // deliberately left blank rather than one that is missing. The widget
+      // would draw an empty pull-down either way, but that is the caller's
+      // decision and not a property being dropped -- which is the only thing
+      // this reason is about.
+      expect(popUpReason(pullsDown: true, title: '', symbol: null), isNull);
+    });
   });
 
   group('the seven that cannot fall back', () {

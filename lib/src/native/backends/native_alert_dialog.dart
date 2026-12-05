@@ -100,6 +100,23 @@ abstract final class NativeAlertDescriber {
   }
 
   static CupertinoNativeAlertAction? _describeAction(Widget child, {bool forceCancel = false}) {
+    if (forceCancel && _isDestructive(child)) {
+      // `UIAlertAction.Style` is a closed set of three -- default, cancel and
+      // destructive -- so "destructive *and* cancel" is a fourth thing with no
+      // native form. Upstream's painted sheet resolves `systemRed` for it
+      // whether or not it is the cancel button, so sending the nearest style
+      // would throw the caller's own `isDestructiveAction` away. Returning
+      // null refuses the action, and one refused action keeps the whole sheet
+      // painted -- which is the one place it is drawn the way the caller asked.
+      //
+      // Reachable only through [CupertinoActionSheet.cancelButton], which is
+      // the only thing that sets `forceCancel`: a [CupertinoAlertDialog] has
+      // no cancel slot, and its actions are all ordinary ones, so a
+      // destructive action in a dialog is still described as destructive.
+      // Either action widget may fill that slot, though, so both kinds are
+      // read here.
+      return null;
+    }
     switch (child) {
       case CupertinoDialogAction(
         :final Widget child,
@@ -148,10 +165,27 @@ abstract final class NativeAlertDescriber {
     }
   }
 
+  /// Whether [child] is an alert or sheet action its caller marked dangerous.
+  ///
+  /// Both action widgets carry the flag and either can be a sheet's cancel
+  /// button, so the combination [_describeAction] refuses has to be read off
+  /// either of them. Anything else is not an action at all, and the switch
+  /// below refuses it for its own reasons.
+  static bool _isDestructive(Widget child) {
+    return switch (child) {
+      CupertinoDialogAction(:final bool isDestructiveAction) => isDestructiveAction,
+      CupertinoActionSheetAction(:final bool isDestructiveAction) => isDestructiveAction,
+      _ => false,
+    };
+  }
+
   static CupertinoNativeAlertActionStyle _style({
     required bool isDestructive,
     required bool isCancel,
   }) {
+    // Cancel first, and the order is not a precedence: the one configuration
+    // that would need one -- a destructive cancel button -- never reaches
+    // here, because [_describeAction] refuses it rather than pick a winner.
     if (isCancel) {
       return CupertinoNativeAlertActionStyle.cancel;
     }

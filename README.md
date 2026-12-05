@@ -298,6 +298,28 @@ icon beside a label inside a `CupertinoButton` is **not** one of them: a `Row`
 of an SF Symbol and a `Text` becomes the button's own image and title, laid out
 by `UIButton`/`NSButton`.
 
+A few of them depend on the platform, because the two frameworks are not
+equally expressive. The same widget can therefore be a system control on an
+iPhone and a painted one on a Mac:
+
+```dart
+// A real UISwitch on iOS, which has onTintColor and thumbTintColor.
+// Flutter-painted on macOS, because NSSwitch draws in the user's system
+// accent colour and takes no colour of its own.
+CupertinoSwitch(value: on, onChanged: onChanged, thumbColor: CupertinoColors.systemPink)
+```
+
+The others are `CupertinoStepper(continuous: false)`, a `CupertinoDatePicker`
+with a `minuteInterval`, and an icon on a `CupertinoPopUpButton` that is not a
+pull-down — all three AppKit-only, and all three listed in their backends.
+
+Note what the switch example implies: an app that sets
+`CupertinoThemeData.applyThemeToAll` gives every switch a track colour without
+naming one, so on macOS every switch in that app keeps the painter. That is the
+correct answer — the app asked for its own colour and a Mac switch cannot
+give it — but it is worth knowing before wondering why the Mac build looks
+less native than the iPhone one.
+
 ## Controlling it
 
 Native rendering is on by default on iOS and macOS. To pin a subtree — for
