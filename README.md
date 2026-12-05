@@ -115,6 +115,10 @@ Beyond what `cupertino_ui` defines:
 | `CupertinoSearchBar` | `UISearchBar` | — |
 | `CupertinoPasteButton` | `UIPasteControl` (iOS 16+) | — |
 | `CupertinoContentUnavailableView` | `UIContentUnavailableView` (iOS 17+) | — |
+| `CupertinoComboBox` | — (composed) | `NSComboBox` |
+| `CupertinoTokenField` | — (composed) | `NSTokenField` |
+| `CupertinoPathControl` | — (composed) | `NSPathControl` |
+| `CupertinoLevelIndicator` | — (composed) | `NSLevelIndicator` |
 
 The gaps are not missing work. **UIKit has no checkbox and no radio control** —
 iOS expresses both as a checkmark in a list row — so those widgets keep
@@ -163,6 +167,19 @@ and move between releases — 64 points for a plain bar and 111 with a scope bar
 on iOS 26 — so the bar measures itself and reports the height it needs, and the
 Dart side takes it as a floor. The composed bar still fixes the box; this only
 stops it being shorter than the system bar can live in.
+
+The last four are macOS-only not because the iOS work is outstanding but
+because UIKit has nothing to wrap. There is no `UIComboBox`, no token field, no
+path control and no level indicator: an iPhone picks from a sheet rather than a
+drop-down attached to a field, addresses a file through a document picker rather
+than a clickable path, and shows a level with a progress view. So on iOS — and
+on Android, the web and Linux — these four are the composed implementation
+always, which makes that implementation the control rather than a fallback, and
+it is the one tested by the suite. Each is still shaped by the real class:
+`CupertinoLevelIndicator`'s scale runs 0 to 5 by default because
+`NSLevelIndicator.maxValue` does, and its `discreteCapacity` and `rating` styles
+read that range as a count, so a percentage gauge says `max: 100` and a rating
+out of five says nothing.
 
 `CupertinoPasteButton` is the only way to read the pasteboard **without the
 system's "Allow Paste?" banner**: tapping a `UIPasteControl` is itself the

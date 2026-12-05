@@ -207,6 +207,11 @@ class _GalleryPageState extends State<GalleryPage> {
   int _scope = 0;
   String _lastPaste = 'nothing yet';
   String _lastToolbarItem = 'none yet';
+  final TextEditingController _comboBox = TextEditingController(text: 'Helvetica');
+  int _comboIndex = 1;
+  List<String> _tokens = <String>['ada@example.com', 'grace@example.com'];
+  String _clickedComponent = 'none yet';
+  double _capacity = 62;
 
   /// Rows for the pop-up and pull-down buttons. No callbacks: a pop-up
   /// button reports the chosen row through `onSelected`, which is the whole
@@ -247,6 +252,7 @@ class _GalleryPageState extends State<GalleryPage> {
     _password.dispose();
     _search.dispose();
     _searchBar.dispose();
+    _comboBox.dispose();
     super.dispose();
   }
 
@@ -722,6 +728,89 @@ class _GalleryPageState extends State<GalleryPage> {
                       actionLabel: 'New Draft',
                       onAction: () => setState(() => _lastToolbarItem = 'New Draft'),
                     ),
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'AppKit controls',
+              footer:
+                  'Four AppKit controls UIKit has no answer to at all, so on '
+                  'iOS every one of these is the composed form rather than a '
+                  'fallback from a failed attempt. A combo box is a text '
+                  'field that is also a list, and the user may type a value '
+                  'the list has never held. A token field turns text into '
+                  'discrete objects: on a Mac the arrow keys walk between '
+                  'them and Delete removes a whole one, which chips in a Wrap '
+                  'cannot do and the widget says so. NSPathControl draws the '
+                  "Finder's own icons and truncates out of the middle, "
+                  'neither of which Flutter can ask for. NSLevelIndicator is '
+                  'four indicators behind one class, and the capacity styles '
+                  'colour themselves at the warning and critical thresholds '
+                  'in system colours a caller does not choose.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Combo box',
+                  note: 'NSComboBox. Typed or chosen: '
+                      '${_comboIndex < 0 ? 'typed' : 'row $_comboIndex'}',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoComboBox(
+                    controller: _comboBox,
+                    items: const <String>['Courier', 'Helvetica', 'Menlo', 'Times'],
+                    selectedIndex: _comboIndex,
+                    completes: true,
+                    placeholder: 'Font',
+                    // A typed value has no selection: that is the widget's
+                    // contract, kept here rather than in the control.
+                    onChanged: (String _) => setState(() => _comboIndex = -1),
+                    onSelected: (int index) => setState(() => _comboIndex = index),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Token field',
+                  note: '${_tokens.length} tokens. Type a comma to commit one.',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoTokenField(
+                    tokens: _tokens,
+                    completions: const <String>[
+                      'ada@example.com',
+                      'alan@example.com',
+                      'grace@example.com',
+                    ],
+                    onChanged: (List<String> tokens) => setState(() => _tokens = tokens),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Path control',
+                  note: 'Last clicked: $_clickedComponent',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoPathControl(
+                    path: '/System/Library/CoreServices',
+                    onClicked: (int index, String path) =>
+                        setState(() => _clickedComponent = path),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Level indicator',
+                  note: 'Capacity: ${_capacity.round()} of 100. Drag it.',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoLevelIndicator(
+                    style: CupertinoLevelIndicatorStyle.continuousCapacity,
+                    value: _capacity,
+                    max: 100,
+                    warningValue: 70,
+                    criticalValue: 90,
+                    onChanged: (double value) => setState(() => _capacity = value),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Rating',
+                  note: 'The same class, drawing stars.',
+                  wide: true,
+                  build: (BuildContext context) => const CupertinoLevelIndicator(
+                    style: CupertinoLevelIndicatorStyle.rating,
+                    value: 3,
+                    max: 5,
                   ),
                 ),
               ],
