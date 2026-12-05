@@ -1281,6 +1281,68 @@ class _GalleryPageState extends State<GalleryPage> {
               ],
             ),
             _ShowcaseSection(
+              title: 'Grouping box',
+              footer:
+                  'A real NSBox on macOS: AppKit draws the border, the title '
+                  'band and the separator rule, and a System Settings pane is '
+                  'built out of these. A platform view cannot be the parent of '
+                  'a Flutter subtree, so the box is drawn behind what it holds '
+                  'and the child is padded into the content area a real '
+                  'subview would have been given — five points on each edge, '
+                  'and seventeen at the top once there is a title, read from '
+                  'the box rather than written down. UIKit has no counterpart '
+                  'at all, so on iOS CupertinoBox paints the same geometry '
+                  'itself.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Titled',
+                  note: 'NSBoxPrimary, title on the top border.',
+                  wide: true,
+                  build: (BuildContext context) => const CupertinoBox(
+                    title: 'Appearance',
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: Text('Grouped controls go here.'),
+                    ),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Untitled',
+                  note: 'No title, so no band is reserved.',
+                  wide: true,
+                  build: (BuildContext context) => const CupertinoBox(
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: Text('A plain group.'),
+                    ),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Custom',
+                  note: 'NSBoxCustom, drawn from fill, border and radius.',
+                  wide: true,
+                  build: (BuildContext context) => const CupertinoBox(
+                    style: CupertinoBoxStyle.custom,
+                    fillColor: CupertinoColors.systemFill,
+                    borderColor: CupertinoColors.systemBlue,
+                    borderWidth: 2.0,
+                    cornerRadius: 10.0,
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: Text('A custom box makes no title band.'),
+                    ),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Separator',
+                  note: 'NSBoxSeparator: one point, and it holds nothing.',
+                  wide: true,
+                  build: (BuildContext context) =>
+                      const CupertinoBox(style: CupertinoBoxStyle.separator),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
               title: 'Combo button',
               footer:
                   'A real NSComboButton on macOS 13 and later: AppKit draws '

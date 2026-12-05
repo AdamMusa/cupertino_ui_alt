@@ -57,6 +57,21 @@ double cupertino_ui_alt_system_bar_height(int32_t bar);
 // package guessing them. See #82.
 double cupertino_ui_alt_tab_bar_height(double bottom_inset);
 
+// Returns one edge of the content inset an NSBox of `box_type` with
+// `title_position` gives whatever it contains, in points, or 0 where there is
+// no NSBox. `edge` is 0 left, 1 top, 2 right, 3 bottom, in Flutter's order.
+//
+// `box_type` is a NativeBoxType index (0 primary, 1 separator, 2 custom) and
+// `title_position` an NSBox.TitlePosition index (0 noTitle through 6
+// belowBottom).
+//
+// Asked rather than hardcoded because it is nine different answers: a primary
+// box moves its top inset from 5 to 17 to make a title band, where a custom
+// box is a flat 6 on every edge and makes no room for a title at all. See #91.
+// Always 0 on iOS, which has no NSBox.
+double cupertino_ui_alt_box_content_inset(int32_t box_type, int32_t title_position,
+                                          int32_t edge);
+
 // Plays a haptic. `style` is a CupertinoHapticStyle index:
 // 0 light, 1 medium, 2 heavy, 3 selection, 4 success, 5 warning, 6 error.
 void cupertino_ui_alt_trigger_haptic(int32_t style);

@@ -371,6 +371,24 @@ void main() {
       );
     });
 
+    test('BoxProperties', () {
+      expectSurvives(
+        BoxProperties(
+          theme: NativeTheme(brightness: NativeBrightness.dark),
+          textDirection: NativeTextDirection.rtl,
+          title: 'Appearance',
+          titlePosition: NativeBoxTitlePosition.atTop,
+          type: NativeBoxType.custom,
+          fillColor: 0xFF1C1C1E,
+          borderColor: 0x4D3C3C43,
+          borderWidth: 1.0,
+          cornerRadius: 6.0,
+          transparent: false,
+        ),
+        fieldCount: 10,
+      );
+    });
+
     test('PickerProperties, with its row titles', () {
       expectSurvives(
         PickerProperties(
@@ -652,6 +670,7 @@ void main() {
       expectSurvives(ComboButtonProperties(), fieldCount: 8);
       expectSurvives(IconProperties(), fieldCount: 7);
       expectSurvives(BarMaterialProperties(), fieldCount: 3);
+      expectSurvives(BoxProperties(), fieldCount: 10);
       expectSurvives(PickerProperties(), fieldCount: 9);
       expectSurvives(DatePickerProperties(), fieldCount: 9);
       expectSurvives(NativeSegment(), fieldCount: 3);
