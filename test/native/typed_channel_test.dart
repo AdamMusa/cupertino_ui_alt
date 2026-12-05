@@ -477,23 +477,43 @@ void main() {
       );
     });
 
-    // `textRevision` is the thirty-sixth, and this is the only thing in the
-    // suite that can say anything about it. What it does -- let the platform
-    // view tell a value the caller assigned from the echo of a keystroke the
-    // field originated -- happens entirely on the native side of a round trip
-    // that does not exist under `flutter test`, because `isAvailable` is false
-    // and every widget test renders `EditableText`. The behaviour was measured
-    // on a device instead: a seven-character burst injected into a native
-    // field arrived as four characters before the fix and as seven after,
-    // against a painted field in the same app that took all seven both times.
-    // See #76. All this test can do is pin the field onto the wire.
-    test('TextFieldProperties, all thirty-six fields', () {
+    // Three of these fields do nothing a test here can see, and this is the
+    // only thing in the suite that mentions any of them.
+    //
+    // `textRevision` lets the platform view tell a value the caller assigned
+    // from the echo of a keystroke the field originated, which happens
+    // entirely on the native side of a round trip that does not exist under
+    // `flutter test`: `isAvailable` is false and every widget test renders
+    // `EditableText`. Measured on a device instead -- a seven-character burst
+    // injected into a native field arrived as four characters before the fix
+    // and as seven after, against a painted field in the same app that took
+    // all seven both times. See #76.
+    //
+    // `inputAccessoryItems` and `inputAccessoryTintColor` become a `UIToolbar`
+    // installed as the field's `inputAccessoryView`, which only UIKit can do.
+    // Measured the same way: `viewInsets.bottom` was 328 for a bare native
+    // field and 376 for one carrying the bar, the 48 points `UIToolbar`
+    // reports on iOS 27, and a press on its `Done` item arrived back in Dart.
+    // See #72.
+    //
+    // All this test can do with the three is pin them onto the wire.
+    test('TextFieldProperties, all thirty-eight fields', () {
       expectSurvives(
         TextFieldProperties(
           theme: NativeTheme(brightness: NativeBrightness.light, textScaleFactor: 1.0),
           textDirection: NativeTextDirection.ltr,
           text: 'hello',
           textRevision: 7,
+          inputAccessoryItems: <NativeToolbarItem>[
+            NativeToolbarItem(kind: NativeToolbarItemKind.flexibleSpace),
+            NativeToolbarItem(
+              kind: NativeToolbarItemKind.button,
+              title: 'Done',
+              style: NativeToolbarItemStyle.done,
+              enabled: true,
+            ),
+          ],
+          inputAccessoryTintColor: 0xFF0A84FF,
           selectionStart: 1,
           selectionEnd: 4,
           placeholder: 'Search',
@@ -527,7 +547,7 @@ void main() {
           borderRadius: 8.0,
           contentInsets: NativeEdgeInsets(left: 7.0, top: 6.0, right: 7.0, bottom: 6.0),
         ),
-        fieldCount: 36,
+        fieldCount: 38,
       );
     });
   });
@@ -638,7 +658,7 @@ void main() {
       expectSurvives(SegmentedControlProperties(), fieldCount: 15);
       expectSurvives(NativeTabBarItem(), fieldCount: 4);
       expectSurvives(TabBarProperties(), fieldCount: 10);
-      expectSurvives(TextFieldProperties(), fieldCount: 36);
+      expectSurvives(TextFieldProperties(), fieldCount: 38);
       expectSurvives(NativeAlertAction(), fieldCount: 4);
       expectSurvives(NativeAlertRequest(), fieldCount: 6);
       expectSurvives(NativeMenuItem(), fieldCount: 6);

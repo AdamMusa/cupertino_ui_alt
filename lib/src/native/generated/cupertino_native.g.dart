@@ -3115,6 +3115,8 @@ class TextFieldProperties {
     this.textDirection,
     this.text,
     this.textRevision,
+    this.inputAccessoryItems,
+    this.inputAccessoryTintColor,
     this.selectionStart,
     this.selectionEnd,
     this.placeholder,
@@ -3171,6 +3173,25 @@ class TextFieldProperties {
   /// this package does; the platform views treat a null as "apply it", so an
   /// untracked push behaves as it did before this field existed.
   int? textRevision;
+
+  /// The bar to put above the keyboard, as `inputAccessoryView`.
+  ///
+  /// The same slots a `CupertinoToolbar` takes, because the bar above an iOS
+  /// keyboard is a `UIToolbar` -- that is what `inputAccessoryView` is nearly
+  /// always set to, and the one this package already knows how to build.
+  ///
+  /// Null is the ordinary case: no bar. An empty list is not the same thing and
+  /// is refused on the Dart side rather than sent, because a `UIToolbar` with
+  /// no items is a visible empty bar above the keyboard, not the absence of
+  /// one.
+  ///
+  /// macOS reads this and does nothing with it: there is no keyboard for a bar
+  /// to sit above, and a Mac form puts the same affordances in the window. The
+  /// Dart side never sends it there.
+  List<NativeToolbarItem>? inputAccessoryItems;
+
+  /// `UIToolbar.tintColor` for the accessory bar, if one is set.
+  int? inputAccessoryTintColor;
 
   /// The selection, in UTF-16 code units. Both ends are always sent together
   /// and are the caret position when they are equal.
@@ -3274,6 +3295,8 @@ class TextFieldProperties {
       textDirection,
       text,
       textRevision,
+      inputAccessoryItems,
+      inputAccessoryTintColor,
       selectionStart,
       selectionEnd,
       placeholder,
@@ -3320,38 +3343,40 @@ class TextFieldProperties {
       textDirection: result[1] as NativeTextDirection?,
       text: result[2] as String?,
       textRevision: result[3] as int?,
-      selectionStart: result[4] as int?,
-      selectionEnd: result[5] as int?,
-      placeholder: result[6] as String?,
-      searchStyle: result[7] as bool?,
-      chrome: result[8] as NativeTextFieldChrome?,
-      enabled: result[9] as bool?,
-      readOnly: result[10] as bool?,
-      obscureText: result[11] as bool?,
-      keyboardType: result[12] as NativeKeyboardType?,
-      textInputAction: result[13] as NativeTextInputAction?,
-      textCapitalization: result[14] as NativeTextCapitalization?,
-      textAlign: result[15] as NativeTextAlign?,
-      autocorrect: result[16] as bool?,
-      enableSuggestions: result[17] as bool?,
-      smartDashes: result[18] as bool?,
-      smartQuotes: result[19] as bool?,
-      maxLength: result[20] as int?,
-      clearButtonMode: result[21] as NativeOverlayVisibilityMode?,
-      keyboardAppearance: result[22] as NativeBrightness?,
-      autofillHint: result[23] as NativeAutofillHint?,
-      fontSize: result[24] as double?,
-      fontWeight: result[25] as NativeFontWeight?,
-      letterSpacing: result[26] as double?,
-      foregroundColor: result[27] as int?,
-      placeholderColor: result[28] as int?,
-      placeholderFontSize: result[29] as double?,
-      cursorColor: result[30] as int?,
-      backgroundColor: result[31] as int?,
-      borderColor: result[32] as int?,
-      borderWidth: result[33] as double?,
-      borderRadius: result[34] as double?,
-      contentInsets: result[35] as NativeEdgeInsets?,
+      inputAccessoryItems: (result[4] as List<Object?>?)?.cast<NativeToolbarItem>(),
+      inputAccessoryTintColor: result[5] as int?,
+      selectionStart: result[6] as int?,
+      selectionEnd: result[7] as int?,
+      placeholder: result[8] as String?,
+      searchStyle: result[9] as bool?,
+      chrome: result[10] as NativeTextFieldChrome?,
+      enabled: result[11] as bool?,
+      readOnly: result[12] as bool?,
+      obscureText: result[13] as bool?,
+      keyboardType: result[14] as NativeKeyboardType?,
+      textInputAction: result[15] as NativeTextInputAction?,
+      textCapitalization: result[16] as NativeTextCapitalization?,
+      textAlign: result[17] as NativeTextAlign?,
+      autocorrect: result[18] as bool?,
+      enableSuggestions: result[19] as bool?,
+      smartDashes: result[20] as bool?,
+      smartQuotes: result[21] as bool?,
+      maxLength: result[22] as int?,
+      clearButtonMode: result[23] as NativeOverlayVisibilityMode?,
+      keyboardAppearance: result[24] as NativeBrightness?,
+      autofillHint: result[25] as NativeAutofillHint?,
+      fontSize: result[26] as double?,
+      fontWeight: result[27] as NativeFontWeight?,
+      letterSpacing: result[28] as double?,
+      foregroundColor: result[29] as int?,
+      placeholderColor: result[30] as int?,
+      placeholderFontSize: result[31] as double?,
+      cursorColor: result[32] as int?,
+      backgroundColor: result[33] as int?,
+      borderColor: result[34] as int?,
+      borderWidth: result[35] as double?,
+      borderRadius: result[36] as double?,
+      contentInsets: result[37] as NativeEdgeInsets?,
     );
   }
 
@@ -3368,6 +3393,8 @@ class TextFieldProperties {
         _deepEquals(textDirection, other.textDirection) &&
         _deepEquals(text, other.text) &&
         _deepEquals(textRevision, other.textRevision) &&
+        _deepEquals(inputAccessoryItems, other.inputAccessoryItems) &&
+        _deepEquals(inputAccessoryTintColor, other.inputAccessoryTintColor) &&
         _deepEquals(selectionStart, other.selectionStart) &&
         _deepEquals(selectionEnd, other.selectionEnd) &&
         _deepEquals(placeholder, other.placeholder) &&
@@ -7797,6 +7824,11 @@ abstract class TextFieldEvents {
   /// never reaches Flutter's gesture arena.
   void onTap();
 
+  /// An item in the keyboard accessory bar was tapped, by its index in
+  /// `inputAccessoryItems`. Spacers are counted and never report, exactly as
+  /// [ToolbarEvents.onItemPressed] counts them.
+  void onAccessoryItemPressed(int index);
+
   /// First-responder status changed.
   ///
   /// The one real focus event in this schema: unlike the embedded controls,
@@ -7874,6 +7906,31 @@ abstract class TextFieldEvents {
         pigeonVar_channel.setMessageHandler((Object? message) async {
           try {
             api.onTap();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.TextFieldEvents.onAccessoryItemPressed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final int arg_index = args[0]! as int;
+          try {
+            api.onAccessoryItemPressed(arg_index);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

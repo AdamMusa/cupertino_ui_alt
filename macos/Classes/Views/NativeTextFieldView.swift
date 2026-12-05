@@ -18,6 +18,9 @@ import AppKit
 /// variant. Toggling `obscureText` therefore replaces the view, which is the
 /// only way to get the real secure field rather than a plain one with its
 /// glyphs hidden.
+///
+/// The keyboard accessory bar is the one part of the schema this file
+/// deliberately does nothing with, and the end of `apply(_:)` says why.
 class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, TextFieldApi,
   NSTextFieldDelegate
 {
@@ -99,6 +102,21 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
     field.needsLayout = true
     field.needsDisplay = true
     container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+    // `inputAccessoryItems` and `inputAccessoryTintColor` are read nowhere in
+    // this file, and that is the whole of the Mac half of them. The property is
+    // `UITextField.inputAccessoryView`: the bar above the keyboard. There is no
+    // keyboard here for a bar to sit above, and a Mac form puts the same
+    // affordances in the window -- a toolbar, or a row of `NSButton`s next to
+    // the field -- where the user can reach them without a text field being
+    // edited at all. So there is no AppKit counterpart to find, and inventing
+    // one (a strip bolted under the field, say) would be this package drawing a
+    // control the system does not have, which is the opposite of the point.
+    // `CupertinoKeyboardAccessory`'s Dart doc says it is iOS-only for the same
+    // reason `CupertinoPageControl` is.
+    //
+    // Belt and braces: the Dart side does not send either property on macOS, so
+    // this comment is here for the reader who greps for the property name, not
+    // for a value that arrives.
   }
 
   // MARK: - TextFieldApi

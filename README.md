@@ -132,6 +132,7 @@ Beyond what `cupertino_ui` defines:
 | `CupertinoPopUpButton` | `UIButton` + `UIMenu` | `NSPopUpButton` |
 | `CupertinoComboButton` | — (composed) | `NSComboButton` (macOS 13+) |
 | `CupertinoToolbar` | `UIToolbar` | — |
+| `CupertinoKeyboardAccessory` | `UIToolbar` as `inputAccessoryView` | — |
 | `CupertinoSearchBar` | `UISearchBar` | — |
 | `CupertinoPasteButton` | `UIPasteControl` (iOS 16+) | — |
 | `CupertinoContentUnavailableView` | `UIContentUnavailableView` (iOS 17+) | — |
@@ -586,6 +587,28 @@ text field can, and a field configured with any of them keeps upstream's
 `EditableText`. A **search** field stays single-line too, because
 `UISearchTextField` and `NSSearchField` are both text fields and there is no
 multiline form to route to.
+
+**The bar above the keyboard is the responder's, not the layout's.**
+`CupertinoKeyboardAccessory` wraps a subtree and gives its text fields a bar of
+`CupertinoToolbarItem`s. On iOS that bar is a real `UIToolbar` set as the
+focused `UITextField`'s `inputAccessoryView` — the only way to reach it from
+Flutter, and worth more than it sounds: an `inputAccessoryView` belongs to the
+*responder*, so UIKit moves it with the keyboard, in the keyboard's own
+animation curve, on the keyboard's own material. A bar a Flutter app positions
+above `MediaQuery.viewInsets` arrives a frame late on every keyboard animation,
+which is why every Flutter form's "Done" bar slides.
+
+Where there is no `UITextField` to hang it on, the bar is composed instead: a
+`CupertinoToolbar` pinned above the keyboard in the nearest `Overlay`. That
+covers macOS, every non-Apple platform, `flutter test`, and — the case that
+matters most on iOS — a field that kept upstream's painted implementation for
+one of the reasons in `fallbackReason`. `inputFormatters` is on that list, and
+a form field with an input formatter is extremely ordinary, so a native-only
+accessory would have been missing exactly where it is most wanted. The bar is
+always there; which half draws it is not something a caller has to think about.
+
+A Mac draws nothing, and that is not work left undone: there is no keyboard for
+a bar to sit above, and a Mac form puts the same affordances in the window.
 
 **A native field is in the focus tree, which it was not until #75.** The
 `FocusNode` you hand `CupertinoTextField` is attached to a real `Focus`, so

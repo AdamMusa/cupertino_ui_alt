@@ -12,6 +12,10 @@ import UIKit
 /// sheet a password manager offers to `textContentType`. Flutter keeps the
 /// `TextEditingController`, which is told about every edit.
 ///
+/// The field also owns the bar above the keyboard: `inputAccessoryItems`
+/// becomes a real `UIToolbar` on `inputAccessoryView`, which is the only place
+/// that bar can come from. See `applyInputAccessory(_:)`.
+///
 /// Two guards matter. Setting `text` to the value the field already holds
 /// resets the caret to the end, so every write is compared first — that is
 /// what makes the round trip through the Dart controller invisible, and it
@@ -43,6 +47,21 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
   /// Whether the field refuses the keyboard, from the last applied struct.
   /// Held for the same reason: `textFieldShouldBeginEditing` is asked on a tap.
   private var isReadOnly = false
+
+  /// The bar above the keyboard, once a push has asked for one.
+  ///
+  /// Built on the first push that carries items and then kept for the life of
+  /// the view, refilled rather than replaced. `applyInputAccessory(_:)` says
+  /// why that distinction is the whole of this.
+  private var accessoryBar: UIToolbar?
+
+  /// The slots `accessoryBar` was last filled from, so an unchanged push does
+  /// not refill it.
+  ///
+  /// Nil means no bar is wanted. It needs no "nothing applied yet" flag
+  /// alongside it: a push that carries items is never nil, so it can never
+  /// compare equal to this before the first fill.
+  private var appliedAccessoryItems: [NativeToolbarItem]?
 
   override func build() {
     field.delegate = self
@@ -106,6 +125,7 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
     // Only dark is forced: `.default` follows the system already, which is
     // what a light keyboard is on a light system.
     field.keyboardAppearance = properties.keyboardAppearance == .dark ? .dark : .default
+    applyInputAccessory(properties)
     field.textContentType = Self.contentType(properties.autofillHint)
     field.tintColor = ColorCodec.color(properties.cursorColor)
     applyDecoration(properties)
@@ -289,6 +309,98 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
       return hasColor ? 1.0 / max(scale, 1.0) : 0
     }
     return CGFloat(raw)
+  }
+
+  // MARK: - The bar above the keyboard
+
+  /// Puts the pushed slots above the keyboard, as a real `UIToolbar` on
+  /// `field.inputAccessoryView`.
+  ///
+  /// The items are built by `ToolbarItemCodec`, the same code that fills a
+  /// `CupertinoToolbar`, so an accessory item *is* a toolbar item: the same
+  /// SF Symbol handling, the same iOS 16 title-and-image gate, the same
+  /// `isEnabled`, the same two spacers, and the same index in its `tag`.
+  ///
+  /// ## One bar, refilled
+  ///
+  /// Measured on an iPhone 17e simulator, iOS 27.0: assigning
+  /// `inputAccessoryView` while the field is first responder does not change
+  /// what is on screen. The new view is stored — the property reads back as
+  /// the one just set — but it is never given a window, and the old bar stays
+  /// in the keyboard's `UIKeyboardItemContainerView`, until
+  /// `reloadInputViews()`. Calling `setItems` on the bar that is *already*
+  /// installed, by contrast, takes effect on its own with no reload at all.
+  ///
+  /// So the bar is built once and refilled, and the keyboard is reloaded only
+  /// when `inputAccessoryView` has to change identity: no bar to a bar, or a
+  /// bar to no bar. An item that merely changes — a Done that enables, a
+  /// counter that counts — never reloads the keyboard.
+  ///
+  /// ## The height is UIKit's
+  ///
+  /// `sizeToFit()` is what gives the bar a height, and the height is the whole
+  /// of what UIKit takes from the view: it sets the width itself from the
+  /// keyboard's, and honours the frame height exactly — measured, a 48-point
+  /// bar got a 48-point slot and a 44-point bar a 44-point one. No number is
+  /// written here, and 44 would be the wrong one to write: on iOS 27
+  /// `UIToolbar.intrinsicContentSize.height` measured 48.
+  ///
+  /// Nothing sets the bar's appearance either, and that is not an omission.
+  /// Measured: with `keyboardAppearance` dark on a light system, UIKit hosts
+  /// the bar in a `UITextEffectsWindow` whose trait style is dark, and the bar
+  /// resolves `dark` through it untouched. The bar above a dark keyboard is
+  /// dark because it is on the keyboard; forcing the Flutter theme's
+  /// brightness onto it would be the thing that broke that.
+  private func applyInputAccessory(_ properties: TextFieldProperties) {
+    guard let descriptions = properties.inputAccessoryItems else {
+      appliedAccessoryItems = nil
+      // The bar object is kept: a field that loses its accessory and is given
+      // one again is an ordinary push, and there is nothing to gain by
+      // throwing the toolbar away in between.
+      guard field.inputAccessoryView != nil else { return }
+      field.inputAccessoryView = nil
+      reloadInputViewsIfEditing()
+      return
+    }
+    let bar = accessoryBar ?? UIToolbar()
+    accessoryBar = bar
+    if descriptions != appliedAccessoryItems {
+      appliedAccessoryItems = descriptions
+      // Not animated, for the reason `NativeToolbarView` gives: the Dart side
+      // pushes a settled list, and a fade would animate a rebuild the user did
+      // not ask for.
+      bar.setItems(
+        ToolbarItemCodec.barButtonItems(
+          descriptions, target: self, action: #selector(handleAccessoryItemPressed(_:))),
+        animated: false
+      )
+      // Safe on the installed bar as well as the new one: `sizeThatFits` takes
+      // its width from the superview when there is one, so this keeps the
+      // keyboard's width rather than collapsing to zero. Measured.
+      bar.sizeToFit()
+    }
+    // `tintColor` is null_resettable, as on `UIToolbar` in the layout:
+    // assigning nil is how UIKit is told to go back to its own colour rather
+    // than keep the last one we sent.
+    bar.tintColor = ColorCodec.color(properties.inputAccessoryTintColor)
+    guard field.inputAccessoryView !== bar else { return }
+    field.inputAccessoryView = bar
+    reloadInputViewsIfEditing()
+  }
+
+  /// Makes a change of `inputAccessoryView` visible.
+  ///
+  /// Only while editing, because off the keyboard there is nothing to reload —
+  /// the next `becomeFirstResponder` reads the property as it then stands.
+  /// Measured: the reload keeps first-responder status, so the keyboard does
+  /// not drop and the caret does not move.
+  private func reloadInputViewsIfEditing() {
+    guard field.isFirstResponder else { return }
+    field.reloadInputViews()
+  }
+
+  @objc private func handleAccessoryItemPressed(_ sender: UIBarButtonItem) {
+    events.onAccessoryItemPressed(index: Int64(sender.tag)) { _ in }
   }
 
   // MARK: - Events
