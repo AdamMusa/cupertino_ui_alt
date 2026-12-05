@@ -26,7 +26,10 @@ import 'cupertino_focus_halo.dart';
 import 'interface_level.dart';
 import 'localizations.dart';
 import 'native/backends/native_alert_dialog.dart';
+import 'native/backends/native_material.dart';
 import 'native/native_alert.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'scrollbar.dart';
 import 'theme.dart';
 
@@ -746,18 +749,55 @@ class CupertinoPopupSurface extends StatelessWidget {
     );
   }
 
+  /// Whether the blur under this surface can come from a system material.
+  ///
+  /// A [BackdropFilter] filters the Flutter scene already painted behind it,
+  /// and a platform view is not in that scene: it is composited by the window
+  /// server into a layer of its own, and the Flutter content around it lands in
+  /// sibling layers rather than in the one being filtered. So over a page that
+  /// embeds native controls the filter has next to nothing to read, and the
+  /// surface comes out a flat tint with the page showing through it sharply.
+  ///
+  /// A `UIVisualEffectView` has the opposite property: it blurs its UIKit
+  /// backdrop, which is exactly those layers. So where the system can supply a
+  /// material, the blur comes from it — the same move
+  /// [CupertinoNavigationBar], [CupertinoTabBar] and `CupertinoDrawer` already
+  /// make, and the same blur the rest of the OS uses.
+  ///
+  /// A [blurSigma] of 0 is the caller asking for no blur at all, which is
+  /// honoured rather than overridden.
+  bool _hasSystemMaterial(BuildContext context) {
+    return blurSigma > 0 &&
+        CupertinoNativeBackend.shouldRenderNatively(context, CupertinoNativeControl.barMaterial);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ImageFilterConfig? filter = _buildFilter(CupertinoTheme.maybeBrightnessOf(context));
+    final bool native = _hasSystemMaterial(context);
     Widget contents = child;
 
-    if (isSurfacePainted) {
+    // The material *is* the surface. A UIVisualEffectView already carries the
+    // translucent fill and the saturation this colour was eyeballed to
+    // imitate, so painting it over the material would hide the blur that was
+    // just paid for.
+    if (isSurfacePainted && !native) {
       contents = ColoredBox(
         color: CupertinoDynamicColor.resolve(_kDialogColor, context),
         child: contents,
       );
     }
 
+    if (native) {
+      return ClipRSuperellipse(
+        borderRadius: _clipper,
+        child: NativeCupertinoBarMaterial(
+          material: CupertinoNativeMaterial.sheet,
+          child: contents,
+        ),
+      );
+    }
+
+    final ImageFilterConfig? filter = _buildFilter(CupertinoTheme.maybeBrightnessOf(context));
     if (filter != null) {
       return ClipRSuperellipse(
         borderRadius: _clipper,
@@ -1356,24 +1396,37 @@ class _CupertinoActionSheetState extends State<CupertinoActionSheet> {
      *  ╰─────────────────╯
      */
 
+    final Widget mainSheet = _ActionSheetMainSheet(
+      pressedIndex: _pressedIndex,
+      onPressedUpdate: _onPressedUpdate,
+      scrollController: _effectiveActionScrollController,
+      contentSection: _buildContent(context),
+      actions: widget.actions ?? List<Widget>.empty(),
+      dividerColor: CupertinoDynamicColor.resolve(_kActionSheetButtonDividerColor, context),
+    );
+
     final children = <Widget>[
       Flexible(
         child: ClipRSuperellipse(
           borderRadius: const BorderRadius.all(Radius.circular(12.0)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: CupertinoPopupSurface.defaultBlurSigma,
-              sigmaY: CupertinoPopupSurface.defaultBlurSigma,
-            ),
-            child: _ActionSheetMainSheet(
-              pressedIndex: _pressedIndex,
-              onPressedUpdate: _onPressedUpdate,
-              scrollController: _effectiveActionScrollController,
-              contentSection: _buildContent(context),
-              actions: widget.actions ?? List<Widget>.empty(),
-              dividerColor: CupertinoDynamicColor.resolve(_kActionSheetButtonDividerColor, context),
-            ),
-          ),
+          // The same substitution [CupertinoPopupSurface] makes, and for the
+          // same reason: a BackdropFilter cannot read back a platform view, so
+          // over this package's own controls it blurs nothing.
+          child: CupertinoNativeBackend.shouldRenderNatively(
+                context,
+                CupertinoNativeControl.barMaterial,
+              )
+              ? NativeCupertinoBarMaterial(
+                  material: CupertinoNativeMaterial.sheet,
+                  child: mainSheet,
+                )
+              : BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: CupertinoPopupSurface.defaultBlurSigma,
+                    sigmaY: CupertinoPopupSurface.defaultBlurSigma,
+                  ),
+                  child: mainSheet,
+                ),
         ),
       ),
       if (widget.cancelButton != null) _buildCancelButton(),

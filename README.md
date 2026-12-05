@@ -161,6 +161,15 @@ keeps all of Flutter's route-transition machinery, and only its `BackdropFilter`
 is replaced by a real system material, so the blur (or the glass) is the one
 the OS is using everywhere else that day.
 
+`CupertinoPopupSurface` — the panel under a menu, a dialog and an action sheet —
+gets the same substitution, and there it is a correctness fix rather than a
+saving. A `BackdropFilter` filters the Flutter scene painted behind it, and an
+embedded system control is not in that scene: it is composited into a `UIView`
+of its own, with the Flutter content around it in sibling layers. So over a page
+that embeds native controls the filter has almost nothing to read, and the menu
+comes up as a flat tint you can read the page through. A `UIVisualEffectView`
+blurs its *UIKit* backdrop, which is exactly those layers.
+
 Four widgets are deliberate non-goals rather than future work, each for a
 structural reason recorded in `lib/src/native/native_control.dart`.
 `CupertinoContextMenu` needs UIKit's preview interaction to own the previewed
@@ -231,6 +240,18 @@ CupertinoNativeRendering(
   child: MyScreen(),
 )
 ```
+
+The hot-list case is worth a number, and the example app will produce one for
+you: it reads `--dart-define=paint_only=true` and does nothing else with it, so
+the same screen can be measured with the backend on and off. Dragging the
+example's densest screen — about ten embedded controls interleaved with Flutter
+text — on an iPhone 17e simulator in a debug build gave 84 distinct frames out
+of 90 captured with the backend off, and 51 out of 89 with it on: roughly 56 fps
+against 34. Every embedded view splits the layer tree into another surface and
+overlay for the compositor to commit, so the cost scales with how many are on
+screen at once, not with how hard any one of them works. A screen with two or
+three native controls is nothing; a list with one in every row is where this
+switch earns its keep.
 
 ## Icons
 
