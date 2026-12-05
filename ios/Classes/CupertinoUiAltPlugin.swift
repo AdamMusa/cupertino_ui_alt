@@ -29,6 +29,13 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     // Alerts are presented by the application rather than embedded, so the
     // presenter is a plain channel handler and not a platform-view factory.
     plugin.presenters.append(NativeAlertPresenter(messenger: messenger))
+    // The same arrangement for the four interfaces of #50. None is a platform
+    // view: a share sheet, a colour picker, a font picker and a document
+    // picker are all presented by the application over whatever is on screen.
+    plugin.presenters.append(NativeShareSheetPresenter(messenger: messenger))
+    plugin.presenters.append(NativeColorPickerPresenter(messenger: messenger))
+    plugin.presenters.append(NativeFontPickerPresenter(messenger: messenger))
+    plugin.presenters.append(NativeFilePickerPresenter(messenger: messenger))
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(

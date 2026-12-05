@@ -35,6 +35,17 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     // counterpart to this file; see cupertinoNativeMenusAvailable.
     plugin.presenters.append(
       NativeMenuPresenter(messenger: messenger, registrar: registrar))
+    // The same arrangement for the four interfaces of #50. None is a platform
+    // view: a sharing picker, the shared colour and font panels and an open or
+    // save panel are all put up by the application rather than embedded.
+    plugin.presenters.append(
+      NativeShareSheetPresenter(messenger: messenger, registrar: registrar))
+    plugin.presenters.append(
+      NativeColorPickerPresenter(messenger: messenger, registrar: registrar))
+    plugin.presenters.append(
+      NativeFontPickerPresenter(messenger: messenger, registrar: registrar))
+    plugin.presenters.append(
+      NativeFilePickerPresenter(messenger: messenger, registrar: registrar))
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(
@@ -80,7 +91,7 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     if #available(macOS 13.0, *) {
       register(NativeComboButtonView.self, as: "cupertino_ui_alt/combo_button")
     }
-        // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
+    // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
     // navigation in a toolbar or a sidebar, so CupertinoTabBar keeps its
     // Flutter-painted look. See CupertinoNativeBackend.supportedControls.
   }

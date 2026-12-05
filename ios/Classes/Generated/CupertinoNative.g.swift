@@ -550,6 +550,18 @@ enum NativeAlertActionStyle: Int {
   case destructive = 2
 }
 
+/// What a file picker is for.
+///
+/// Three different system classes, not three configurations of one:
+/// `UIDocumentPickerViewController` opens in two of these modes and cannot
+/// save, and macOS splits open and save across `NSOpenPanel` and
+/// `NSSavePanel`.
+enum NativeFilePickerMode: Int {
+  case openFile = 0
+  case openDirectory = 1
+  case save = 2
+}
+
 /// Insets in logical pixels.
 ///
 /// A struct rather than the four-element `List<double>` the untyped layer
@@ -3285,6 +3297,490 @@ struct NativeMenuRequest: Hashable {
   }
 }
 
+/// One thing a share sheet is given.
+///
+/// Exactly one field is set. The three are not interchangeable to either
+/// system: `UIActivityViewController` and `NSSharingServicePicker` both offer a
+/// different set of destinations for a URL than for the text of one, and a file
+/// is offered to things that take files.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeShareItem: Hashable {
+  var text: String? = nil
+  /// A link, as its string. Sent down as a string rather than parsed on this
+  /// side because what both systems want is their own URL type, and a string
+  /// that neither can parse should fail on the side that knows the rules.
+  var url: String? = nil
+  /// A file on disk, by path.
+  var filePath: String? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeShareItem? {
+    let text: String? = nilOrValue(pigeonVar_list[0])
+    let url: String? = nilOrValue(pigeonVar_list[1])
+    let filePath: String? = nilOrValue(pigeonVar_list[2])
+
+    return NativeShareItem(
+      text: text,
+      url: url,
+      filePath: filePath
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      text,
+      url,
+      filePath,
+    ]
+  }
+  static func == (lhs: NativeShareItem, rhs: NativeShareItem) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.url, rhs.url) && deepEqualsCupertinoNative(lhs.filePath, rhs.filePath)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeShareItem")
+    deepHashCupertinoNative(value: text, hasher: &hasher)
+    deepHashCupertinoNative(value: url, hasher: &hasher)
+    deepHashCupertinoNative(value: filePath, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeShareRequest: Hashable {
+  /// Identifies this sheet for [ShareApi.dismiss].
+  var id: Int64? = nil
+  var items: [NativeShareItem]? = nil
+  /// The subject line a destination that has one should use -- Mail, mostly.
+  ///
+  /// iOS only, and not for want of plumbing: `UIActivityViewController` takes
+  /// it through `UIActivityItemSource`, and `NSSharingServicePicker` has no
+  /// equivalent at all. A Mac's sharing services read the subject from the
+  /// items themselves.
+  var subject: String? = nil
+  /// Activity types to leave out of the sheet, as
+  /// `UIActivity.ActivityType` raw values -- "com.apple.UIKit.activity.Print"
+  /// and the like.
+  ///
+  /// iOS only. `NSSharingServicePicker` filters through a delegate that is
+  /// handed the services, so the same list cannot be applied blind; a Mac
+  /// caller gets the whole picker.
+  var excludedActivityTypes: [String]? = nil
+  /// What the sheet points at, in logical pixels from the top-left of the
+  /// Flutter view. See [NativeMenuRequest.anchor].
+  ///
+  /// Required in practice rather than by type: on iPad a
+  /// `UIActivityViewController` is a popover and UIKit raises if it has
+  /// nothing to point at, and `NSSharingServicePicker` shows relative to a
+  /// rect in a view. A null anchor is answered with the Flutter view's own
+  /// bottom centre, which is where a phone's sheet comes from anyway.
+  var anchor: NativeRect? = nil
+  /// The appearance to pin the sheet to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// iOS only, and unlike `subject` and `excludedActivityTypes` this one is not
+  /// a matter of the API: `NSSharingServicePicker` has no appearance property
+  /// and the picker is not a view this plugin owns, so the only lever would be
+  /// setting `appearance` on the Flutter view -- recolouring the whole app's
+  /// content in order to position a popover. The macOS side ignores it.
+  var brightness: NativeBrightness? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeShareRequest? {
+    let id: Int64? = nilOrValue(pigeonVar_list[0])
+    let items: [NativeShareItem]? = nilOrValue(pigeonVar_list[1])
+    let subject: String? = nilOrValue(pigeonVar_list[2])
+    let excludedActivityTypes: [String]? = nilOrValue(pigeonVar_list[3])
+    let anchor: NativeRect? = nilOrValue(pigeonVar_list[4])
+    let brightness: NativeBrightness? = nilOrValue(pigeonVar_list[5])
+
+    return NativeShareRequest(
+      id: id,
+      items: items,
+      subject: subject,
+      excludedActivityTypes: excludedActivityTypes,
+      anchor: anchor,
+      brightness: brightness
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      items,
+      subject,
+      excludedActivityTypes,
+      anchor,
+      brightness,
+    ]
+  }
+  static func == (lhs: NativeShareRequest, rhs: NativeShareRequest) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.id, rhs.id) && deepEqualsCupertinoNative(lhs.items, rhs.items) && deepEqualsCupertinoNative(lhs.subject, rhs.subject) && deepEqualsCupertinoNative(lhs.excludedActivityTypes, rhs.excludedActivityTypes) && deepEqualsCupertinoNative(lhs.anchor, rhs.anchor) && deepEqualsCupertinoNative(lhs.brightness, rhs.brightness)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeShareRequest")
+    deepHashCupertinoNative(value: id, hasher: &hasher)
+    deepHashCupertinoNative(value: items, hasher: &hasher)
+    deepHashCupertinoNative(value: subject, hasher: &hasher)
+    deepHashCupertinoNative(value: excludedActivityTypes, hasher: &hasher)
+    deepHashCupertinoNative(value: anchor, hasher: &hasher)
+    deepHashCupertinoNative(value: brightness, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeShareResult: Hashable {
+  /// Whether the user actually shared, as against dismissing the sheet.
+  var completed: Bool? = nil
+  /// What they shared to: the `UIActivity.ActivityType` raw value on iOS, the
+  /// `NSSharingService.title` on macOS.
+  ///
+  /// Null when nothing was chosen, and also when the system declines to say --
+  /// iOS reports no activity type for some extensions.
+  var activityType: String? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeShareResult? {
+    let completed: Bool? = nilOrValue(pigeonVar_list[0])
+    let activityType: String? = nilOrValue(pigeonVar_list[1])
+
+    return NativeShareResult(
+      completed: completed,
+      activityType: activityType
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      completed,
+      activityType,
+    ]
+  }
+  static func == (lhs: NativeShareResult, rhs: NativeShareResult) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.completed, rhs.completed) && deepEqualsCupertinoNative(lhs.activityType, rhs.activityType)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeShareResult")
+    deepHashCupertinoNative(value: completed, hasher: &hasher)
+    deepHashCupertinoNative(value: activityType, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeColorPickerRequest: Hashable {
+  /// Identifies this picker for [ColorPickerApi.dismiss], and is the suffix
+  /// its [ColorPickerEvents] channel is bound under.
+  var id: Int64? = nil
+  /// The colour to open on, as `NativeColor`'s own encoding.
+  var initialColor: Int64? = nil
+  /// Whether the picker offers an opacity control.
+  /// `UIColorPickerViewController.supportsAlpha` and
+  /// `NSColorPanel.showsAlpha`.
+  ///
+  /// The macOS one is a property of the shared panel, so setting it here
+  /// changes it for the whole application until something changes it back --
+  /// which is a property of `NSColorPanel`, not a choice this package made.
+  var supportsAlpha: Bool? = nil
+  /// The picker's title.
+  ///
+  /// `UIColorPickerViewController.title` and `NSColorPanel.title`. The macOS
+  /// one is the shared panel's, so it stays until something sets it again --
+  /// the same leak `supportsAlpha` has, and the reason a null title is left
+  /// alone rather than written through as an empty string.
+  var title: String? = nil
+  /// Where the picker comes from, in logical pixels from the top-left of the
+  /// Flutter view. iPad popovers need it; `NSColorPanel` is a free-floating
+  /// window and ignores it.
+  var anchor: NativeRect? = nil
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// On macOS this is the shared panel's `appearance` and it leaks exactly as
+  /// [supportsAlpha] does: measured, it survives the panel being closed and
+  /// reopened, so a picker that pinned itself dark leaves the next one dark.
+  /// Which is why null is left alone instead of being written through.
+  var brightness: NativeBrightness? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeColorPickerRequest? {
+    let id: Int64? = nilOrValue(pigeonVar_list[0])
+    let initialColor: Int64? = nilOrValue(pigeonVar_list[1])
+    let supportsAlpha: Bool? = nilOrValue(pigeonVar_list[2])
+    let title: String? = nilOrValue(pigeonVar_list[3])
+    let anchor: NativeRect? = nilOrValue(pigeonVar_list[4])
+    let brightness: NativeBrightness? = nilOrValue(pigeonVar_list[5])
+
+    return NativeColorPickerRequest(
+      id: id,
+      initialColor: initialColor,
+      supportsAlpha: supportsAlpha,
+      title: title,
+      anchor: anchor,
+      brightness: brightness
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      initialColor,
+      supportsAlpha,
+      title,
+      anchor,
+      brightness,
+    ]
+  }
+  static func == (lhs: NativeColorPickerRequest, rhs: NativeColorPickerRequest) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.id, rhs.id) && deepEqualsCupertinoNative(lhs.initialColor, rhs.initialColor) && deepEqualsCupertinoNative(lhs.supportsAlpha, rhs.supportsAlpha) && deepEqualsCupertinoNative(lhs.title, rhs.title) && deepEqualsCupertinoNative(lhs.anchor, rhs.anchor) && deepEqualsCupertinoNative(lhs.brightness, rhs.brightness)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeColorPickerRequest")
+    deepHashCupertinoNative(value: id, hasher: &hasher)
+    deepHashCupertinoNative(value: initialColor, hasher: &hasher)
+    deepHashCupertinoNative(value: supportsAlpha, hasher: &hasher)
+    deepHashCupertinoNative(value: title, hasher: &hasher)
+    deepHashCupertinoNative(value: anchor, hasher: &hasher)
+    deepHashCupertinoNative(value: brightness, hasher: &hasher)
+  }
+}
+
+/// The font a picker came back with.
+///
+/// Not a font object: a `UIFontDescriptor` and an `NSFont` have no Flutter
+/// counterpart, and a `TextStyle` cannot be built from either without going
+/// through names and numbers anyway. So this is the part of the selection
+/// Flutter can actually act on.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeFontSelection: Hashable {
+  /// The family, which is what `TextStyle.fontFamily` takes.
+  var familyName: String? = nil
+  /// The specific face within the family, as the system names it -- the
+  /// `NSFontNameAttribute` / `postscriptName`. Carried because a family plus a
+  /// weight does not identify a face: "Helvetica Neue Condensed Black" is one
+  /// of the fourteen faces `availableMembers(ofFontFamily:)` reports under
+  /// that one family name on macOS 27, and the family itself is all
+  /// `TextStyle.fontFamily` can carry.
+  var postScriptName: String? = nil
+  /// Points, in the system's own unit, which is the same as Flutter's logical
+  /// pixel on both platforms.
+  var size: Double? = nil
+  /// The two traits that survive the trip.
+  ///
+  /// `UIFontDescriptor.SymbolicTraits` and `NSFontTraitMask` both carry more --
+  /// condensed, expanded, monospace, a nine-step weight -- and none of the rest
+  /// has a `TextStyle` field to land in. A caller who needs them has
+  /// [postScriptName], which names the face exactly.
+  var bold: Bool? = nil
+  var italic: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeFontSelection? {
+    let familyName: String? = nilOrValue(pigeonVar_list[0])
+    let postScriptName: String? = nilOrValue(pigeonVar_list[1])
+    let size: Double? = nilOrValue(pigeonVar_list[2])
+    let bold: Bool? = nilOrValue(pigeonVar_list[3])
+    let italic: Bool? = nilOrValue(pigeonVar_list[4])
+
+    return NativeFontSelection(
+      familyName: familyName,
+      postScriptName: postScriptName,
+      size: size,
+      bold: bold,
+      italic: italic
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      familyName,
+      postScriptName,
+      size,
+      bold,
+      italic,
+    ]
+  }
+  static func == (lhs: NativeFontSelection, rhs: NativeFontSelection) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.familyName, rhs.familyName) && deepEqualsCupertinoNative(lhs.postScriptName, rhs.postScriptName) && deepEqualsCupertinoNative(lhs.size, rhs.size) && deepEqualsCupertinoNative(lhs.bold, rhs.bold) && deepEqualsCupertinoNative(lhs.italic, rhs.italic)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeFontSelection")
+    deepHashCupertinoNative(value: familyName, hasher: &hasher)
+    deepHashCupertinoNative(value: postScriptName, hasher: &hasher)
+    deepHashCupertinoNative(value: size, hasher: &hasher)
+    deepHashCupertinoNative(value: bold, hasher: &hasher)
+    deepHashCupertinoNative(value: italic, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeFontPickerRequest: Hashable {
+  /// Identifies this picker for [FontPickerApi.dismiss], and is the suffix its
+  /// [FontPickerEvents] channel is bound under.
+  var id: Int64? = nil
+  /// The font to open on, or null to open on whatever the system offers.
+  var initialFont: NativeFontSelection? = nil
+  /// Where the picker comes from. See [NativeColorPickerRequest.anchor].
+  var anchor: NativeRect? = nil
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  var brightness: NativeBrightness? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeFontPickerRequest? {
+    let id: Int64? = nilOrValue(pigeonVar_list[0])
+    let initialFont: NativeFontSelection? = nilOrValue(pigeonVar_list[1])
+    let anchor: NativeRect? = nilOrValue(pigeonVar_list[2])
+    let brightness: NativeBrightness? = nilOrValue(pigeonVar_list[3])
+
+    return NativeFontPickerRequest(
+      id: id,
+      initialFont: initialFont,
+      anchor: anchor,
+      brightness: brightness
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      initialFont,
+      anchor,
+      brightness,
+    ]
+  }
+  static func == (lhs: NativeFontPickerRequest, rhs: NativeFontPickerRequest) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.id, rhs.id) && deepEqualsCupertinoNative(lhs.initialFont, rhs.initialFont) && deepEqualsCupertinoNative(lhs.anchor, rhs.anchor) && deepEqualsCupertinoNative(lhs.brightness, rhs.brightness)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeFontPickerRequest")
+    deepHashCupertinoNative(value: id, hasher: &hasher)
+    deepHashCupertinoNative(value: initialFont, hasher: &hasher)
+    deepHashCupertinoNative(value: anchor, hasher: &hasher)
+    deepHashCupertinoNative(value: brightness, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeFilePickerRequest: Hashable {
+  /// Identifies this picker for [FilePickerApi.dismiss].
+  var id: Int64? = nil
+  var mode: NativeFilePickerMode? = nil
+  /// Whether more than one file may be chosen. Ignored when saving.
+  var allowsMultiple: Bool? = nil
+  /// What may be chosen, as bare file extensions -- "png", "pdf" -- without
+  /// the dot.
+  ///
+  /// Extensions rather than the UTIs both systems actually want, because a
+  /// `UTType` identifier is not something a Flutter caller has any way to know
+  /// and is not the same string on both platforms for everything. The native
+  /// side turns each one into the system's type for that extension; an
+  /// extension the system has no type for is dropped rather than failing the
+  /// whole call, and the native side's own documentation says so. Null or
+  /// empty means everything.
+  var allowedExtensions: [String]? = nil
+  /// The name to put in the save field. Saving only.
+  var suggestedName: String? = nil
+  /// The directory to open in, by path, or null for wherever the system last
+  /// left the user.
+  var initialDirectory: String? = nil
+  /// Where the picker comes from, and dead in the normal path on both
+  /// platforms — kept because it costs nothing and a popover with no source
+  /// raises.
+  ///
+  /// Unlike the other three, this picker is never a popover. A
+  /// `UIDocumentPickerViewController` is a form sheet on iPad and a page sheet
+  /// on iPhone, so there is nothing to point at; and on macOS a panel is
+  /// either a sheet AppKit centres on its parent or a free-standing window the
+  /// window server places, neither of which takes a rect at all.
+  var anchor: NativeRect? = nil
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  ///
+  /// Both pickers here are hosted out of process --
+  /// `com.apple.appkit.xpc.openAndSavePanelService` -- so this reaches what
+  /// the host process draws and may not reach the file list itself. Set
+  /// anyway; null, which is the common case, asks for nothing either way.
+  var brightness: NativeBrightness? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeFilePickerRequest? {
+    let id: Int64? = nilOrValue(pigeonVar_list[0])
+    let mode: NativeFilePickerMode? = nilOrValue(pigeonVar_list[1])
+    let allowsMultiple: Bool? = nilOrValue(pigeonVar_list[2])
+    let allowedExtensions: [String]? = nilOrValue(pigeonVar_list[3])
+    let suggestedName: String? = nilOrValue(pigeonVar_list[4])
+    let initialDirectory: String? = nilOrValue(pigeonVar_list[5])
+    let anchor: NativeRect? = nilOrValue(pigeonVar_list[6])
+    let brightness: NativeBrightness? = nilOrValue(pigeonVar_list[7])
+
+    return NativeFilePickerRequest(
+      id: id,
+      mode: mode,
+      allowsMultiple: allowsMultiple,
+      allowedExtensions: allowedExtensions,
+      suggestedName: suggestedName,
+      initialDirectory: initialDirectory,
+      anchor: anchor,
+      brightness: brightness
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      mode,
+      allowsMultiple,
+      allowedExtensions,
+      suggestedName,
+      initialDirectory,
+      anchor,
+      brightness,
+    ]
+  }
+  static func == (lhs: NativeFilePickerRequest, rhs: NativeFilePickerRequest) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.id, rhs.id) && deepEqualsCupertinoNative(lhs.mode, rhs.mode) && deepEqualsCupertinoNative(lhs.allowsMultiple, rhs.allowsMultiple) && deepEqualsCupertinoNative(lhs.allowedExtensions, rhs.allowedExtensions) && deepEqualsCupertinoNative(lhs.suggestedName, rhs.suggestedName) && deepEqualsCupertinoNative(lhs.initialDirectory, rhs.initialDirectory) && deepEqualsCupertinoNative(lhs.anchor, rhs.anchor) && deepEqualsCupertinoNative(lhs.brightness, rhs.brightness)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeFilePickerRequest")
+    deepHashCupertinoNative(value: id, hasher: &hasher)
+    deepHashCupertinoNative(value: mode, hasher: &hasher)
+    deepHashCupertinoNative(value: allowsMultiple, hasher: &hasher)
+    deepHashCupertinoNative(value: allowedExtensions, hasher: &hasher)
+    deepHashCupertinoNative(value: suggestedName, hasher: &hasher)
+    deepHashCupertinoNative(value: initialDirectory, hasher: &hasher)
+    deepHashCupertinoNative(value: anchor, hasher: &hasher)
+    deepHashCupertinoNative(value: brightness, hasher: &hasher)
+  }
+}
+
 private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -3481,77 +3977,97 @@ private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 161:
-      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeFilePickerMode(rawValue: enumResultAsInt)
+      }
+      return nil
     case 162:
-      return NativeRect.fromList(self.readValue() as! [Any?])
+      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
     case 163:
-      return NativeTheme.fromList(self.readValue() as! [Any?])
+      return NativeRect.fromList(self.readValue() as! [Any?])
     case 164:
-      return SwitchProperties.fromList(self.readValue() as! [Any?])
+      return NativeTheme.fromList(self.readValue() as! [Any?])
     case 165:
-      return ToggleProperties.fromList(self.readValue() as! [Any?])
+      return SwitchProperties.fromList(self.readValue() as! [Any?])
     case 166:
-      return SliderProperties.fromList(self.readValue() as! [Any?])
+      return ToggleProperties.fromList(self.readValue() as! [Any?])
     case 167:
-      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return SliderProperties.fromList(self.readValue() as! [Any?])
     case 168:
-      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 169:
-      return ButtonProperties.fromList(self.readValue() as! [Any?])
+      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 170:
-      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
+      return ButtonProperties.fromList(self.readValue() as! [Any?])
     case 171:
-      return StepperProperties.fromList(self.readValue() as! [Any?])
+      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
     case 172:
-      return PageControlProperties.fromList(self.readValue() as! [Any?])
+      return StepperProperties.fromList(self.readValue() as! [Any?])
     case 173:
-      return ColorWellProperties.fromList(self.readValue() as! [Any?])
+      return PageControlProperties.fromList(self.readValue() as! [Any?])
     case 174:
-      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
+      return ColorWellProperties.fromList(self.readValue() as! [Any?])
     case 175:
-      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
+      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
     case 176:
-      return ToolbarProperties.fromList(self.readValue() as! [Any?])
+      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
     case 177:
-      return SearchBarProperties.fromList(self.readValue() as! [Any?])
+      return ToolbarProperties.fromList(self.readValue() as! [Any?])
     case 178:
-      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
+      return SearchBarProperties.fromList(self.readValue() as! [Any?])
     case 179:
-      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
+      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
     case 180:
-      return PathControlProperties.fromList(self.readValue() as! [Any?])
+      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
     case 181:
-      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return PathControlProperties.fromList(self.readValue() as! [Any?])
     case 182:
-      return PasteControlProperties.fromList(self.readValue() as! [Any?])
+      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 183:
-      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
+      return PasteControlProperties.fromList(self.readValue() as! [Any?])
     case 184:
-      return IconProperties.fromList(self.readValue() as! [Any?])
+      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
     case 185:
-      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
+      return IconProperties.fromList(self.readValue() as! [Any?])
     case 186:
-      return PickerProperties.fromList(self.readValue() as! [Any?])
+      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
     case 187:
-      return DatePickerProperties.fromList(self.readValue() as! [Any?])
+      return PickerProperties.fromList(self.readValue() as! [Any?])
     case 188:
-      return NativeSegment.fromList(self.readValue() as! [Any?])
+      return DatePickerProperties.fromList(self.readValue() as! [Any?])
     case 189:
-      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
+      return NativeSegment.fromList(self.readValue() as! [Any?])
     case 190:
-      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
+      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
     case 191:
-      return TabBarProperties.fromList(self.readValue() as! [Any?])
+      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
     case 192:
-      return TextFieldProperties.fromList(self.readValue() as! [Any?])
+      return TabBarProperties.fromList(self.readValue() as! [Any?])
     case 193:
-      return NativeAlertAction.fromList(self.readValue() as! [Any?])
+      return TextFieldProperties.fromList(self.readValue() as! [Any?])
     case 194:
-      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
+      return NativeAlertAction.fromList(self.readValue() as! [Any?])
     case 195:
-      return NativeMenuItem.fromList(self.readValue() as! [Any?])
+      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
     case 196:
+      return NativeMenuItem.fromList(self.readValue() as! [Any?])
+    case 197:
       return NativeMenuRequest.fromList(self.readValue() as! [Any?])
+    case 198:
+      return NativeShareItem.fromList(self.readValue() as! [Any?])
+    case 199:
+      return NativeShareRequest.fromList(self.readValue() as! [Any?])
+    case 200:
+      return NativeShareResult.fromList(self.readValue() as! [Any?])
+    case 201:
+      return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
+    case 202:
+      return NativeFontSelection.fromList(self.readValue() as! [Any?])
+    case 203:
+      return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
+    case 204:
+      return NativeFilePickerRequest.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -3656,113 +4172,137 @@ private class CupertinoNativePigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? NativeAlertActionStyle {
       super.writeByte(160)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeEdgeInsets {
+    } else if let value = value as? NativeFilePickerMode {
       super.writeByte(161)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeRect {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeEdgeInsets {
       super.writeByte(162)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTheme {
+    } else if let value = value as? NativeRect {
       super.writeByte(163)
       super.writeValue(value.toList())
-    } else if let value = value as? SwitchProperties {
+    } else if let value = value as? NativeTheme {
       super.writeByte(164)
       super.writeValue(value.toList())
-    } else if let value = value as? ToggleProperties {
+    } else if let value = value as? SwitchProperties {
       super.writeByte(165)
       super.writeValue(value.toList())
-    } else if let value = value as? SliderProperties {
+    } else if let value = value as? ToggleProperties {
       super.writeByte(166)
       super.writeValue(value.toList())
-    } else if let value = value as? ActivityIndicatorProperties {
+    } else if let value = value as? SliderProperties {
       super.writeByte(167)
       super.writeValue(value.toList())
-    } else if let value = value as? LinearActivityIndicatorProperties {
+    } else if let value = value as? ActivityIndicatorProperties {
       super.writeByte(168)
       super.writeValue(value.toList())
-    } else if let value = value as? ButtonProperties {
+    } else if let value = value as? LinearActivityIndicatorProperties {
       super.writeByte(169)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboButtonProperties {
+    } else if let value = value as? ButtonProperties {
       super.writeByte(170)
       super.writeValue(value.toList())
-    } else if let value = value as? StepperProperties {
+    } else if let value = value as? ComboButtonProperties {
       super.writeByte(171)
       super.writeValue(value.toList())
-    } else if let value = value as? PageControlProperties {
+    } else if let value = value as? StepperProperties {
       super.writeByte(172)
       super.writeValue(value.toList())
-    } else if let value = value as? ColorWellProperties {
+    } else if let value = value as? PageControlProperties {
       super.writeByte(173)
       super.writeValue(value.toList())
-    } else if let value = value as? PopUpButtonProperties {
+    } else if let value = value as? ColorWellProperties {
       super.writeByte(174)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeToolbarItem {
+    } else if let value = value as? PopUpButtonProperties {
       super.writeByte(175)
       super.writeValue(value.toList())
-    } else if let value = value as? ToolbarProperties {
+    } else if let value = value as? NativeToolbarItem {
       super.writeByte(176)
       super.writeValue(value.toList())
-    } else if let value = value as? SearchBarProperties {
+    } else if let value = value as? ToolbarProperties {
       super.writeByte(177)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboBoxProperties {
+    } else if let value = value as? SearchBarProperties {
       super.writeByte(178)
       super.writeValue(value.toList())
-    } else if let value = value as? TokenFieldProperties {
+    } else if let value = value as? ComboBoxProperties {
       super.writeByte(179)
       super.writeValue(value.toList())
-    } else if let value = value as? PathControlProperties {
+    } else if let value = value as? TokenFieldProperties {
       super.writeByte(180)
       super.writeValue(value.toList())
-    } else if let value = value as? LevelIndicatorProperties {
+    } else if let value = value as? PathControlProperties {
       super.writeByte(181)
       super.writeValue(value.toList())
-    } else if let value = value as? PasteControlProperties {
+    } else if let value = value as? LevelIndicatorProperties {
       super.writeByte(182)
       super.writeValue(value.toList())
-    } else if let value = value as? ContentUnavailableProperties {
+    } else if let value = value as? PasteControlProperties {
       super.writeByte(183)
       super.writeValue(value.toList())
-    } else if let value = value as? IconProperties {
+    } else if let value = value as? ContentUnavailableProperties {
       super.writeByte(184)
       super.writeValue(value.toList())
-    } else if let value = value as? BarMaterialProperties {
+    } else if let value = value as? IconProperties {
       super.writeByte(185)
       super.writeValue(value.toList())
-    } else if let value = value as? PickerProperties {
+    } else if let value = value as? BarMaterialProperties {
       super.writeByte(186)
       super.writeValue(value.toList())
-    } else if let value = value as? DatePickerProperties {
+    } else if let value = value as? PickerProperties {
       super.writeByte(187)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeSegment {
+    } else if let value = value as? DatePickerProperties {
       super.writeByte(188)
       super.writeValue(value.toList())
-    } else if let value = value as? SegmentedControlProperties {
+    } else if let value = value as? NativeSegment {
       super.writeByte(189)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTabBarItem {
+    } else if let value = value as? SegmentedControlProperties {
       super.writeByte(190)
       super.writeValue(value.toList())
-    } else if let value = value as? TabBarProperties {
+    } else if let value = value as? NativeTabBarItem {
       super.writeByte(191)
       super.writeValue(value.toList())
-    } else if let value = value as? TextFieldProperties {
+    } else if let value = value as? TabBarProperties {
       super.writeByte(192)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertAction {
+    } else if let value = value as? TextFieldProperties {
       super.writeByte(193)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertRequest {
+    } else if let value = value as? NativeAlertAction {
       super.writeByte(194)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuItem {
+    } else if let value = value as? NativeAlertRequest {
       super.writeByte(195)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuRequest {
+    } else if let value = value as? NativeMenuItem {
       super.writeByte(196)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeMenuRequest {
+      super.writeByte(197)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeShareItem {
+      super.writeByte(198)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeShareRequest {
+      super.writeByte(199)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeShareResult {
+      super.writeByte(200)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeColorPickerRequest {
+      super.writeByte(201)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeFontSelection {
+      super.writeByte(202)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeFontPickerRequest {
+      super.writeByte(203)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeFilePickerRequest {
+      super.writeByte(204)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -5912,6 +6452,406 @@ class MenuApiSetup {
     }
     /// Takes down the menu popped up under [id], if it is still open.
     let dismissChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.MenuApi.dismiss\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      dismissChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! Int64
+        do {
+          try api.dismiss(id: idArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      dismissChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol ShareApi {
+  /// Puts the sheet up and completes when it goes away.
+  func present(request: NativeShareRequest, completion: @escaping (Result<NativeShareResult, Error>) -> Void)
+  /// Takes the sheet down, if it is still up.
+  func dismiss(id: Int64) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class ShareApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `ShareApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: ShareApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Puts the sheet up and completes when it goes away.
+    let presentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.ShareApi.present\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      presentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! NativeShareRequest
+        api.present(request: requestArg) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      presentChannel.setMessageHandler(nil)
+    }
+    /// Takes the sheet down, if it is still up.
+    let dismissChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.ShareApi.dismiss\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      dismissChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! Int64
+        do {
+          try api.dismiss(id: idArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      dismissChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol ColorPickerApi {
+  /// Opens the picker. Returns as soon as it is up, not when it closes: what
+  /// the user does arrives through [ColorPickerEvents].
+  func present(request: NativeColorPickerRequest) throws
+  /// Closes the picker opened under [id], if this package still has it open.
+  func dismiss(id: Int64) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class ColorPickerApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `ColorPickerApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: ColorPickerApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Opens the picker. Returns as soon as it is up, not when it closes: what
+    /// the user does arrives through [ColorPickerEvents].
+    let presentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.ColorPickerApi.present\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      presentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! NativeColorPickerRequest
+        do {
+          try api.present(request: requestArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      presentChannel.setMessageHandler(nil)
+    }
+    /// Closes the picker opened under [id], if this package still has it open.
+    let dismissChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.ColorPickerApi.dismiss\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      dismissChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! Int64
+        do {
+          try api.dismiss(id: idArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      dismissChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol ColorPickerEventsProtocol {
+  /// A colour the user has moved to, in `NativeColor`'s encoding.
+  ///
+  /// Sent for every colour, not only the one they settle on, because that is
+  /// what both systems report and a caller painting a live preview needs them.
+  func onChanged(color colorArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The picker has closed.
+  ///
+  /// On macOS this fires when the panel's window closes. It does *not* fire
+  /// because another part of the application took the shared panel over, which
+  /// it can: `NSColorPanel` has one instance and whoever asks last owns it,
+  /// and measured, a takeover is invisible from the losing side -- no
+  /// notification, no close, nothing to observe.
+  ///
+  /// It does fire, though, when the *second* call through this package
+  /// supersedes the first. Not for symmetry: a handle that never reaches a
+  /// terminal state is a handle whose event channel is never torn down, and
+  /// this package knows about its own second call where it cannot know about
+  /// anyone else's.
+  func onClosed(completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class ColorPickerEvents: ColorPickerEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// A colour the user has moved to, in `NativeColor`'s encoding.
+  ///
+  /// Sent for every colour, not only the one they settle on, because that is
+  /// what both systems report and a caller painting a live preview needs them.
+  func onChanged(color colorArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.ColorPickerEvents.onChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([colorArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The picker has closed.
+  ///
+  /// On macOS this fires when the panel's window closes. It does *not* fire
+  /// because another part of the application took the shared panel over, which
+  /// it can: `NSColorPanel` has one instance and whoever asks last owns it,
+  /// and measured, a takeover is invisible from the losing side -- no
+  /// notification, no close, nothing to observe.
+  ///
+  /// It does fire, though, when the *second* call through this package
+  /// supersedes the first. Not for symmetry: a handle that never reaches a
+  /// terminal state is a handle whose event channel is never torn down, and
+  /// this package knows about its own second call where it cannot know about
+  /// anyone else's.
+  func onClosed(completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.ColorPickerEvents.onClosed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage(nil) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol FontPickerApi {
+  /// Opens the picker. What the user does arrives through
+  /// [FontPickerEvents], for the reason [ColorPickerApi.present] gives.
+  func present(request: NativeFontPickerRequest) throws
+  /// Closes the picker opened under [id], if this package still has it open.
+  func dismiss(id: Int64) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class FontPickerApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `FontPickerApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: FontPickerApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Opens the picker. What the user does arrives through
+    /// [FontPickerEvents], for the reason [ColorPickerApi.present] gives.
+    let presentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.FontPickerApi.present\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      presentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! NativeFontPickerRequest
+        do {
+          try api.present(request: requestArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      presentChannel.setMessageHandler(nil)
+    }
+    /// Closes the picker opened under [id], if this package still has it open.
+    let dismissChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.FontPickerApi.dismiss\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      dismissChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! Int64
+        do {
+          try api.dismiss(id: idArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      dismissChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol FontPickerEventsProtocol {
+  /// The font the user has chosen.
+  ///
+  /// Once on iOS, where `UIFontPickerViewController` is modal and reports the
+  /// one selection it was dismissed with. Repeatedly on macOS, where
+  /// `NSFontPanel` is modeless and sends `changeFont(_:)` as the user moves
+  /// through the list.
+  func onChanged(font fontArg: NativeFontSelection, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The picker has closed. See [ColorPickerEvents.onClosed].
+  func onClosed(completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class FontPickerEvents: FontPickerEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// The font the user has chosen.
+  ///
+  /// Once on iOS, where `UIFontPickerViewController` is modal and reports the
+  /// one selection it was dismissed with. Repeatedly on macOS, where
+  /// `NSFontPanel` is modeless and sends `changeFont(_:)` as the user moves
+  /// through the list.
+  func onChanged(font fontArg: NativeFontSelection, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.FontPickerEvents.onChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([fontArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The picker has closed. See [ColorPickerEvents.onClosed].
+  func onClosed(completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.FontPickerEvents.onClosed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage(nil) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol FilePickerApi {
+  /// Puts the picker up and completes with the paths chosen, empty if the user
+  /// cancelled.
+  ///
+  /// The paths are readable when they arrive, which on iOS is work rather than
+  /// a given: a `UIDocumentPickerViewController` hands back security-scoped
+  /// URLs that are valid only inside a
+  /// `startAccessingSecurityScopedResource` pair, and a path out of one is
+  /// useless to Dart's `File`. The two open modes answer that differently,
+  /// because the right answer differs:
+  ///
+  ///  * [NativeFilePickerMode.openFile] copies each chosen file into the app's
+  ///    own temporary directory and returns *that* path -- a copy the caller
+  ///    owns, rather than a reference it has no right to read. A copy that
+  ///    fails drops that one file rather than failing the call, so a caller
+  ///    handed fewer paths than the user chose knows why.
+  ///  * [NativeFilePickerMode.openDirectory] does not copy. Copying a folder
+  ///    tree into `tmp` is the wrong answer above trivial sizes, and it throws
+  ///    away the thing the user actually granted, which is access to *that*
+  ///    folder. So the scope is opened and left open, and the folder's real
+  ///    path is returned: the sandbox extension is process-wide, so Dart's
+  ///    `Directory` works under it knowing nothing about any of this. The
+  ///    costs, which the Dart side documents: nothing releases the scope but
+  ///    the app exiting, and the path must not be persisted across launches --
+  ///    the durable form is a security-scoped bookmark, which this schema has
+  ///    no field for.
+  func present(request: NativeFilePickerRequest, completion: @escaping (Result<[String], Error>) -> Void)
+  /// Takes the picker down, if it is still up.
+  func dismiss(id: Int64) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class FilePickerApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `FilePickerApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: FilePickerApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Puts the picker up and completes with the paths chosen, empty if the user
+    /// cancelled.
+    ///
+    /// The paths are readable when they arrive, which on iOS is work rather than
+    /// a given: a `UIDocumentPickerViewController` hands back security-scoped
+    /// URLs that are valid only inside a
+    /// `startAccessingSecurityScopedResource` pair, and a path out of one is
+    /// useless to Dart's `File`. The two open modes answer that differently,
+    /// because the right answer differs:
+    ///
+    ///  * [NativeFilePickerMode.openFile] copies each chosen file into the app's
+    ///    own temporary directory and returns *that* path -- a copy the caller
+    ///    owns, rather than a reference it has no right to read. A copy that
+    ///    fails drops that one file rather than failing the call, so a caller
+    ///    handed fewer paths than the user chose knows why.
+    ///  * [NativeFilePickerMode.openDirectory] does not copy. Copying a folder
+    ///    tree into `tmp` is the wrong answer above trivial sizes, and it throws
+    ///    away the thing the user actually granted, which is access to *that*
+    ///    folder. So the scope is opened and left open, and the folder's real
+    ///    path is returned: the sandbox extension is process-wide, so Dart's
+    ///    `Directory` works under it knowing nothing about any of this. The
+    ///    costs, which the Dart side documents: nothing releases the scope but
+    ///    the app exiting, and the path must not be persisted across launches --
+    ///    the durable form is a security-scoped bookmark, which this schema has
+    ///    no field for.
+    let presentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.FilePickerApi.present\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      presentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! NativeFilePickerRequest
+        api.present(request: requestArg) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      presentChannel.setMessageHandler(nil)
+    }
+    /// Takes the picker down, if it is still up.
+    let dismissChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.FilePickerApi.dismiss\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       dismissChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]

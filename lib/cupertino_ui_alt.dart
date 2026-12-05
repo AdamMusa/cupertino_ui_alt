@@ -99,6 +99,8 @@ export 'src/thumb_painter.dart';
 // The native backend. These have no counterpart in package:cupertino_ui; they
 // are the only additions to its API surface.
 export 'src/native/backends/native_material.dart' show CupertinoNativeMaterial;
+export 'src/native/cupertino_color_picker.dart'
+    show CupertinoColorPicker, CupertinoColorPickerHandle;
 export 'src/native/cupertino_color_well.dart' show CupertinoColorWell;
 export 'src/native/cupertino_content_unavailable_view.dart'
     show CupertinoContentUnavailableAlignment, CupertinoContentUnavailableView;
@@ -106,6 +108,10 @@ export 'src/native/cupertino_combo_button.dart'
     show CupertinoComboButton, CupertinoComboButtonStyle;
 export 'src/native/cupertino_combo_box.dart' show CupertinoComboBox;
 export 'src/native/cupertino_drawer.dart';
+export 'src/native/cupertino_file_picker.dart'
+    show CupertinoFilePicker, CupertinoFilePickerPath;
+export 'src/native/cupertino_font_picker.dart'
+    show CupertinoFontPicker, CupertinoFontPickerHandle, CupertinoFontSelection;
 export 'src/native/cupertino_level_indicator.dart'
     show
         CupertinoLevelIndicator,
@@ -120,6 +126,8 @@ export 'src/native/cupertino_path_control.dart'
 export 'src/native/cupertino_pop_up_button.dart' show CupertinoPopUpButton;
 export 'src/native/cupertino_search_bar.dart'
     show CupertinoSearchBar, CupertinoSearchBarStyle;
+export 'src/native/cupertino_share_sheet.dart'
+    show CupertinoShareItem, CupertinoShareResult, CupertinoShareSheet;
 export 'src/native/cupertino_stepper.dart' show CupertinoStepper;
 export 'src/native/cupertino_token_field.dart'
     show CupertinoTokenField, CupertinoTokenStyle;
