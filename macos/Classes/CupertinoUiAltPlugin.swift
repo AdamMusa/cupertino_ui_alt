@@ -1,19 +1,33 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
 import AppKit
 import FlutterMacOS
 
-public class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
+/// Registers one platform-view factory per native-backed Cupertino control.
+///
+/// The view-type strings must stay in step with
+/// `CupertinoNativeControl.viewType` on the Dart side.
+public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
   public static func register(with registrar: FlutterPluginRegistrar) {
     let messenger = registrar.messenger
-    registrar.register(NativeButtonViewFactory(messenger: messenger), withId: "cupertino_ui_alt/button")
-    registrar.register(NativeSwitchViewFactory(messenger: messenger), withId: "cupertino_ui_alt/switch")
-    registrar.register(NativeCheckboxViewFactory(messenger: messenger), withId: "cupertino_ui_alt/checkbox")
-    registrar.register(NativeRadioViewFactory(messenger: messenger), withId: "cupertino_ui_alt/radio")
-    registrar.register(NativeSliderViewFactory(messenger: messenger), withId: "cupertino_ui_alt/slider")
-    registrar.register(NativeTextFieldViewFactory(messenger: messenger), withId: "cupertino_ui_alt/textfield")
-    registrar.register(NativeCircularProgressViewFactory(messenger: messenger), withId: "cupertino_ui_alt/circular_progress")
-    registrar.register(NativeLinearProgressViewFactory(messenger: messenger), withId: "cupertino_ui_alt/linear_progress")
-    registrar.register(NativeDatePickerViewFactory(messenger: messenger), withId: "cupertino_ui_alt/date_picker")
-    registrar.register(NativeSegmentedControlViewFactory(messenger: messenger), withId: "cupertino_ui_alt/segmented_control")
-    registrar.register(NativeSearchBarViewFactory(messenger: messenger), withId: "cupertino_ui_alt/search_bar")
+
+    func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
+      registrar.register(
+        NativeControlViewFactory<View>(messenger: messenger, viewType: viewType),
+        withId: viewType
+      )
+    }
+
+    register(NativeSwitchView.self, as: "cupertino_ui_alt/switch")
+    register(NativeSliderView.self, as: "cupertino_ui_alt/slider")
+    register(NativeActivityIndicatorView.self, as: "cupertino_ui_alt/activity_indicator")
+    register(
+      NativeLinearActivityIndicatorView.self,
+      as: "cupertino_ui_alt/linear_activity_indicator"
+    )
+    register(NativeCheckboxView.self, as: "cupertino_ui_alt/checkbox")
+    register(NativeRadioView.self, as: "cupertino_ui_alt/radio")
   }
 }

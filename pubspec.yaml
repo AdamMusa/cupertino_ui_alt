@@ -1,24 +1,39 @@
 name: cupertino_ui_alt
 description: >-
-  Native Cupertino UI (Swift/UIKit on iOS, AppKit on macOS) behind a
-  Material-identical Flutter widget API, via Platform Views + FFI.
-version: 0.1.0
-homepage: https://github.com/example/cupertino_ui_alt
+  A drop-in replacement for package:cupertino_ui that renders real native
+  UIKit (iOS) and AppKit (macOS) controls instead of Flutter-painted ones,
+  behind the identical Cupertino API.
+version: 0.2.0-dev
+repository: https://github.com/AdamMusa/cupertino_ui_alt
+issue_tracker: https://github.com/AdamMusa/cupertino_ui_alt/issues
 
 environment:
-  sdk: '>=3.3.0 <4.0.0'
-  flutter: '>=3.19.0'
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
 
 dependencies:
+  collection: ^1.19.1
+  ffi: ^2.1.0
   flutter:
     sdk: flutter
-  ffi: ^2.1.0
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
 
 dev_dependencies:
+  clock: ^1.1.2
+  ffigen: ^19.1.0
+  flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
-  ffigen: ^12.0.0
-  lints: ^4.0.0
+  leak_tracker_flutter_testing: ^3.0.10
+  path: ^1.9.1
+
+topics:
+  - ui
+  - widgets
+  - cupertino
+  - ios
 
 flutter:
   plugin:

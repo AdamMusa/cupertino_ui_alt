@@ -1,0 +1,150 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import 'dart:ffi';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
+
+/// The C ABI exported by the plugin's Swift sources, as declared in
+/// `ios/Classes/include/cupertino_ui_alt/cupertino_ui_alt.h`.
+///
+/// These calls are deliberately **not** on a [MethodChannel]. Everything here
+/// is a synchronous read of a system trait that a widget needs during `build`,
+/// where awaiting a channel round trip is not an option — you cannot await
+/// inside `build`, and a one-frame-late accent colour is a visible flicker.
+///
+/// Rendering never goes through here; that is what the platform views in
+/// `native_view.dart` are for.
+typedef _BoolQuery = int Function();
+typedef _ColorQuery = int Function();
+typedef _DoubleQuery = double Function();
+typedef _HapticCall = void Function(int style);
+
+/// Lazily resolved handles to the native symbols.
+///
+/// Both platforms link the plugin's Swift statically into the host binary, so
+/// the symbols live in the running process and there is no library to open.
+/// Every lookup is tolerant: if the plugin's native side is missing — an
+/// unregistered plugin, a `flutter test` run, a platform with no backend — the
+/// getters below report "unavailable" rather than throwing, and callers use
+/// Flutter's own values instead.
+abstract final class NativeBindings {
+  static final _Symbols? _symbols = _resolve();
+
+  static _Symbols? _resolve() {
+    if (kIsWeb || (!Platform.isIOS && !Platform.isMacOS)) {
+      return null;
+    }
+    try {
+      final DynamicLibrary process = DynamicLibrary.process();
+      return _Symbols(
+        isDarkMode: process.lookupFunction<Int32 Function(), _BoolQuery>(
+          'cupertino_ui_alt_is_dark_mode',
+        ),
+        accentColor: process.lookupFunction<Int32 Function(), _ColorQuery>(
+          'cupertino_ui_alt_accent_color',
+        ),
+        textScaleFactor: process.lookupFunction<Double Function(), _DoubleQuery>(
+          'cupertino_ui_alt_text_scale_factor',
+        ),
+        isReduceMotionEnabled: process.lookupFunction<Int32 Function(), _BoolQuery>(
+          'cupertino_ui_alt_is_reduce_motion_enabled',
+        ),
+        isReduceTransparencyEnabled: process.lookupFunction<Int32 Function(), _BoolQuery>(
+          'cupertino_ui_alt_is_reduce_transparency_enabled',
+        ),
+        isIncreaseContrastEnabled: process.lookupFunction<Int32 Function(), _BoolQuery>(
+          'cupertino_ui_alt_is_increase_contrast_enabled',
+        ),
+        triggerHaptic: process.lookupFunction<Void Function(Int32), _HapticCall>(
+          'cupertino_ui_alt_trigger_haptic',
+        ),
+      );
+    } on ArgumentError {
+      // Symbol not found: the plugin's native side is not linked in.
+      return null;
+    }
+  }
+
+  /// Whether the synchronous native bridge is usable in this process.
+  static bool get isAvailable => _symbols != null;
+
+  /// Whether the *system* is in dark mode, regardless of what the Flutter app's
+  /// theme says.
+  ///
+  /// Null when the bridge is unavailable. Prefer
+  /// `MediaQuery.platformBrightnessOf(context)` for ordinary theming; this is
+  /// for the cases where you need the system value even though the app has
+  /// overridden its own brightness.
+  static bool? get isSystemDarkMode {
+    final _Symbols? symbols = _symbols;
+    return symbols == null ? null : symbols.isDarkMode() != 0;
+  }
+
+  /// The user's chosen system accent colour as a 32-bit ARGB value.
+  ///
+  /// Flutter exposes no equivalent. On macOS this is the "Accent colour"
+  /// General setting; on iOS it is the key window's tint.
+  static int? get accentColorValue {
+    final _Symbols? symbols = _symbols;
+    return symbols == null ? null : symbols.accentColor();
+  }
+
+  /// The system's preferred text scale.
+  ///
+  /// On iOS this reflects Dynamic Type. macOS has no Dynamic Type equivalent,
+  /// so the native side reports `1.0` there.
+  static double? get textScaleFactor {
+    final _Symbols? symbols = _symbols;
+    return symbols == null ? null : symbols.textScaleFactor();
+  }
+
+  /// Whether "Reduce Motion" is on.
+  static bool? get isReduceMotionEnabled {
+    final _Symbols? symbols = _symbols;
+    return symbols == null ? null : symbols.isReduceMotionEnabled() != 0;
+  }
+
+  /// Whether "Reduce Transparency" is on.
+  static bool? get isReduceTransparencyEnabled {
+    final _Symbols? symbols = _symbols;
+    return symbols == null ? null : symbols.isReduceTransparencyEnabled() != 0;
+  }
+
+  /// Whether "Increase Contrast" is on.
+  ///
+  /// This is what [CupertinoDynamicColor]'s high-contrast variants key off, and
+  /// Flutter has no API that reports it.
+  static bool? get isIncreaseContrastEnabled {
+    final _Symbols? symbols = _symbols;
+    return symbols == null ? null : symbols.isIncreaseContrastEnabled() != 0;
+  }
+
+  /// Plays a haptic, synchronously.
+  ///
+  /// Does nothing when the bridge is unavailable, and nothing on macOS, which
+  /// has no Taptic Engine outside the trackpad.
+  static void triggerHaptic(int style) => _symbols?.triggerHaptic(style);
+}
+
+class _Symbols {
+  _Symbols({
+    required this.isDarkMode,
+    required this.accentColor,
+    required this.textScaleFactor,
+    required this.isReduceMotionEnabled,
+    required this.isReduceTransparencyEnabled,
+    required this.isIncreaseContrastEnabled,
+    required this.triggerHaptic,
+  });
+
+  final _BoolQuery isDarkMode;
+  final _ColorQuery accentColor;
+  final _DoubleQuery textScaleFactor;
+  final _BoolQuery isReduceMotionEnabled;
+  final _BoolQuery isReduceTransparencyEnabled;
+  final _BoolQuery isIncreaseContrastEnabled;
+  final _HapticCall triggerHaptic;
+}

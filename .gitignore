@@ -16,3 +16,19 @@ Pods/
 *.xcworkspace
 *.xcuserstate
 .DS_Store
+
+# FVM Version Cache
+.fvm/
+# fvm
+.fvm/
+.upstream/
+
+# Generated example runners keep their project files, not their build output.
+example/build/
+example/ios/Pods/
+example/macos/Pods/
+example/ios/.symlinks/
+example/macos/Flutter/ephemeral/
+example/ios/Flutter/ephemeral/
+example/.dart_tool/
+.dart_tool/
