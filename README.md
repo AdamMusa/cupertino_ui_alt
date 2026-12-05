@@ -115,7 +115,11 @@ rather than rising from the bottom edge; that is UIKit's own change, and
 `showCupertinoModalPopup` has no anchor to offer it. And **UIKit has no way to
 pop a menu up at a point** — a `UIMenu` belongs to a button or a context-menu
 interaction, never to a rectangle — so `CupertinoMenuAnchor` keeps its painted
-menu on iOS.
+menu on iOS. That menu is upstream's, including its `CupertinoMenuDivider`,
+which is 8pt tall by design and whose colours upstream measured on the
+iOS 18.5 simulator: on iOS 26 it is the one piece of the showcase that still
+looks like the previous design, because it is the one piece iOS is not
+drawing.
 
 ### Nothing is silently dropped
 
@@ -218,6 +222,19 @@ in — so code that uses them still runs in tests and on other platforms.
 Liquid Glass needs nothing but a newer SDK: build against iOS 26 / macOS 26 or
 later and the system controls adopt it, while older releases keep the materials
 of their day.
+
+Nothing here turns it on. A `UITabBar`, a `UIButton` and a `UIAlertController`
+adopt the new design by themselves when the app is built against the iOS 26 or
+later SDK — that is Apple's own default, and the way to decline it is the
+`UIDesignRequiresCompatibility` key in the app's `Info.plist`, which is the
+app's call and not this package's. This package sets no such key either way.
+
+The one place it constructs glass is the bar backdrop, where upstream draws a
+`BackdropFilter`: `UIGlassEffect` / `NSGlassEffectView` behind
+`CupertinoNavigationBar` and `CupertinoTabBar`, both behind an `#available`
+gate, both asking the OS for its material by name rather than drawing one. An
+app that wants upstream's blur back pins that subtree with
+`CupertinoNativeRendering(mode: CupertinoNativeRenderingMode.never)`.
 
 ## Status
 
