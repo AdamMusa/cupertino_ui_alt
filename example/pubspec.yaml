@@ -10,6 +10,12 @@ environment:
 dependencies:
   cupertino_ui_alt:
     path: ../
+  # The icon font CupertinoIcons names glyphs in. Neither this package nor
+  # package:cupertino_ui depends on it -- an app adds it, which is why the
+  # Flutter template does. Without it an Icon(CupertinoIcons.share) draws a
+  # missing-glyph box, while CupertinoIcon(CupertinoIcons.share) still draws
+  # the SF Symbol, because that one needs no font at all.
+  cupertino_icons: ^1.0.8
   flutter:
     sdk: flutter
 

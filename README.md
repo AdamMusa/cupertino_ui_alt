@@ -17,6 +17,11 @@ that control is embedded through a platform view rather than painted.
 
 A `CupertinoSwitch` is a `UISwitch` on iOS and an `NSSwitch` on macOS.
 
+Because the controls are the system's, they follow the system forward. Built
+against the iOS 26 / macOS 26 SDK or later, the tab bar is the floating Liquid
+Glass bar, buttons get the glass treatment, and bar backdrops are real glass —
+none of which this package draws, asks for, or had to be updated to support.
+
 ## Why not just use cupertino_ui?
 
 `cupertino_ui` is pure Dart. It paints a careful imitation of each iOS control
@@ -53,11 +58,19 @@ implementation. See [`test/README.md`](test/README.md).
 | `CupertinoLinearActivityIndicator` | `UIProgressView` | `NSProgressIndicator` (bar) |
 | `CupertinoCheckbox` | — | `NSButton` (`.switch`) |
 | `CupertinoRadio` | — | `NSButton` (`.radio`), appearance only |
+| `CupertinoButton` | `UIButton` | `NSButton` |
+| `CupertinoIcon` | `UIImageView` (SF Symbol) | `NSImageView` (SF Symbol) |
+| `CupertinoTabBar` | `UITabBar` | — |
+| `CupertinoNavigationBar` backdrop | `UIVisualEffectView` / `UIGlassEffect` | `NSVisualEffectView` / `NSGlassEffectView` |
+| `CupertinoDatePicker` | `UIDatePicker` | `NSDatePicker` |
+| `CupertinoTimerPicker` (`hm`) | `UIDatePicker` (`.countDownTimer`) | — |
 
 The gaps are not missing work. **UIKit has no checkbox and no radio control** —
 iOS expresses both as a checkmark in a list row — so those widgets keep
 upstream's painting on iOS. Dressing a `UIButton` up with a checkmark image
-would be a Flutter-painted checkbox wearing a native class name.
+would be a Flutter-painted checkbox wearing a native class name. In the other
+direction, **AppKit has no bottom tab bar**: a Mac app puts that navigation in
+a toolbar or a sidebar, so `CupertinoTabBar` stays painted there.
 
 `CupertinoRadio` is a deliberate half-measure: AppKit draws it, but `RawRadio`
 still owns selection, the `RadioGroup` registry, toggleable handling and
@@ -65,9 +78,21 @@ mutually-exclusive semantics. A radio is not self-contained — picking one
 deselects its siblings — and reimplementing that against AppKit would be a lot
 of ways to be subtly wrong for no visible gain.
 
-Everything else — routes, sheets, transitions, nav bars, list sections, the
+Everything else — routes, sheets, transitions, list sections, the
 text-selection toolbars — has no single system control to embed, and is
-upstream's implementation unchanged.
+upstream's implementation unchanged. A navigation bar is a case of its own: it
+keeps all of Flutter's route-transition machinery, and only its `BackdropFilter`
+is replaced by a real system material, so the blur (or the glass) is the one
+the OS is using everywhere else that day.
+
+Three widgets are deliberate non-goals rather than future work.
+`CupertinoSegmentedControl` has no counterpart: iOS 13 redesigned
+`UISegmentedControl` into something that is not the control this widget draws.
+`CupertinoSlidingSegmentedControl` takes its size from a custom render object
+that a platform view cannot reproduce without moving the control on screen.
+`CupertinoPicker` is a generic wheel over arbitrary widgets, while
+`UIPickerView` holds rows the system lays out — the date and timer pickers are
+backed natively precisely because their content *is* expressible.
 
 ### Nothing is silently dropped
 
@@ -89,7 +114,10 @@ CupertinoSwitch(
 )
 ```
 
-The example app shows each widget in both columns side by side.
+The fallbacks are narrow and listed in each backend's `fallbackReason`. An
+icon beside a label inside a `CupertinoButton` is **not** one of them: a `Row`
+of an SF Symbol and a `Text` becomes the button's own image and title, laid out
+by `UIButton`/`NSButton`.
 
 ## Controlling it
 
@@ -109,9 +137,42 @@ CupertinoNativeRendering(
 )
 ```
 
+## Icons
+
+`package:cupertino_icons` ships a font whose glyphs were traced from SF Symbols
+1.0 in 2019 and have not changed since. iOS and macOS can draw the real symbols
+themselves, redrawn in every release and rendered at the exact point size rather
+than scaled.
+
+`CupertinoIcon` takes the same arguments as `Icon` and lays out identically:
+
+```dart
+CupertinoIcon(CupertinoIcons.share)            // square.and.arrow.up, drawn by the OS
+CupertinoIcon.symbol('wand.and.stars')         // any symbol the OS knows
+CupertinoIcon.symbol('brain.head.profile', fallback: CupertinoIcons.question_circle)
+```
+
+1219 of the 1234 glyphs `CupertinoIcons` names resolve to a symbol. The mapping
+is generated, not hand-written: `tool/gen_sf_symbols.dart` reads the SF Symbols
+catalogue off the host Mac, matches it against `lib/src/icons.dart`, and fails
+the build if a hand-written alias names a symbol the catalogue does not have.
+The rest — `bluetooth` is a logo Apple never drew as a symbol — keep the font
+glyph, and the generator names every one of them when it runs.
+
+`CupertinoSfSymbols.nameFor`, `.has` and `.names` expose the table, which is
+what an icon picker needs.
+
+## Chrome
+
+`CupertinoDrawer` and `CupertinoDrawerScaffold` are the one structural addition:
+a sidebar in a real system material, overlaid with an edge-drag and a scrim on a
+narrow window, and placed beside the content on a wide one — which is what
+`UISplitViewController` does.
+
 ## The extras
 
-`CupertinoNativeSystem` is the only addition to upstream's API surface. It
+`CupertinoNativeSystem` is the only addition to upstream's *control* API
+surface. It
 reads system traits synchronously over `dart:ffi`, with no `MethodChannel`
 round trip, because a widget needs them during `build()`:
 
@@ -131,20 +192,26 @@ in — so code that uses them still runs in tests and on other platforms.
 - Flutter >= 3.47.0, Dart ^3.13.0 (what upstream 1.1.7 requires; pinned in `.fvmrc`)
 - iOS 13+, macOS 10.15+ (`NSSwitch`)
 
+Liquid Glass needs nothing but a newer SDK: build against iOS 26 / macOS 26 or
+later and the system controls adopt it, while older releases keep the materials
+of their day.
+
 ## Status
 
-Verified on a real build, not by inspection: `flutter build ios --simulator`
-and `flutter build macos` both succeed, and the example has been run on an
-iPhone 15 Pro simulator with the native controls rendering, reporting the live
-system accent colour over FFI, and round-tripping interaction back through
-Dart.
+Verified by running it, not by inspection. `flutter analyze lib test example`
+is clean and upstream's suite passes (1964 passed, 6 skipped). The example has
+been built and driven on an iPhone 17e simulator running iOS 27 — where the tab
+bar is the floating glass bar, the buttons are glass, and the icons are
+system-drawn SF Symbols — and on macOS 27, where the switches, sliders,
+checkboxes, radios, buttons and date picker are AppKit's own and the sidebar is
+an `NSGlassEffectView`.
 
-Backends still to come: `CupertinoButton`, `CupertinoTextField`,
-`CupertinoSearchTextField`, `CupertinoSegmentedControl`,
-`CupertinoSlidingSegmentedControl`, `CupertinoDatePicker`,
-`CupertinoTimerPicker` and `CupertinoPicker`. Each is additive — the widget
-works today on upstream's implementation and gains a native backend without
-any API change.
+Backends still to come: `CupertinoTextField` and `CupertinoSearchTextField`.
+Both are additive — the widget works today on upstream's implementation and
+would gain a native backend without any API change — and both are harder than
+the controls above, because a `UITextField` inside a platform view has to share
+the keyboard, the selection toolbar and the autofill machinery with Flutter's
+own text input.
 
 ## Licence
 

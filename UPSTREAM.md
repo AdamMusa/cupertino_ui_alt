@@ -42,5 +42,24 @@ Mechanical rewrites applied to the pristine upstream sources:
   `flutter_goldens` (a path dependency inside the flutter/packages monorepo);
   see `test/README.md`.
 
+## The divergences, in full
+
+Nine of the 54 files under `lib/src/` carry an edit; the other 45 are upstream
+byte-for-byte apart from the mechanical rewrites above.
+
+| File | Edit |
+|---|---|
+| `activity_indicator.dart` | native branch in both indicators |
+| `bottom_tab_bar.dart` | native `UITabBar` branch; hoisted the default border constant |
+| `button.dart` | native `UIButton`/`NSButton` branch |
+| `checkbox.dart` | native `NSButton` branch |
+| `date_picker.dart` | native `UIDatePicker`/`NSDatePicker` branch, shared by the date and timer pickers |
+| `nav_bar.dart` | `_wrapWithBackground` takes a `BuildContext` so the `BackdropFilter` can become a system material |
+| `radio.dart` | native `NSButton` branch, appearance only |
+| `slider.dart` | native `UISlider`/`NSSlider` branch |
+| `switch.dart` | native `UISwitch`/`NSSwitch` branch |
+
+`grep -rn 'cupertino_ui_alt:' lib/src` lists every one of them, line by line.
+
 Run `tool/sync_upstream.sh <version>` to fetch a newer upstream release into
 `.upstream/` for diffing.
