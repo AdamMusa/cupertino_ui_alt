@@ -179,6 +179,53 @@ enum NativePageControlBackgroundStyle {
   minimal,
 }
 
+/// How a toolbar slot is filled.
+///
+/// `UIBarButtonItem` expresses the two spacers as system items rather than as
+/// a property, so they are a kind here rather than a flag on a button.
+enum NativeToolbarItemKind {
+  /// A tappable item, with [NativeToolbarItem.title], its symbol, or both.
+  button,
+
+  /// `UIBarButtonItem.SystemItem.flexibleSpace`: takes whatever room is left,
+  /// shared equally with the other flexible spaces.
+  flexibleSpace,
+
+  /// `UIBarButtonItem.SystemItem.fixedSpace`, whose width is
+  /// [NativeToolbarItem.width].
+  fixedSpace,
+}
+
+/// `UIBarButtonItem.Style`.
+enum NativeToolbarItemStyle { plain, done }
+
+/// `UISearchBarStyle`. `default` is spelled [standard] because Dart reserves
+/// the word.
+enum NativeSearchBarStyle { standard, prominent, minimal }
+
+/// `UIPasteControl.DisplayMode`.
+enum NativePasteControlDisplayMode { iconAndLabel, iconOnly, labelOnly, arrowAndLabel }
+
+/// Which `UIContentUnavailableConfiguration` factory to start from.
+///
+/// These are not styles: each is a configuration with its own defaults, and
+/// [loading] in particular carries a spinner rather than an image. Starting
+/// from the right one is how a view gets the system's own wording and metrics
+/// instead of this package's guess at them.
+enum NativeContentUnavailablePreset {
+  /// `.empty()`: nothing here yet.
+  empty,
+
+  /// `.loading()`: a spinner and, if given, text.
+  loading,
+
+  /// `.search()`: the system's own "No Results" presentation.
+  search,
+}
+
+/// `UIContentUnavailableAlignment`.
+enum NativeContentUnavailableAlignment { center, natural }
+
 /// The nine `UIImage.SymbolWeight` steps.
 enum NativeSymbolWeight { ultraLight, thin, light, regular, medium, semibold, bold, heavy, black }
 
@@ -1420,6 +1467,464 @@ class PopUpButtonProperties {
   int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
 }
 
+/// One slot in a [ToolbarProperties.items] list.
+class NativeToolbarItem {
+  NativeToolbarItem({this.kind, this.title, this.symbol, this.style, this.width, this.enabled});
+
+  NativeToolbarItemKind? kind;
+
+  String? title;
+
+  /// An SF Symbol name for the item's image.
+  String? symbol;
+
+  NativeToolbarItemStyle? style;
+
+  /// The width of a [NativeToolbarItemKind.fixedSpace], in logical pixels.
+  /// Ignored by every other kind.
+  double? width;
+
+  bool? enabled;
+
+  List<Object?> _toList() {
+    return <Object?>[kind, title, symbol, style, width, enabled];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeToolbarItem decode(Object result) {
+    result as List<Object?>;
+    return NativeToolbarItem(
+      kind: result[0] as NativeToolbarItemKind?,
+      title: result[1] as String?,
+      symbol: result[2] as String?,
+      style: result[3] as NativeToolbarItemStyle?,
+      width: result[4] as double?,
+      enabled: result[5] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeToolbarItem || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(kind, other.kind) &&
+        _deepEquals(title, other.title) &&
+        _deepEquals(symbol, other.symbol) &&
+        _deepEquals(style, other.style) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(enabled, other.enabled);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class ToolbarProperties {
+  ToolbarProperties({
+    this.theme,
+    this.textDirection,
+    this.items,
+    this.translucent,
+    this.tintColor,
+    this.barTintColor,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  /// The slots, in order. Spacers included, so an index here addresses the
+  /// list the Dart side sent rather than the buttons alone.
+  List<NativeToolbarItem>? items;
+
+  bool? translucent;
+
+  /// `UIToolbar.tintColor`: the colour of the items.
+  int? tintColor;
+
+  /// `UIToolbar.barTintColor`: the bar's own background.
+  int? barTintColor;
+
+  List<Object?> _toList() {
+    return <Object?>[theme, textDirection, items, translucent, tintColor, barTintColor];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static ToolbarProperties decode(Object result) {
+    result as List<Object?>;
+    return ToolbarProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      items: (result[2] as List<Object?>?)?.cast<NativeToolbarItem>(),
+      translucent: result[3] as bool?,
+      tintColor: result[4] as int?,
+      barTintColor: result[5] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ToolbarProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(items, other.items) &&
+        _deepEquals(translucent, other.translucent) &&
+        _deepEquals(tintColor, other.tintColor) &&
+        _deepEquals(barTintColor, other.barTintColor);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class SearchBarProperties {
+  SearchBarProperties({
+    this.theme,
+    this.textDirection,
+    this.text,
+    this.placeholder,
+    this.prompt,
+    this.style,
+    this.showsCancelButton,
+    this.showsScopeBar,
+    this.scopeTitles,
+    this.selectedScopeIndex,
+    this.translucent,
+    this.tintColor,
+    this.barTintColor,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  /// The field's contents. The Dart side owns this: a change the user makes is
+  /// reported through [SearchBarEvents.onChanged] and comes back down here, so
+  /// a parent that ignores it holds the field where it was.
+  String? text;
+
+  String? placeholder;
+
+  /// A line of guidance above the field. `UISearchBar.prompt`.
+  String? prompt;
+
+  NativeSearchBarStyle? style;
+
+  bool? showsCancelButton;
+
+  /// Whether the scope bar is shown. `UISearchBar` draws no scope bar for
+  /// fewer than two [scopeTitles] whatever this says.
+  bool? showsScopeBar;
+
+  List<String>? scopeTitles;
+
+  int? selectedScopeIndex;
+
+  bool? translucent;
+
+  int? tintColor;
+
+  int? barTintColor;
+
+  /// `UISearchBar.isEnabled`, which is iOS 16.4. Below that the native side
+  /// has nothing to set and leaves the bar alone, so a disabled search bar on
+  /// an older system keeps its Flutter-painted implementation.
+  bool? enabled;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      theme,
+      textDirection,
+      text,
+      placeholder,
+      prompt,
+      style,
+      showsCancelButton,
+      showsScopeBar,
+      scopeTitles,
+      selectedScopeIndex,
+      translucent,
+      tintColor,
+      barTintColor,
+      enabled,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static SearchBarProperties decode(Object result) {
+    result as List<Object?>;
+    return SearchBarProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      text: result[2] as String?,
+      placeholder: result[3] as String?,
+      prompt: result[4] as String?,
+      style: result[5] as NativeSearchBarStyle?,
+      showsCancelButton: result[6] as bool?,
+      showsScopeBar: result[7] as bool?,
+      scopeTitles: (result[8] as List<Object?>?)?.cast<String>(),
+      selectedScopeIndex: result[9] as int?,
+      translucent: result[10] as bool?,
+      tintColor: result[11] as int?,
+      barTintColor: result[12] as int?,
+      enabled: result[13] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! SearchBarProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(text, other.text) &&
+        _deepEquals(placeholder, other.placeholder) &&
+        _deepEquals(prompt, other.prompt) &&
+        _deepEquals(style, other.style) &&
+        _deepEquals(showsCancelButton, other.showsCancelButton) &&
+        _deepEquals(showsScopeBar, other.showsScopeBar) &&
+        _deepEquals(scopeTitles, other.scopeTitles) &&
+        _deepEquals(selectedScopeIndex, other.selectedScopeIndex) &&
+        _deepEquals(translucent, other.translucent) &&
+        _deepEquals(tintColor, other.tintColor) &&
+        _deepEquals(barTintColor, other.barTintColor) &&
+        _deepEquals(enabled, other.enabled);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// The configuration of a `UIPasteControl`.
+///
+/// Every field here lands on `UIPasteControlConfiguration`, which the control
+/// exposes **read-only**: there is no way to reconfigure a live
+/// `UIPasteControl`, only to build another one. So the native side replaces
+/// the control when any of these moves, which is why the struct is small — a
+/// field that changes often would be a control rebuilt often.
+class PasteControlProperties {
+  PasteControlProperties({
+    this.theme,
+    this.textDirection,
+    this.displayMode,
+    this.symbolLeading,
+    this.cornerRadius,
+    this.foregroundColor,
+    this.backgroundColor,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  NativePasteControlDisplayMode? displayMode;
+
+  /// Whether the image goes before the label rather than after it.
+  /// `UIPasteControlConfiguration.imagePlacement`.
+  bool? symbolLeading;
+
+  /// `UIPasteControlConfiguration.cornerRadius`. Honoured only alongside a
+  /// fixed corner style, which the native side sets when a radius is given.
+  double? cornerRadius;
+
+  /// `baseForegroundColor` and `baseBackgroundColor`.
+  int? foregroundColor;
+
+  int? backgroundColor;
+
+  /// `UIControl.isEnabled`. The control also disables itself when the
+  /// pasteboard holds nothing it can accept, which this does not override.
+  bool? enabled;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      theme,
+      textDirection,
+      displayMode,
+      symbolLeading,
+      cornerRadius,
+      foregroundColor,
+      backgroundColor,
+      enabled,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static PasteControlProperties decode(Object result) {
+    result as List<Object?>;
+    return PasteControlProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      displayMode: result[2] as NativePasteControlDisplayMode?,
+      symbolLeading: result[3] as bool?,
+      cornerRadius: result[4] as double?,
+      foregroundColor: result[5] as int?,
+      backgroundColor: result[6] as int?,
+      enabled: result[7] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PasteControlProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(displayMode, other.displayMode) &&
+        _deepEquals(symbolLeading, other.symbolLeading) &&
+        _deepEquals(cornerRadius, other.cornerRadius) &&
+        _deepEquals(foregroundColor, other.foregroundColor) &&
+        _deepEquals(backgroundColor, other.backgroundColor) &&
+        _deepEquals(enabled, other.enabled);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class ContentUnavailableProperties {
+  ContentUnavailableProperties({
+    this.theme,
+    this.textDirection,
+    this.preset,
+    this.symbol,
+    this.text,
+    this.secondaryText,
+    this.buttonTitle,
+    this.secondaryButtonTitle,
+    this.alignment,
+    this.scrollEnabled,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  NativeContentUnavailablePreset? preset;
+
+  /// An SF Symbol for the image. Ignored by
+  /// [NativeContentUnavailablePreset.loading], which shows a spinner, and left
+  /// at the system's magnifying glass by [NativeContentUnavailablePreset.search]
+  /// when null.
+  String? symbol;
+
+  String? text;
+
+  String? secondaryText;
+
+  /// The title of the action button, or null for no button. The button's own
+  /// configuration is the one the preset already carries, so only the title
+  /// comes from here.
+  String? buttonTitle;
+
+  String? secondaryButtonTitle;
+
+  NativeContentUnavailableAlignment? alignment;
+
+  /// `UIContentUnavailableView.scrollEnabled`, which lets the content scroll
+  /// when it does not fit. Default NO, as UIKit's is.
+  bool? scrollEnabled;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      theme,
+      textDirection,
+      preset,
+      symbol,
+      text,
+      secondaryText,
+      buttonTitle,
+      secondaryButtonTitle,
+      alignment,
+      scrollEnabled,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static ContentUnavailableProperties decode(Object result) {
+    result as List<Object?>;
+    return ContentUnavailableProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      preset: result[2] as NativeContentUnavailablePreset?,
+      symbol: result[3] as String?,
+      text: result[4] as String?,
+      secondaryText: result[5] as String?,
+      buttonTitle: result[6] as String?,
+      secondaryButtonTitle: result[7] as String?,
+      alignment: result[8] as NativeContentUnavailableAlignment?,
+      scrollEnabled: result[9] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ContentUnavailableProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(preset, other.preset) &&
+        _deepEquals(symbol, other.symbol) &&
+        _deepEquals(text, other.text) &&
+        _deepEquals(secondaryText, other.secondaryText) &&
+        _deepEquals(buttonTitle, other.buttonTitle) &&
+        _deepEquals(secondaryButtonTitle, other.secondaryButtonTitle) &&
+        _deepEquals(alignment, other.alignment) &&
+        _deepEquals(scrollEnabled, other.scrollEnabled);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
 class IconProperties {
   IconProperties({
     this.theme,
@@ -2567,128 +3072,161 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is NativePageControlBackgroundStyle) {
       buffer.putUint8(136);
       writeValue(buffer, value.index);
-    } else if (value is NativeSymbolWeight) {
+    } else if (value is NativeToolbarItemKind) {
       buffer.putUint8(137);
       writeValue(buffer, value.index);
-    } else if (value is NativeSymbolScale) {
+    } else if (value is NativeToolbarItemStyle) {
       buffer.putUint8(138);
       writeValue(buffer, value.index);
-    } else if (value is NativeBarMaterial) {
+    } else if (value is NativeSearchBarStyle) {
       buffer.putUint8(139);
       writeValue(buffer, value.index);
-    } else if (value is NativeDatePickerMode) {
+    } else if (value is NativePasteControlDisplayMode) {
       buffer.putUint8(140);
       writeValue(buffer, value.index);
-    } else if (value is NativeSegmentedStyle) {
+    } else if (value is NativeContentUnavailablePreset) {
       buffer.putUint8(141);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextFieldChrome) {
+    } else if (value is NativeContentUnavailableAlignment) {
       buffer.putUint8(142);
       writeValue(buffer, value.index);
-    } else if (value is NativeOverlayVisibilityMode) {
+    } else if (value is NativeSymbolWeight) {
       buffer.putUint8(143);
       writeValue(buffer, value.index);
-    } else if (value is NativeKeyboardType) {
+    } else if (value is NativeSymbolScale) {
       buffer.putUint8(144);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextInputAction) {
+    } else if (value is NativeBarMaterial) {
       buffer.putUint8(145);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextCapitalization) {
+    } else if (value is NativeDatePickerMode) {
       buffer.putUint8(146);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextAlign) {
+    } else if (value is NativeSegmentedStyle) {
       buffer.putUint8(147);
       writeValue(buffer, value.index);
-    } else if (value is NativeAutofillHint) {
+    } else if (value is NativeTextFieldChrome) {
       buffer.putUint8(148);
       writeValue(buffer, value.index);
-    } else if (value is NativeAlertStyle) {
+    } else if (value is NativeOverlayVisibilityMode) {
       buffer.putUint8(149);
       writeValue(buffer, value.index);
-    } else if (value is NativeAlertActionStyle) {
+    } else if (value is NativeKeyboardType) {
       buffer.putUint8(150);
       writeValue(buffer, value.index);
-    } else if (value is NativeEdgeInsets) {
+    } else if (value is NativeTextInputAction) {
       buffer.putUint8(151);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeRect) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeTextCapitalization) {
       buffer.putUint8(152);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeTheme) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeTextAlign) {
       buffer.putUint8(153);
-      writeValue(buffer, value.encode());
-    } else if (value is SwitchProperties) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeAutofillHint) {
       buffer.putUint8(154);
-      writeValue(buffer, value.encode());
-    } else if (value is ToggleProperties) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeAlertStyle) {
       buffer.putUint8(155);
-      writeValue(buffer, value.encode());
-    } else if (value is SliderProperties) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeAlertActionStyle) {
       buffer.putUint8(156);
-      writeValue(buffer, value.encode());
-    } else if (value is ActivityIndicatorProperties) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeEdgeInsets) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is LinearActivityIndicatorProperties) {
+    } else if (value is NativeRect) {
       buffer.putUint8(158);
       writeValue(buffer, value.encode());
-    } else if (value is ButtonProperties) {
+    } else if (value is NativeTheme) {
       buffer.putUint8(159);
       writeValue(buffer, value.encode());
-    } else if (value is ComboButtonProperties) {
+    } else if (value is SwitchProperties) {
       buffer.putUint8(160);
       writeValue(buffer, value.encode());
-    } else if (value is StepperProperties) {
+    } else if (value is ToggleProperties) {
       buffer.putUint8(161);
       writeValue(buffer, value.encode());
-    } else if (value is PageControlProperties) {
+    } else if (value is SliderProperties) {
       buffer.putUint8(162);
       writeValue(buffer, value.encode());
-    } else if (value is ColorWellProperties) {
+    } else if (value is ActivityIndicatorProperties) {
       buffer.putUint8(163);
       writeValue(buffer, value.encode());
-    } else if (value is PopUpButtonProperties) {
+    } else if (value is LinearActivityIndicatorProperties) {
       buffer.putUint8(164);
       writeValue(buffer, value.encode());
-    } else if (value is IconProperties) {
+    } else if (value is ButtonProperties) {
       buffer.putUint8(165);
       writeValue(buffer, value.encode());
-    } else if (value is BarMaterialProperties) {
+    } else if (value is ComboButtonProperties) {
       buffer.putUint8(166);
       writeValue(buffer, value.encode());
-    } else if (value is PickerProperties) {
+    } else if (value is StepperProperties) {
       buffer.putUint8(167);
       writeValue(buffer, value.encode());
-    } else if (value is DatePickerProperties) {
+    } else if (value is PageControlProperties) {
       buffer.putUint8(168);
       writeValue(buffer, value.encode());
-    } else if (value is NativeSegment) {
+    } else if (value is ColorWellProperties) {
       buffer.putUint8(169);
       writeValue(buffer, value.encode());
-    } else if (value is SegmentedControlProperties) {
+    } else if (value is PopUpButtonProperties) {
       buffer.putUint8(170);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTabBarItem) {
+    } else if (value is NativeToolbarItem) {
       buffer.putUint8(171);
       writeValue(buffer, value.encode());
-    } else if (value is TabBarProperties) {
+    } else if (value is ToolbarProperties) {
       buffer.putUint8(172);
       writeValue(buffer, value.encode());
-    } else if (value is TextFieldProperties) {
+    } else if (value is SearchBarProperties) {
       buffer.putUint8(173);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertAction) {
+    } else if (value is PasteControlProperties) {
       buffer.putUint8(174);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertRequest) {
+    } else if (value is ContentUnavailableProperties) {
       buffer.putUint8(175);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuItem) {
+    } else if (value is IconProperties) {
       buffer.putUint8(176);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuRequest) {
+    } else if (value is BarMaterialProperties) {
       buffer.putUint8(177);
+      writeValue(buffer, value.encode());
+    } else if (value is PickerProperties) {
+      buffer.putUint8(178);
+      writeValue(buffer, value.encode());
+    } else if (value is DatePickerProperties) {
+      buffer.putUint8(179);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeSegment) {
+      buffer.putUint8(180);
+      writeValue(buffer, value.encode());
+    } else if (value is SegmentedControlProperties) {
+      buffer.putUint8(181);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeTabBarItem) {
+      buffer.putUint8(182);
+      writeValue(buffer, value.encode());
+    } else if (value is TabBarProperties) {
+      buffer.putUint8(183);
+      writeValue(buffer, value.encode());
+    } else if (value is TextFieldProperties) {
+      buffer.putUint8(184);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeAlertAction) {
+      buffer.putUint8(185);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeAlertRequest) {
+      buffer.putUint8(186);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeMenuItem) {
+      buffer.putUint8(187);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeMenuRequest) {
+      buffer.putUint8(188);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2724,99 +3262,127 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : NativePageControlBackgroundStyle.values[value];
       case 137:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeSymbolWeight.values[value];
+        return value == null ? null : NativeToolbarItemKind.values[value];
       case 138:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeSymbolScale.values[value];
+        return value == null ? null : NativeToolbarItemStyle.values[value];
       case 139:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeBarMaterial.values[value];
+        return value == null ? null : NativeSearchBarStyle.values[value];
       case 140:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeDatePickerMode.values[value];
+        return value == null ? null : NativePasteControlDisplayMode.values[value];
       case 141:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeSegmentedStyle.values[value];
+        return value == null ? null : NativeContentUnavailablePreset.values[value];
       case 142:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextFieldChrome.values[value];
+        return value == null ? null : NativeContentUnavailableAlignment.values[value];
       case 143:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeOverlayVisibilityMode.values[value];
+        return value == null ? null : NativeSymbolWeight.values[value];
       case 144:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeKeyboardType.values[value];
+        return value == null ? null : NativeSymbolScale.values[value];
       case 145:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextInputAction.values[value];
+        return value == null ? null : NativeBarMaterial.values[value];
       case 146:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextCapitalization.values[value];
+        return value == null ? null : NativeDatePickerMode.values[value];
       case 147:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextAlign.values[value];
+        return value == null ? null : NativeSegmentedStyle.values[value];
       case 148:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAutofillHint.values[value];
+        return value == null ? null : NativeTextFieldChrome.values[value];
       case 149:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAlertStyle.values[value];
+        return value == null ? null : NativeOverlayVisibilityMode.values[value];
       case 150:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAlertActionStyle.values[value];
+        return value == null ? null : NativeKeyboardType.values[value];
       case 151:
-        return NativeEdgeInsets.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeTextInputAction.values[value];
       case 152:
-        return NativeRect.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeTextCapitalization.values[value];
       case 153:
-        return NativeTheme.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeTextAlign.values[value];
       case 154:
-        return SwitchProperties.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeAutofillHint.values[value];
       case 155:
-        return ToggleProperties.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeAlertStyle.values[value];
       case 156:
-        return SliderProperties.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeAlertActionStyle.values[value];
       case 157:
-        return ActivityIndicatorProperties.decode(readValue(buffer)!);
+        return NativeEdgeInsets.decode(readValue(buffer)!);
       case 158:
-        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
+        return NativeRect.decode(readValue(buffer)!);
       case 159:
-        return ButtonProperties.decode(readValue(buffer)!);
+        return NativeTheme.decode(readValue(buffer)!);
       case 160:
-        return ComboButtonProperties.decode(readValue(buffer)!);
+        return SwitchProperties.decode(readValue(buffer)!);
       case 161:
-        return StepperProperties.decode(readValue(buffer)!);
+        return ToggleProperties.decode(readValue(buffer)!);
       case 162:
-        return PageControlProperties.decode(readValue(buffer)!);
+        return SliderProperties.decode(readValue(buffer)!);
       case 163:
-        return ColorWellProperties.decode(readValue(buffer)!);
+        return ActivityIndicatorProperties.decode(readValue(buffer)!);
       case 164:
-        return PopUpButtonProperties.decode(readValue(buffer)!);
+        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
       case 165:
-        return IconProperties.decode(readValue(buffer)!);
+        return ButtonProperties.decode(readValue(buffer)!);
       case 166:
-        return BarMaterialProperties.decode(readValue(buffer)!);
+        return ComboButtonProperties.decode(readValue(buffer)!);
       case 167:
-        return PickerProperties.decode(readValue(buffer)!);
+        return StepperProperties.decode(readValue(buffer)!);
       case 168:
-        return DatePickerProperties.decode(readValue(buffer)!);
+        return PageControlProperties.decode(readValue(buffer)!);
       case 169:
-        return NativeSegment.decode(readValue(buffer)!);
+        return ColorWellProperties.decode(readValue(buffer)!);
       case 170:
-        return SegmentedControlProperties.decode(readValue(buffer)!);
+        return PopUpButtonProperties.decode(readValue(buffer)!);
       case 171:
-        return NativeTabBarItem.decode(readValue(buffer)!);
+        return NativeToolbarItem.decode(readValue(buffer)!);
       case 172:
-        return TabBarProperties.decode(readValue(buffer)!);
+        return ToolbarProperties.decode(readValue(buffer)!);
       case 173:
-        return TextFieldProperties.decode(readValue(buffer)!);
+        return SearchBarProperties.decode(readValue(buffer)!);
       case 174:
-        return NativeAlertAction.decode(readValue(buffer)!);
+        return PasteControlProperties.decode(readValue(buffer)!);
       case 175:
-        return NativeAlertRequest.decode(readValue(buffer)!);
+        return ContentUnavailableProperties.decode(readValue(buffer)!);
       case 176:
-        return NativeMenuItem.decode(readValue(buffer)!);
+        return IconProperties.decode(readValue(buffer)!);
       case 177:
+        return BarMaterialProperties.decode(readValue(buffer)!);
+      case 178:
+        return PickerProperties.decode(readValue(buffer)!);
+      case 179:
+        return DatePickerProperties.decode(readValue(buffer)!);
+      case 180:
+        return NativeSegment.decode(readValue(buffer)!);
+      case 181:
+        return SegmentedControlProperties.decode(readValue(buffer)!);
+      case 182:
+        return NativeTabBarItem.decode(readValue(buffer)!);
+      case 183:
+        return TabBarProperties.decode(readValue(buffer)!);
+      case 184:
+        return TextFieldProperties.decode(readValue(buffer)!);
+      case 185:
+        return NativeAlertAction.decode(readValue(buffer)!);
+      case 186:
+        return NativeAlertRequest.decode(readValue(buffer)!);
+      case 187:
+        return NativeMenuItem.decode(readValue(buffer)!);
+      case 188:
         return NativeMenuRequest.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -3606,6 +4172,473 @@ abstract class PopUpButtonEvents {
           final int arg_index = args[0]! as int;
           try {
             api.onItemSelected(arg_index);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class ToolbarApi {
+  /// Constructor for [ToolbarApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  ToolbarApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(ToolbarProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.ToolbarApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class ToolbarEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// An item was tapped, by its index in `items`. Spacers are counted and
+  /// never report.
+  void onItemPressed(int index);
+
+  static void setUp(
+    ToolbarEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.ToolbarEvents.onItemPressed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final int arg_index = args[0]! as int;
+          try {
+            api.onItemPressed(arg_index);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class SearchBarApi {
+  /// Constructor for [SearchBarApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  SearchBarApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(SearchBarProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.SearchBarApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class SearchBarEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// The text changed. `searchBar(_:textDidChange:)`.
+  void onChanged(String text);
+
+  /// The search button on the keyboard was pressed.
+  void onSubmitted(String text);
+
+  /// The cancel button was pressed.
+  ///
+  /// The field has already been cleared and first responder resigned by the
+  /// time this arrives — by *this package*, not by UIKit. A bare `UISearchBar`
+  /// does neither: `searchBarCancelButtonClicked(_:)` is a notification, and
+  /// it is `UISearchController` that clears and dismisses. Both paths here do
+  /// it themselves so the two agree, and so a cancelled query is not pushed
+  /// straight back down.
+  void onCancel();
+
+  /// A scope button was chosen, by its index in [SearchBarProperties.scopeTitles].
+  void onScopeChanged(int index);
+
+  /// Editing began or ended. The search bar owns its own first-responder
+  /// status, as the text field does.
+  void onFocusChange(bool focused);
+
+  /// The height, in points, that the bar needs at the width it was given.
+  ///
+  /// This is the one control here whose box Flutter cannot work out on its
+  /// own. A `UISearchBar` does not shrink to fit: given less height than its
+  /// `sizeThatFits` asks for, it lays the scope bar out anyway and leaves the
+  /// segmented control inside it at zero alpha, so a bar measured a few points
+  /// short loses its scope bar entirely rather than drawing a smaller one.
+  /// The composed bar is this package's own arithmetic over its own widgets
+  /// and cannot know UIKit's, which differs by release — 64 points for a plain
+  /// bar and 111 with a scope bar on iOS 26 — so the native side measures
+  /// itself and says what it needs.
+  void onMeasured(double height);
+
+  static void setUp(
+    SearchBarEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_text = args[0]! as String;
+          try {
+            api.onChanged(arg_text);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onSubmitted$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_text = args[0]! as String;
+          try {
+            api.onSubmitted(arg_text);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onCancel$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onCancel();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onScopeChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final int arg_index = args[0]! as int;
+          try {
+            api.onScopeChanged(arg_index);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onFocusChange$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final bool arg_focused = args[0]! as bool;
+          try {
+            api.onFocusChange(arg_focused);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onMeasured$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final double arg_height = args[0]! as double;
+          try {
+            api.onMeasured(arg_height);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class PasteControlApi {
+  /// Constructor for [PasteControlApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  PasteControlApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(PasteControlProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.PasteControlApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class PasteControlEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// The user pasted, and the item providers resolved to this text.
+  ///
+  /// Text only: a `UIPasteControl` hands its target whatever the pasteboard
+  /// holds, and this reports the strings among it. An app that needs images or
+  /// files reads the pasteboard itself — but it then gets the system's paste
+  /// banner, which is the thing this control exists to avoid.
+  ///
+  /// Empty when the paste carried nothing textual, so a report always means a
+  /// paste happened.
+  void onPasted(List<String> text);
+
+  static void setUp(
+    PasteControlEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.PasteControlEvents.onPasted$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final List<String> arg_text = (args[0]! as List<Object?>).cast<String>();
+          try {
+            api.onPasted(arg_text);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class ContentUnavailableApi {
+  /// Constructor for [ContentUnavailableApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  ContentUnavailableApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(ContentUnavailableProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.ContentUnavailableApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class ContentUnavailableEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  void onButtonPressed();
+
+  void onSecondaryButtonPressed();
+
+  static void setUp(
+    ContentUnavailableEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.ContentUnavailableEvents.onButtonPressed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onButtonPressed();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.ContentUnavailableEvents.onSecondaryButtonPressed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onSecondaryButtonPressed();
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

@@ -268,6 +268,64 @@ enum NativePageControlBackgroundStyle: Int {
   case minimal = 2
 }
 
+/// How a toolbar slot is filled.
+///
+/// `UIBarButtonItem` expresses the two spacers as system items rather than as
+/// a property, so they are a kind here rather than a flag on a button.
+enum NativeToolbarItemKind: Int {
+  /// A tappable item, with [NativeToolbarItem.title], its symbol, or both.
+  case button = 0
+  /// `UIBarButtonItem.SystemItem.flexibleSpace`: takes whatever room is left,
+  /// shared equally with the other flexible spaces.
+  case flexibleSpace = 1
+  /// `UIBarButtonItem.SystemItem.fixedSpace`, whose width is
+  /// [NativeToolbarItem.width].
+  case fixedSpace = 2
+}
+
+/// `UIBarButtonItem.Style`.
+enum NativeToolbarItemStyle: Int {
+  case plain = 0
+  case done = 1
+}
+
+/// `UISearchBarStyle`. `default` is spelled [standard] because Dart reserves
+/// the word.
+enum NativeSearchBarStyle: Int {
+  case standard = 0
+  case prominent = 1
+  case minimal = 2
+}
+
+/// `UIPasteControl.DisplayMode`.
+enum NativePasteControlDisplayMode: Int {
+  case iconAndLabel = 0
+  case iconOnly = 1
+  case labelOnly = 2
+  case arrowAndLabel = 3
+}
+
+/// Which `UIContentUnavailableConfiguration` factory to start from.
+///
+/// These are not styles: each is a configuration with its own defaults, and
+/// [loading] in particular carries a spinner rather than an image. Starting
+/// from the right one is how a view gets the system's own wording and metrics
+/// instead of this package's guess at them.
+enum NativeContentUnavailablePreset: Int {
+  /// `.empty()`: nothing here yet.
+  case empty = 0
+  /// `.loading()`: a spinner and, if given, text.
+  case loading = 1
+  /// `.search()`: the system's own "No Results" presentation.
+  case search = 2
+}
+
+/// `UIContentUnavailableAlignment`.
+enum NativeContentUnavailableAlignment: Int {
+  case center = 0
+  case natural = 1
+}
+
 /// The nine `UIImage.SymbolWeight` steps.
 enum NativeSymbolWeight: Int {
   case ultraLight = 0
@@ -1422,6 +1480,398 @@ struct PopUpButtonProperties: Hashable {
   }
 }
 
+/// One slot in a [ToolbarProperties.items] list.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeToolbarItem: Hashable {
+  var kind: NativeToolbarItemKind? = nil
+  var title: String? = nil
+  /// An SF Symbol name for the item's image.
+  var symbol: String? = nil
+  var style: NativeToolbarItemStyle? = nil
+  /// The width of a [NativeToolbarItemKind.fixedSpace], in logical pixels.
+  /// Ignored by every other kind.
+  var width: Double? = nil
+  var enabled: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeToolbarItem? {
+    let kind: NativeToolbarItemKind? = nilOrValue(pigeonVar_list[0])
+    let title: String? = nilOrValue(pigeonVar_list[1])
+    let symbol: String? = nilOrValue(pigeonVar_list[2])
+    let style: NativeToolbarItemStyle? = nilOrValue(pigeonVar_list[3])
+    let width: Double? = nilOrValue(pigeonVar_list[4])
+    let enabled: Bool? = nilOrValue(pigeonVar_list[5])
+
+    return NativeToolbarItem(
+      kind: kind,
+      title: title,
+      symbol: symbol,
+      style: style,
+      width: width,
+      enabled: enabled
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      kind,
+      title,
+      symbol,
+      style,
+      width,
+      enabled,
+    ]
+  }
+  static func == (lhs: NativeToolbarItem, rhs: NativeToolbarItem) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.kind, rhs.kind) && deepEqualsCupertinoNative(lhs.title, rhs.title) && deepEqualsCupertinoNative(lhs.symbol, rhs.symbol) && deepEqualsCupertinoNative(lhs.style, rhs.style) && deepEqualsCupertinoNative(lhs.width, rhs.width) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeToolbarItem")
+    deepHashCupertinoNative(value: kind, hasher: &hasher)
+    deepHashCupertinoNative(value: title, hasher: &hasher)
+    deepHashCupertinoNative(value: symbol, hasher: &hasher)
+    deepHashCupertinoNative(value: style, hasher: &hasher)
+    deepHashCupertinoNative(value: width, hasher: &hasher)
+    deepHashCupertinoNative(value: enabled, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct ToolbarProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  /// The slots, in order. Spacers included, so an index here addresses the
+  /// list the Dart side sent rather than the buttons alone.
+  var items: [NativeToolbarItem]? = nil
+  var translucent: Bool? = nil
+  /// `UIToolbar.tintColor`: the colour of the items.
+  var tintColor: Int64? = nil
+  /// `UIToolbar.barTintColor`: the bar's own background.
+  var barTintColor: Int64? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> ToolbarProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let items: [NativeToolbarItem]? = nilOrValue(pigeonVar_list[2])
+    let translucent: Bool? = nilOrValue(pigeonVar_list[3])
+    let tintColor: Int64? = nilOrValue(pigeonVar_list[4])
+    let barTintColor: Int64? = nilOrValue(pigeonVar_list[5])
+
+    return ToolbarProperties(
+      theme: theme,
+      textDirection: textDirection,
+      items: items,
+      translucent: translucent,
+      tintColor: tintColor,
+      barTintColor: barTintColor
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      items,
+      translucent,
+      tintColor,
+      barTintColor,
+    ]
+  }
+  static func == (lhs: ToolbarProperties, rhs: ToolbarProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.items, rhs.items) && deepEqualsCupertinoNative(lhs.translucent, rhs.translucent) && deepEqualsCupertinoNative(lhs.tintColor, rhs.tintColor) && deepEqualsCupertinoNative(lhs.barTintColor, rhs.barTintColor)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("ToolbarProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: items, hasher: &hasher)
+    deepHashCupertinoNative(value: translucent, hasher: &hasher)
+    deepHashCupertinoNative(value: tintColor, hasher: &hasher)
+    deepHashCupertinoNative(value: barTintColor, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct SearchBarProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  /// The field's contents. The Dart side owns this: a change the user makes is
+  /// reported through [SearchBarEvents.onChanged] and comes back down here, so
+  /// a parent that ignores it holds the field where it was.
+  var text: String? = nil
+  var placeholder: String? = nil
+  /// A line of guidance above the field. `UISearchBar.prompt`.
+  var prompt: String? = nil
+  var style: NativeSearchBarStyle? = nil
+  var showsCancelButton: Bool? = nil
+  /// Whether the scope bar is shown. `UISearchBar` draws no scope bar for
+  /// fewer than two [scopeTitles] whatever this says.
+  var showsScopeBar: Bool? = nil
+  var scopeTitles: [String]? = nil
+  var selectedScopeIndex: Int64? = nil
+  var translucent: Bool? = nil
+  var tintColor: Int64? = nil
+  var barTintColor: Int64? = nil
+  /// `UISearchBar.isEnabled`, which is iOS 16.4. Below that the native side
+  /// has nothing to set and leaves the bar alone, so a disabled search bar on
+  /// an older system keeps its Flutter-painted implementation.
+  var enabled: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> SearchBarProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let text: String? = nilOrValue(pigeonVar_list[2])
+    let placeholder: String? = nilOrValue(pigeonVar_list[3])
+    let prompt: String? = nilOrValue(pigeonVar_list[4])
+    let style: NativeSearchBarStyle? = nilOrValue(pigeonVar_list[5])
+    let showsCancelButton: Bool? = nilOrValue(pigeonVar_list[6])
+    let showsScopeBar: Bool? = nilOrValue(pigeonVar_list[7])
+    let scopeTitles: [String]? = nilOrValue(pigeonVar_list[8])
+    let selectedScopeIndex: Int64? = nilOrValue(pigeonVar_list[9])
+    let translucent: Bool? = nilOrValue(pigeonVar_list[10])
+    let tintColor: Int64? = nilOrValue(pigeonVar_list[11])
+    let barTintColor: Int64? = nilOrValue(pigeonVar_list[12])
+    let enabled: Bool? = nilOrValue(pigeonVar_list[13])
+
+    return SearchBarProperties(
+      theme: theme,
+      textDirection: textDirection,
+      text: text,
+      placeholder: placeholder,
+      prompt: prompt,
+      style: style,
+      showsCancelButton: showsCancelButton,
+      showsScopeBar: showsScopeBar,
+      scopeTitles: scopeTitles,
+      selectedScopeIndex: selectedScopeIndex,
+      translucent: translucent,
+      tintColor: tintColor,
+      barTintColor: barTintColor,
+      enabled: enabled
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      text,
+      placeholder,
+      prompt,
+      style,
+      showsCancelButton,
+      showsScopeBar,
+      scopeTitles,
+      selectedScopeIndex,
+      translucent,
+      tintColor,
+      barTintColor,
+      enabled,
+    ]
+  }
+  static func == (lhs: SearchBarProperties, rhs: SearchBarProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.placeholder, rhs.placeholder) && deepEqualsCupertinoNative(lhs.prompt, rhs.prompt) && deepEqualsCupertinoNative(lhs.style, rhs.style) && deepEqualsCupertinoNative(lhs.showsCancelButton, rhs.showsCancelButton) && deepEqualsCupertinoNative(lhs.showsScopeBar, rhs.showsScopeBar) && deepEqualsCupertinoNative(lhs.scopeTitles, rhs.scopeTitles) && deepEqualsCupertinoNative(lhs.selectedScopeIndex, rhs.selectedScopeIndex) && deepEqualsCupertinoNative(lhs.translucent, rhs.translucent) && deepEqualsCupertinoNative(lhs.tintColor, rhs.tintColor) && deepEqualsCupertinoNative(lhs.barTintColor, rhs.barTintColor) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("SearchBarProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: text, hasher: &hasher)
+    deepHashCupertinoNative(value: placeholder, hasher: &hasher)
+    deepHashCupertinoNative(value: prompt, hasher: &hasher)
+    deepHashCupertinoNative(value: style, hasher: &hasher)
+    deepHashCupertinoNative(value: showsCancelButton, hasher: &hasher)
+    deepHashCupertinoNative(value: showsScopeBar, hasher: &hasher)
+    deepHashCupertinoNative(value: scopeTitles, hasher: &hasher)
+    deepHashCupertinoNative(value: selectedScopeIndex, hasher: &hasher)
+    deepHashCupertinoNative(value: translucent, hasher: &hasher)
+    deepHashCupertinoNative(value: tintColor, hasher: &hasher)
+    deepHashCupertinoNative(value: barTintColor, hasher: &hasher)
+    deepHashCupertinoNative(value: enabled, hasher: &hasher)
+  }
+}
+
+/// The configuration of a `UIPasteControl`.
+///
+/// Every field here lands on `UIPasteControlConfiguration`, which the control
+/// exposes **read-only**: there is no way to reconfigure a live
+/// `UIPasteControl`, only to build another one. So the native side replaces
+/// the control when any of these moves, which is why the struct is small — a
+/// field that changes often would be a control rebuilt often.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct PasteControlProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  var displayMode: NativePasteControlDisplayMode? = nil
+  /// Whether the image goes before the label rather than after it.
+  /// `UIPasteControlConfiguration.imagePlacement`.
+  var symbolLeading: Bool? = nil
+  /// `UIPasteControlConfiguration.cornerRadius`. Honoured only alongside a
+  /// fixed corner style, which the native side sets when a radius is given.
+  var cornerRadius: Double? = nil
+  /// `baseForegroundColor` and `baseBackgroundColor`.
+  var foregroundColor: Int64? = nil
+  var backgroundColor: Int64? = nil
+  /// `UIControl.isEnabled`. The control also disables itself when the
+  /// pasteboard holds nothing it can accept, which this does not override.
+  var enabled: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PasteControlProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let displayMode: NativePasteControlDisplayMode? = nilOrValue(pigeonVar_list[2])
+    let symbolLeading: Bool? = nilOrValue(pigeonVar_list[3])
+    let cornerRadius: Double? = nilOrValue(pigeonVar_list[4])
+    let foregroundColor: Int64? = nilOrValue(pigeonVar_list[5])
+    let backgroundColor: Int64? = nilOrValue(pigeonVar_list[6])
+    let enabled: Bool? = nilOrValue(pigeonVar_list[7])
+
+    return PasteControlProperties(
+      theme: theme,
+      textDirection: textDirection,
+      displayMode: displayMode,
+      symbolLeading: symbolLeading,
+      cornerRadius: cornerRadius,
+      foregroundColor: foregroundColor,
+      backgroundColor: backgroundColor,
+      enabled: enabled
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      displayMode,
+      symbolLeading,
+      cornerRadius,
+      foregroundColor,
+      backgroundColor,
+      enabled,
+    ]
+  }
+  static func == (lhs: PasteControlProperties, rhs: PasteControlProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.displayMode, rhs.displayMode) && deepEqualsCupertinoNative(lhs.symbolLeading, rhs.symbolLeading) && deepEqualsCupertinoNative(lhs.cornerRadius, rhs.cornerRadius) && deepEqualsCupertinoNative(lhs.foregroundColor, rhs.foregroundColor) && deepEqualsCupertinoNative(lhs.backgroundColor, rhs.backgroundColor) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PasteControlProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: displayMode, hasher: &hasher)
+    deepHashCupertinoNative(value: symbolLeading, hasher: &hasher)
+    deepHashCupertinoNative(value: cornerRadius, hasher: &hasher)
+    deepHashCupertinoNative(value: foregroundColor, hasher: &hasher)
+    deepHashCupertinoNative(value: backgroundColor, hasher: &hasher)
+    deepHashCupertinoNative(value: enabled, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct ContentUnavailableProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  var preset: NativeContentUnavailablePreset? = nil
+  /// An SF Symbol for the image. Ignored by
+  /// [NativeContentUnavailablePreset.loading], which shows a spinner, and left
+  /// at the system's magnifying glass by [NativeContentUnavailablePreset.search]
+  /// when null.
+  var symbol: String? = nil
+  var text: String? = nil
+  var secondaryText: String? = nil
+  /// The title of the action button, or null for no button. The button's own
+  /// configuration is the one the preset already carries, so only the title
+  /// comes from here.
+  var buttonTitle: String? = nil
+  var secondaryButtonTitle: String? = nil
+  var alignment: NativeContentUnavailableAlignment? = nil
+  /// `UIContentUnavailableView.scrollEnabled`, which lets the content scroll
+  /// when it does not fit. Default NO, as UIKit's is.
+  var scrollEnabled: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> ContentUnavailableProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let preset: NativeContentUnavailablePreset? = nilOrValue(pigeonVar_list[2])
+    let symbol: String? = nilOrValue(pigeonVar_list[3])
+    let text: String? = nilOrValue(pigeonVar_list[4])
+    let secondaryText: String? = nilOrValue(pigeonVar_list[5])
+    let buttonTitle: String? = nilOrValue(pigeonVar_list[6])
+    let secondaryButtonTitle: String? = nilOrValue(pigeonVar_list[7])
+    let alignment: NativeContentUnavailableAlignment? = nilOrValue(pigeonVar_list[8])
+    let scrollEnabled: Bool? = nilOrValue(pigeonVar_list[9])
+
+    return ContentUnavailableProperties(
+      theme: theme,
+      textDirection: textDirection,
+      preset: preset,
+      symbol: symbol,
+      text: text,
+      secondaryText: secondaryText,
+      buttonTitle: buttonTitle,
+      secondaryButtonTitle: secondaryButtonTitle,
+      alignment: alignment,
+      scrollEnabled: scrollEnabled
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      preset,
+      symbol,
+      text,
+      secondaryText,
+      buttonTitle,
+      secondaryButtonTitle,
+      alignment,
+      scrollEnabled,
+    ]
+  }
+  static func == (lhs: ContentUnavailableProperties, rhs: ContentUnavailableProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.preset, rhs.preset) && deepEqualsCupertinoNative(lhs.symbol, rhs.symbol) && deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.secondaryText, rhs.secondaryText) && deepEqualsCupertinoNative(lhs.buttonTitle, rhs.buttonTitle) && deepEqualsCupertinoNative(lhs.secondaryButtonTitle, rhs.secondaryButtonTitle) && deepEqualsCupertinoNative(lhs.alignment, rhs.alignment) && deepEqualsCupertinoNative(lhs.scrollEnabled, rhs.scrollEnabled)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("ContentUnavailableProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: preset, hasher: &hasher)
+    deepHashCupertinoNative(value: symbol, hasher: &hasher)
+    deepHashCupertinoNative(value: text, hasher: &hasher)
+    deepHashCupertinoNative(value: secondaryText, hasher: &hasher)
+    deepHashCupertinoNative(value: buttonTitle, hasher: &hasher)
+    deepHashCupertinoNative(value: secondaryButtonTitle, hasher: &hasher)
+    deepHashCupertinoNative(value: alignment, hasher: &hasher)
+    deepHashCupertinoNative(value: scrollEnabled, hasher: &hasher)
+  }
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct IconProperties: Hashable {
   var theme: NativeTheme? = nil
@@ -2430,140 +2880,186 @@ private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
     case 137:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeSymbolWeight(rawValue: enumResultAsInt)
+        return NativeToolbarItemKind(rawValue: enumResultAsInt)
       }
       return nil
     case 138:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeSymbolScale(rawValue: enumResultAsInt)
+        return NativeToolbarItemStyle(rawValue: enumResultAsInt)
       }
       return nil
     case 139:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeBarMaterial(rawValue: enumResultAsInt)
+        return NativeSearchBarStyle(rawValue: enumResultAsInt)
       }
       return nil
     case 140:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeDatePickerMode(rawValue: enumResultAsInt)
+        return NativePasteControlDisplayMode(rawValue: enumResultAsInt)
       }
       return nil
     case 141:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeSegmentedStyle(rawValue: enumResultAsInt)
+        return NativeContentUnavailablePreset(rawValue: enumResultAsInt)
       }
       return nil
     case 142:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextFieldChrome(rawValue: enumResultAsInt)
+        return NativeContentUnavailableAlignment(rawValue: enumResultAsInt)
       }
       return nil
     case 143:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeOverlayVisibilityMode(rawValue: enumResultAsInt)
+        return NativeSymbolWeight(rawValue: enumResultAsInt)
       }
       return nil
     case 144:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeKeyboardType(rawValue: enumResultAsInt)
+        return NativeSymbolScale(rawValue: enumResultAsInt)
       }
       return nil
     case 145:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextInputAction(rawValue: enumResultAsInt)
+        return NativeBarMaterial(rawValue: enumResultAsInt)
       }
       return nil
     case 146:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextCapitalization(rawValue: enumResultAsInt)
+        return NativeDatePickerMode(rawValue: enumResultAsInt)
       }
       return nil
     case 147:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeTextAlign(rawValue: enumResultAsInt)
+        return NativeSegmentedStyle(rawValue: enumResultAsInt)
       }
       return nil
     case 148:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeAutofillHint(rawValue: enumResultAsInt)
+        return NativeTextFieldChrome(rawValue: enumResultAsInt)
       }
       return nil
     case 149:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeAlertStyle(rawValue: enumResultAsInt)
+        return NativeOverlayVisibilityMode(rawValue: enumResultAsInt)
       }
       return nil
     case 150:
       let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
       if let enumResultAsInt = enumResultAsInt {
-        return NativeAlertActionStyle(rawValue: enumResultAsInt)
+        return NativeKeyboardType(rawValue: enumResultAsInt)
       }
       return nil
     case 151:
-      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeTextInputAction(rawValue: enumResultAsInt)
+      }
+      return nil
     case 152:
-      return NativeRect.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeTextCapitalization(rawValue: enumResultAsInt)
+      }
+      return nil
     case 153:
-      return NativeTheme.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeTextAlign(rawValue: enumResultAsInt)
+      }
+      return nil
     case 154:
-      return SwitchProperties.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeAutofillHint(rawValue: enumResultAsInt)
+      }
+      return nil
     case 155:
-      return ToggleProperties.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeAlertStyle(rawValue: enumResultAsInt)
+      }
+      return nil
     case 156:
-      return SliderProperties.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeAlertActionStyle(rawValue: enumResultAsInt)
+      }
+      return nil
     case 157:
-      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
     case 158:
-      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return NativeRect.fromList(self.readValue() as! [Any?])
     case 159:
-      return ButtonProperties.fromList(self.readValue() as! [Any?])
+      return NativeTheme.fromList(self.readValue() as! [Any?])
     case 160:
-      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
+      return SwitchProperties.fromList(self.readValue() as! [Any?])
     case 161:
-      return StepperProperties.fromList(self.readValue() as! [Any?])
+      return ToggleProperties.fromList(self.readValue() as! [Any?])
     case 162:
-      return PageControlProperties.fromList(self.readValue() as! [Any?])
+      return SliderProperties.fromList(self.readValue() as! [Any?])
     case 163:
-      return ColorWellProperties.fromList(self.readValue() as! [Any?])
+      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 164:
-      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
+      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 165:
-      return IconProperties.fromList(self.readValue() as! [Any?])
+      return ButtonProperties.fromList(self.readValue() as! [Any?])
     case 166:
-      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
+      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
     case 167:
-      return PickerProperties.fromList(self.readValue() as! [Any?])
+      return StepperProperties.fromList(self.readValue() as! [Any?])
     case 168:
-      return DatePickerProperties.fromList(self.readValue() as! [Any?])
+      return PageControlProperties.fromList(self.readValue() as! [Any?])
     case 169:
-      return NativeSegment.fromList(self.readValue() as! [Any?])
+      return ColorWellProperties.fromList(self.readValue() as! [Any?])
     case 170:
-      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
+      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
     case 171:
-      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
+      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
     case 172:
-      return TabBarProperties.fromList(self.readValue() as! [Any?])
+      return ToolbarProperties.fromList(self.readValue() as! [Any?])
     case 173:
-      return TextFieldProperties.fromList(self.readValue() as! [Any?])
+      return SearchBarProperties.fromList(self.readValue() as! [Any?])
     case 174:
-      return NativeAlertAction.fromList(self.readValue() as! [Any?])
+      return PasteControlProperties.fromList(self.readValue() as! [Any?])
     case 175:
-      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
+      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
     case 176:
-      return NativeMenuItem.fromList(self.readValue() as! [Any?])
+      return IconProperties.fromList(self.readValue() as! [Any?])
     case 177:
+      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
+    case 178:
+      return PickerProperties.fromList(self.readValue() as! [Any?])
+    case 179:
+      return DatePickerProperties.fromList(self.readValue() as! [Any?])
+    case 180:
+      return NativeSegment.fromList(self.readValue() as! [Any?])
+    case 181:
+      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
+    case 182:
+      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
+    case 183:
+      return TabBarProperties.fromList(self.readValue() as! [Any?])
+    case 184:
+      return TextFieldProperties.fromList(self.readValue() as! [Any?])
+    case 185:
+      return NativeAlertAction.fromList(self.readValue() as! [Any?])
+    case 186:
+      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
+    case 187:
+      return NativeMenuItem.fromList(self.readValue() as! [Any?])
+    case 188:
       return NativeMenuRequest.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -2597,128 +3093,161 @@ private class CupertinoNativePigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? NativePageControlBackgroundStyle {
       super.writeByte(136)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeSymbolWeight {
+    } else if let value = value as? NativeToolbarItemKind {
       super.writeByte(137)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeSymbolScale {
+    } else if let value = value as? NativeToolbarItemStyle {
       super.writeByte(138)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeBarMaterial {
+    } else if let value = value as? NativeSearchBarStyle {
       super.writeByte(139)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeDatePickerMode {
+    } else if let value = value as? NativePasteControlDisplayMode {
       super.writeByte(140)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeSegmentedStyle {
+    } else if let value = value as? NativeContentUnavailablePreset {
       super.writeByte(141)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextFieldChrome {
+    } else if let value = value as? NativeContentUnavailableAlignment {
       super.writeByte(142)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeOverlayVisibilityMode {
+    } else if let value = value as? NativeSymbolWeight {
       super.writeByte(143)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeKeyboardType {
+    } else if let value = value as? NativeSymbolScale {
       super.writeByte(144)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextInputAction {
+    } else if let value = value as? NativeBarMaterial {
       super.writeByte(145)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextCapitalization {
+    } else if let value = value as? NativeDatePickerMode {
       super.writeByte(146)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeTextAlign {
+    } else if let value = value as? NativeSegmentedStyle {
       super.writeByte(147)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeAutofillHint {
+    } else if let value = value as? NativeTextFieldChrome {
       super.writeByte(148)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeAlertStyle {
+    } else if let value = value as? NativeOverlayVisibilityMode {
       super.writeByte(149)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeAlertActionStyle {
+    } else if let value = value as? NativeKeyboardType {
       super.writeByte(150)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeEdgeInsets {
+    } else if let value = value as? NativeTextInputAction {
       super.writeByte(151)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeRect {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeTextCapitalization {
       super.writeByte(152)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeTheme {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeTextAlign {
       super.writeByte(153)
-      super.writeValue(value.toList())
-    } else if let value = value as? SwitchProperties {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeAutofillHint {
       super.writeByte(154)
-      super.writeValue(value.toList())
-    } else if let value = value as? ToggleProperties {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeAlertStyle {
       super.writeByte(155)
-      super.writeValue(value.toList())
-    } else if let value = value as? SliderProperties {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeAlertActionStyle {
       super.writeByte(156)
-      super.writeValue(value.toList())
-    } else if let value = value as? ActivityIndicatorProperties {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeEdgeInsets {
       super.writeByte(157)
       super.writeValue(value.toList())
-    } else if let value = value as? LinearActivityIndicatorProperties {
+    } else if let value = value as? NativeRect {
       super.writeByte(158)
       super.writeValue(value.toList())
-    } else if let value = value as? ButtonProperties {
+    } else if let value = value as? NativeTheme {
       super.writeByte(159)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboButtonProperties {
+    } else if let value = value as? SwitchProperties {
       super.writeByte(160)
       super.writeValue(value.toList())
-    } else if let value = value as? StepperProperties {
+    } else if let value = value as? ToggleProperties {
       super.writeByte(161)
       super.writeValue(value.toList())
-    } else if let value = value as? PageControlProperties {
+    } else if let value = value as? SliderProperties {
       super.writeByte(162)
       super.writeValue(value.toList())
-    } else if let value = value as? ColorWellProperties {
+    } else if let value = value as? ActivityIndicatorProperties {
       super.writeByte(163)
       super.writeValue(value.toList())
-    } else if let value = value as? PopUpButtonProperties {
+    } else if let value = value as? LinearActivityIndicatorProperties {
       super.writeByte(164)
       super.writeValue(value.toList())
-    } else if let value = value as? IconProperties {
+    } else if let value = value as? ButtonProperties {
       super.writeByte(165)
       super.writeValue(value.toList())
-    } else if let value = value as? BarMaterialProperties {
+    } else if let value = value as? ComboButtonProperties {
       super.writeByte(166)
       super.writeValue(value.toList())
-    } else if let value = value as? PickerProperties {
+    } else if let value = value as? StepperProperties {
       super.writeByte(167)
       super.writeValue(value.toList())
-    } else if let value = value as? DatePickerProperties {
+    } else if let value = value as? PageControlProperties {
       super.writeByte(168)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeSegment {
+    } else if let value = value as? ColorWellProperties {
       super.writeByte(169)
       super.writeValue(value.toList())
-    } else if let value = value as? SegmentedControlProperties {
+    } else if let value = value as? PopUpButtonProperties {
       super.writeByte(170)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTabBarItem {
+    } else if let value = value as? NativeToolbarItem {
       super.writeByte(171)
       super.writeValue(value.toList())
-    } else if let value = value as? TabBarProperties {
+    } else if let value = value as? ToolbarProperties {
       super.writeByte(172)
       super.writeValue(value.toList())
-    } else if let value = value as? TextFieldProperties {
+    } else if let value = value as? SearchBarProperties {
       super.writeByte(173)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertAction {
+    } else if let value = value as? PasteControlProperties {
       super.writeByte(174)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertRequest {
+    } else if let value = value as? ContentUnavailableProperties {
       super.writeByte(175)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuItem {
+    } else if let value = value as? IconProperties {
       super.writeByte(176)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuRequest {
+    } else if let value = value as? BarMaterialProperties {
       super.writeByte(177)
+      super.writeValue(value.toList())
+    } else if let value = value as? PickerProperties {
+      super.writeByte(178)
+      super.writeValue(value.toList())
+    } else if let value = value as? DatePickerProperties {
+      super.writeByte(179)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeSegment {
+      super.writeByte(180)
+      super.writeValue(value.toList())
+    } else if let value = value as? SegmentedControlProperties {
+      super.writeByte(181)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeTabBarItem {
+      super.writeByte(182)
+      super.writeValue(value.toList())
+    } else if let value = value as? TabBarProperties {
+      super.writeByte(183)
+      super.writeValue(value.toList())
+    } else if let value = value as? TextFieldProperties {
+      super.writeByte(184)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeAlertAction {
+      super.writeByte(185)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeAlertRequest {
+      super.writeByte(186)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeMenuItem {
+      super.writeByte(187)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeMenuRequest {
+      super.writeByte(188)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -3433,6 +3962,434 @@ class PopUpButtonEvents: PopUpButtonEventsProtocol {
     let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.PopUpButtonEvents.onItemSelected\(messageChannelSuffix)"
     let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
     channel.sendMessage([indexArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol ToolbarApi {
+  func setProperties(properties: ToolbarProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class ToolbarApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `ToolbarApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: ToolbarApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.ToolbarApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! ToolbarProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol ToolbarEventsProtocol {
+  /// An item was tapped, by its index in `items`. Spacers are counted and
+  /// never report.
+  func onItemPressed(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class ToolbarEvents: ToolbarEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// An item was tapped, by its index in `items`. Spacers are counted and
+  /// never report.
+  func onItemPressed(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.ToolbarEvents.onItemPressed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([indexArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol SearchBarApi {
+  func setProperties(properties: SearchBarProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class SearchBarApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `SearchBarApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: SearchBarApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.SearchBarApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! SearchBarProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol SearchBarEventsProtocol {
+  /// The text changed. `searchBar(_:textDidChange:)`.
+  func onChanged(text textArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The search button on the keyboard was pressed.
+  func onSubmitted(text textArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The cancel button was pressed.
+  ///
+  /// The field has already been cleared and first responder resigned by the
+  /// time this arrives — by *this package*, not by UIKit. A bare `UISearchBar`
+  /// does neither: `searchBarCancelButtonClicked(_:)` is a notification, and
+  /// it is `UISearchController` that clears and dismisses. Both paths here do
+  /// it themselves so the two agree, and so a cancelled query is not pushed
+  /// straight back down.
+  func onCancel(completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// A scope button was chosen, by its index in [SearchBarProperties.scopeTitles].
+  func onScopeChanged(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// Editing began or ended. The search bar owns its own first-responder
+  /// status, as the text field does.
+  func onFocusChange(focused focusedArg: Bool, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// The height, in points, that the bar needs at the width it was given.
+  ///
+  /// This is the one control here whose box Flutter cannot work out on its
+  /// own. A `UISearchBar` does not shrink to fit: given less height than its
+  /// `sizeThatFits` asks for, it lays the scope bar out anyway and leaves the
+  /// segmented control inside it at zero alpha, so a bar measured a few points
+  /// short loses its scope bar entirely rather than drawing a smaller one.
+  /// The composed bar is this package's own arithmetic over its own widgets
+  /// and cannot know UIKit's, which differs by release — 64 points for a plain
+  /// bar and 111 with a scope bar on iOS 26 — so the native side measures
+  /// itself and says what it needs.
+  func onMeasured(height heightArg: Double, completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class SearchBarEvents: SearchBarEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// The text changed. `searchBar(_:textDidChange:)`.
+  func onChanged(text textArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([textArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The search button on the keyboard was pressed.
+  func onSubmitted(text textArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onSubmitted\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([textArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The cancel button was pressed.
+  ///
+  /// The field has already been cleared and first responder resigned by the
+  /// time this arrives — by *this package*, not by UIKit. A bare `UISearchBar`
+  /// does neither: `searchBarCancelButtonClicked(_:)` is a notification, and
+  /// it is `UISearchController` that clears and dismisses. Both paths here do
+  /// it themselves so the two agree, and so a cancelled query is not pushed
+  /// straight back down.
+  func onCancel(completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onCancel\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage(nil) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// A scope button was chosen, by its index in [SearchBarProperties.scopeTitles].
+  func onScopeChanged(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onScopeChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([indexArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// Editing began or ended. The search bar owns its own first-responder
+  /// status, as the text field does.
+  func onFocusChange(focused focusedArg: Bool, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onFocusChange\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([focusedArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// The height, in points, that the bar needs at the width it was given.
+  ///
+  /// This is the one control here whose box Flutter cannot work out on its
+  /// own. A `UISearchBar` does not shrink to fit: given less height than its
+  /// `sizeThatFits` asks for, it lays the scope bar out anyway and leaves the
+  /// segmented control inside it at zero alpha, so a bar measured a few points
+  /// short loses its scope bar entirely rather than drawing a smaller one.
+  /// The composed bar is this package's own arithmetic over its own widgets
+  /// and cannot know UIKit's, which differs by release — 64 points for a plain
+  /// bar and 111 with a scope bar on iOS 26 — so the native side measures
+  /// itself and says what it needs.
+  func onMeasured(height heightArg: Double, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.SearchBarEvents.onMeasured\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([heightArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol PasteControlApi {
+  func setProperties(properties: PasteControlProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class PasteControlApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `PasteControlApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: PasteControlApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.PasteControlApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! PasteControlProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol PasteControlEventsProtocol {
+  /// The user pasted, and the item providers resolved to this text.
+  ///
+  /// Text only: a `UIPasteControl` hands its target whatever the pasteboard
+  /// holds, and this reports the strings among it. An app that needs images or
+  /// files reads the pasteboard itself — but it then gets the system's paste
+  /// banner, which is the thing this control exists to avoid.
+  ///
+  /// Empty when the paste carried nothing textual, so a report always means a
+  /// paste happened.
+  func onPasted(text textArg: [String], completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class PasteControlEvents: PasteControlEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// The user pasted, and the item providers resolved to this text.
+  ///
+  /// Text only: a `UIPasteControl` hands its target whatever the pasteboard
+  /// holds, and this reports the strings among it. An app that needs images or
+  /// files reads the pasteboard itself — but it then gets the system's paste
+  /// banner, which is the thing this control exists to avoid.
+  ///
+  /// Empty when the paste carried nothing textual, so a report always means a
+  /// paste happened.
+  func onPasted(text textArg: [String], completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.PasteControlEvents.onPasted\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([textArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol ContentUnavailableApi {
+  func setProperties(properties: ContentUnavailableProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class ContentUnavailableApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `ContentUnavailableApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: ContentUnavailableApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.ContentUnavailableApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! ContentUnavailableProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol ContentUnavailableEventsProtocol {
+  func onButtonPressed(completion: @escaping (Result<Void, PigeonError>) -> Void)
+  func onSecondaryButtonPressed(completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class ContentUnavailableEvents: ContentUnavailableEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  func onButtonPressed(completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.ContentUnavailableEvents.onButtonPressed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage(nil) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  func onSecondaryButtonPressed(completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.ContentUnavailableEvents.onSecondaryButtonPressed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage(nil) { response in
       guard let listResponse = response as? [Any?] else {
         completion(.failure(createConnectionError(withChannelName: channelName)))
         return

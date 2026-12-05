@@ -76,6 +76,23 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativePageControlView.self, as: "cupertino_ui_alt/page_control")
     register(NativeColorWellView.self, as: "cupertino_ui_alt/color_well")
     register(NativePopUpButtonView.self, as: "cupertino_ui_alt/pop_up_button")
+    register(NativeToolbarView.self, as: "cupertino_ui_alt/toolbar")
+    register(NativeSearchBarView.self, as: "cupertino_ui_alt/search_bar")
+    // UIPasteControl is iOS 16 and UIContentUnavailableView iOS 17, while this
+    // plugin compiles against 15. The factory list is built once at
+    // registration, so registering each view type only where its class exists
+    // is what makes the Dart-side gate honest: below the version there is no
+    // factory, and CupertinoNativeBackend.supportedControls has already
+    // filtered the control out, so nothing ever asks for one.
+    if #available(iOS 16.0, *) {
+      register(NativePasteControlView.self, as: "cupertino_ui_alt/paste_control")
+    }
+    if #available(iOS 17.0, *) {
+      register(
+        NativeContentUnavailableView.self,
+        as: "cupertino_ui_alt/content_unavailable_view"
+      )
+    }
     // No checkbox or radio here: UIKit has neither control. See
     // CupertinoNativeBackend.supportedControls.
   }

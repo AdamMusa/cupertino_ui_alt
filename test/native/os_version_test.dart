@@ -63,14 +63,43 @@ void main() {
       );
     });
 
+    test('pasteControl needs iOS 16 and contentUnavailableView iOS 17', () {
+      expect(
+        CupertinoNativeControl.pasteControl.minimumIOS,
+        const CupertinoOSVersion(16),
+      );
+      expect(
+        CupertinoNativeControl.contentUnavailableView.minimumIOS,
+        const CupertinoOSVersion(17),
+      );
+    });
+
+    test('a minimum is declared for one platform only', () {
+      // Each of these three is a control one platform has and the other does
+      // not, so a minimum on the other side would be a minimum on a backend
+      // that is not there — which would read as "supported above version N"
+      // rather than "absent".
+      expect(CupertinoNativeControl.comboButton.minimumIOS, isNull);
+      expect(CupertinoNativeControl.pasteControl.minimumMacOS, isNull);
+      expect(CupertinoNativeControl.contentUnavailableView.minimumMacOS, isNull);
+    });
+
     test('every other control is satisfied by the deployment floor', () {
       // A control that quietly grows a minimum should have to say so here.
-      // The floor itself is in the podspecs; anything above it is a runtime
-      // decision and belongs in this list.
-      final List<CupertinoNativeControl> gated = CupertinoNativeControl.values
+      // The floors themselves are in the podspecs; anything above them is a
+      // runtime decision and belongs in these lists.
+      final List<CupertinoNativeControl> gatedOnMacOS = CupertinoNativeControl.values
           .where((CupertinoNativeControl c) => c.minimumMacOS != null)
           .toList();
-      expect(gated, <CupertinoNativeControl>[CupertinoNativeControl.comboButton]);
+      expect(gatedOnMacOS, <CupertinoNativeControl>[CupertinoNativeControl.comboButton]);
+
+      final List<CupertinoNativeControl> gatedOnIOS = CupertinoNativeControl.values
+          .where((CupertinoNativeControl c) => c.minimumIOS != null)
+          .toList();
+      expect(gatedOnIOS, <CupertinoNativeControl>[
+        CupertinoNativeControl.pasteControl,
+        CupertinoNativeControl.contentUnavailableView,
+      ]);
     });
   });
 

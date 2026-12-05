@@ -203,6 +203,10 @@ class _GalleryPageState extends State<GalleryPage> {
   int _page = 1;
   Color _wellColor = const Color(0xFF34C759);
   int _popUpIndex = 1;
+  final TextEditingController _searchBar = TextEditingController();
+  int _scope = 0;
+  String _lastPaste = 'nothing yet';
+  String _lastToolbarItem = 'none yet';
 
   /// Rows for the pop-up and pull-down buttons. No callbacks: a pop-up
   /// button reports the chosen row through `onSelected`, which is the whole
@@ -242,6 +246,7 @@ class _GalleryPageState extends State<GalleryPage> {
     _text.dispose();
     _password.dispose();
     _search.dispose();
+    _searchBar.dispose();
     super.dispose();
   }
 
@@ -636,6 +641,87 @@ class _GalleryPageState extends State<GalleryPage> {
                     pullsDown: true,
                     items: _popUpItems,
                     onSelected: (int index) => setState(() => _popUpIndex = index),
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Bars and views',
+              footer:
+                  'Four more iOS classes with no cupertino_ui widget. A '
+                  'UISearchBar is the whole bar — field, cancel button and '
+                  'scope bar — where CupertinoSearchTextField is the field '
+                  'alone. UIToolbar holds real UIBarButtonItems. The last two '
+                  'are the first controls here that need a system newer than '
+                  'the plugin floor: UIPasteControl is iOS 16 and '
+                  'UIContentUnavailableView is iOS 17, so '
+                  'CupertinoNativeControl now carries a minimumIOS beside its '
+                  'minimumMacOS and the same gate answers for both. Tapping '
+                  'the paste button is itself the consent, so the paste '
+                  'arrives with no "Allow Paste?" banner — which is the one '
+                  'thing its fallback cannot do.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Search bar',
+                  note: 'Scope: ${_scope == 0 ? 'All' : 'Titles'}',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoSearchBar(
+                    controller: _searchBar,
+                    placeholder: 'Search',
+                    showsCancelButton: true,
+                    showsScopeBar: true,
+                    scopeTitles: const <String>['All', 'Titles'],
+                    selectedScopeIndex: _scope,
+                    onScopeChanged: (int index) => setState(() => _scope = index),
+                    onChanged: (String _) => setState(() {}),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Toolbar',
+                  note: 'Last item: $_lastToolbarItem',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoToolbar(
+                    items: <CupertinoToolbarItem>[
+                      CupertinoToolbarItem(
+                        icon: CupertinoIcons.share,
+                        onPressed: () => setState(() => _lastToolbarItem = 'Share'),
+                      ),
+                      const CupertinoToolbarItem.flexibleSpace(),
+                      CupertinoToolbarItem(
+                        icon: CupertinoIcons.trash,
+                        onPressed: () => setState(() => _lastToolbarItem = 'Delete'),
+                      ),
+                      const CupertinoToolbarItem.flexibleSpace(),
+                      CupertinoToolbarItem(
+                        label: 'Done',
+                        style: CupertinoToolbarItemStyle.done,
+                        onPressed: () => setState(() => _lastToolbarItem = 'Done'),
+                      ),
+                    ],
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Paste button',
+                  note: 'Last paste: $_lastPaste',
+                  build: (BuildContext context) => CupertinoPasteButton(
+                    onPasted: (List<String> text) => setState(() {
+                      _lastPaste = text.isEmpty ? 'nothing textual' : text.join(', ');
+                    }),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Content unavailable',
+                  note: 'The system\'s own empty state, iOS 17 and later.',
+                  wide: true,
+                  build: (BuildContext context) => SizedBox(
+                    height: 220,
+                    child: CupertinoContentUnavailableView(
+                      icon: CupertinoIcons.tray,
+                      text: 'No Drafts',
+                      secondaryText: 'Drafts you save appear here.',
+                      actionLabel: 'New Draft',
+                      onAction: () => setState(() => _lastToolbarItem = 'New Draft'),
+                    ),
                   ),
                 ),
               ],

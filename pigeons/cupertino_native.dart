@@ -731,6 +731,335 @@ abstract class PopUpButtonEvents {
   void onItemSelected(int index);
 }
 
+/// How a toolbar slot is filled.
+///
+/// `UIBarButtonItem` expresses the two spacers as system items rather than as
+/// a property, so they are a kind here rather than a flag on a button.
+enum NativeToolbarItemKind {
+  /// A tappable item, with [NativeToolbarItem.title], its symbol, or both.
+  button,
+
+  /// `UIBarButtonItem.SystemItem.flexibleSpace`: takes whatever room is left,
+  /// shared equally with the other flexible spaces.
+  flexibleSpace,
+
+  /// `UIBarButtonItem.SystemItem.fixedSpace`, whose width is
+  /// [NativeToolbarItem.width].
+  fixedSpace,
+}
+
+/// `UIBarButtonItem.Style`.
+enum NativeToolbarItemStyle { plain, done }
+
+/// One slot in a [ToolbarProperties.items] list.
+class NativeToolbarItem {
+  NativeToolbarItem({
+    this.kind,
+    this.title,
+    this.symbol,
+    this.style,
+    this.width,
+    this.enabled,
+  });
+
+  NativeToolbarItemKind? kind;
+
+  String? title;
+
+  /// An SF Symbol name for the item's image.
+  String? symbol;
+
+  NativeToolbarItemStyle? style;
+
+  /// The width of a [NativeToolbarItemKind.fixedSpace], in logical pixels.
+  /// Ignored by every other kind.
+  double? width;
+
+  bool? enabled;
+}
+
+class ToolbarProperties {
+  ToolbarProperties({
+    this.theme,
+    this.textDirection,
+    this.items,
+    this.translucent,
+    this.tintColor,
+    this.barTintColor,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The slots, in order. Spacers included, so an index here addresses the
+  /// list the Dart side sent rather than the buttons alone.
+  List<NativeToolbarItem>? items;
+
+  bool? translucent;
+
+  /// `UIToolbar.tintColor`: the colour of the items.
+  int? tintColor;
+
+  /// `UIToolbar.barTintColor`: the bar's own background.
+  int? barTintColor;
+}
+
+@HostApi()
+abstract class ToolbarApi {
+  void setProperties(ToolbarProperties properties);
+}
+
+@FlutterApi()
+abstract class ToolbarEvents {
+  /// An item was tapped, by its index in `items`. Spacers are counted and
+  /// never report.
+  void onItemPressed(int index);
+}
+
+/// `UISearchBarStyle`. `default` is spelled [standard] because Dart reserves
+/// the word.
+enum NativeSearchBarStyle { standard, prominent, minimal }
+
+class SearchBarProperties {
+  SearchBarProperties({
+    this.theme,
+    this.textDirection,
+    this.text,
+    this.placeholder,
+    this.prompt,
+    this.style,
+    this.showsCancelButton,
+    this.showsScopeBar,
+    this.scopeTitles,
+    this.selectedScopeIndex,
+    this.translucent,
+    this.tintColor,
+    this.barTintColor,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The field's contents. The Dart side owns this: a change the user makes is
+  /// reported through [SearchBarEvents.onChanged] and comes back down here, so
+  /// a parent that ignores it holds the field where it was.
+  String? text;
+
+  String? placeholder;
+
+  /// A line of guidance above the field. `UISearchBar.prompt`.
+  String? prompt;
+
+  NativeSearchBarStyle? style;
+
+  bool? showsCancelButton;
+
+  /// Whether the scope bar is shown. `UISearchBar` draws no scope bar for
+  /// fewer than two [scopeTitles] whatever this says.
+  bool? showsScopeBar;
+
+  List<String>? scopeTitles;
+
+  int? selectedScopeIndex;
+
+  bool? translucent;
+
+  int? tintColor;
+  int? barTintColor;
+
+  /// `UISearchBar.isEnabled`, which is iOS 16.4. Below that the native side
+  /// has nothing to set and leaves the bar alone, so a disabled search bar on
+  /// an older system keeps its Flutter-painted implementation.
+  bool? enabled;
+}
+
+@HostApi()
+abstract class SearchBarApi {
+  void setProperties(SearchBarProperties properties);
+}
+
+@FlutterApi()
+abstract class SearchBarEvents {
+  /// The text changed. `searchBar(_:textDidChange:)`.
+  void onChanged(String text);
+
+  /// The search button on the keyboard was pressed.
+  void onSubmitted(String text);
+
+  /// The cancel button was pressed.
+  ///
+  /// The field has already been cleared and first responder resigned by the
+  /// time this arrives — by *this package*, not by UIKit. A bare `UISearchBar`
+  /// does neither: `searchBarCancelButtonClicked(_:)` is a notification, and
+  /// it is `UISearchController` that clears and dismisses. Both paths here do
+  /// it themselves so the two agree, and so a cancelled query is not pushed
+  /// straight back down.
+  void onCancel();
+
+  /// A scope button was chosen, by its index in [SearchBarProperties.scopeTitles].
+  void onScopeChanged(int index);
+
+  /// Editing began or ended. The search bar owns its own first-responder
+  /// status, as the text field does.
+  void onFocusChange(bool focused);
+
+  /// The height, in points, that the bar needs at the width it was given.
+  ///
+  /// This is the one control here whose box Flutter cannot work out on its
+  /// own. A `UISearchBar` does not shrink to fit: given less height than its
+  /// `sizeThatFits` asks for, it lays the scope bar out anyway and leaves the
+  /// segmented control inside it at zero alpha, so a bar measured a few points
+  /// short loses its scope bar entirely rather than drawing a smaller one.
+  /// The composed bar is this package's own arithmetic over its own widgets
+  /// and cannot know UIKit's, which differs by release — 64 points for a plain
+  /// bar and 111 with a scope bar on iOS 26 — so the native side measures
+  /// itself and says what it needs.
+  void onMeasured(double height);
+}
+
+/// `UIPasteControl.DisplayMode`.
+enum NativePasteControlDisplayMode {
+  iconAndLabel,
+  iconOnly,
+  labelOnly,
+  arrowAndLabel,
+}
+
+/// The configuration of a `UIPasteControl`.
+///
+/// Every field here lands on `UIPasteControlConfiguration`, which the control
+/// exposes **read-only**: there is no way to reconfigure a live
+/// `UIPasteControl`, only to build another one. So the native side replaces
+/// the control when any of these moves, which is why the struct is small — a
+/// field that changes often would be a control rebuilt often.
+class PasteControlProperties {
+  PasteControlProperties({
+    this.theme,
+    this.textDirection,
+    this.displayMode,
+    this.symbolLeading,
+    this.cornerRadius,
+    this.foregroundColor,
+    this.backgroundColor,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  NativePasteControlDisplayMode? displayMode;
+
+  /// Whether the image goes before the label rather than after it.
+  /// `UIPasteControlConfiguration.imagePlacement`.
+  bool? symbolLeading;
+
+  /// `UIPasteControlConfiguration.cornerRadius`. Honoured only alongside a
+  /// fixed corner style, which the native side sets when a radius is given.
+  double? cornerRadius;
+
+  /// `baseForegroundColor` and `baseBackgroundColor`.
+  int? foregroundColor;
+  int? backgroundColor;
+
+  /// `UIControl.isEnabled`. The control also disables itself when the
+  /// pasteboard holds nothing it can accept, which this does not override.
+  bool? enabled;
+}
+
+@HostApi()
+abstract class PasteControlApi {
+  void setProperties(PasteControlProperties properties);
+}
+
+@FlutterApi()
+abstract class PasteControlEvents {
+  /// The user pasted, and the item providers resolved to this text.
+  ///
+  /// Text only: a `UIPasteControl` hands its target whatever the pasteboard
+  /// holds, and this reports the strings among it. An app that needs images or
+  /// files reads the pasteboard itself — but it then gets the system's paste
+  /// banner, which is the thing this control exists to avoid.
+  ///
+  /// Empty when the paste carried nothing textual, so a report always means a
+  /// paste happened.
+  void onPasted(List<String> text);
+}
+
+/// Which `UIContentUnavailableConfiguration` factory to start from.
+///
+/// These are not styles: each is a configuration with its own defaults, and
+/// [loading] in particular carries a spinner rather than an image. Starting
+/// from the right one is how a view gets the system's own wording and metrics
+/// instead of this package's guess at them.
+enum NativeContentUnavailablePreset {
+  /// `.empty()`: nothing here yet.
+  empty,
+
+  /// `.loading()`: a spinner and, if given, text.
+  loading,
+
+  /// `.search()`: the system's own "No Results" presentation.
+  search,
+}
+
+/// `UIContentUnavailableAlignment`.
+enum NativeContentUnavailableAlignment { center, natural }
+
+class ContentUnavailableProperties {
+  ContentUnavailableProperties({
+    this.theme,
+    this.textDirection,
+    this.preset,
+    this.symbol,
+    this.text,
+    this.secondaryText,
+    this.buttonTitle,
+    this.secondaryButtonTitle,
+    this.alignment,
+    this.scrollEnabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  NativeContentUnavailablePreset? preset;
+
+  /// An SF Symbol for the image. Ignored by
+  /// [NativeContentUnavailablePreset.loading], which shows a spinner, and left
+  /// at the system's magnifying glass by [NativeContentUnavailablePreset.search]
+  /// when null.
+  String? symbol;
+
+  String? text;
+  String? secondaryText;
+
+  /// The title of the action button, or null for no button. The button's own
+  /// configuration is the one the preset already carries, so only the title
+  /// comes from here.
+  String? buttonTitle;
+
+  String? secondaryButtonTitle;
+
+  NativeContentUnavailableAlignment? alignment;
+
+  /// `UIContentUnavailableView.scrollEnabled`, which lets the content scroll
+  /// when it does not fit. Default NO, as UIKit's is.
+  bool? scrollEnabled;
+}
+
+@HostApi()
+abstract class ContentUnavailableApi {
+  void setProperties(ContentUnavailableProperties properties);
+}
+
+@FlutterApi()
+abstract class ContentUnavailableEvents {
+  void onButtonPressed();
+
+  void onSecondaryButtonPressed();
+}
+
 // ---------------------------------------------------------------------------
 // CupertinoIcon — an SF Symbol image
 // ---------------------------------------------------------------------------
