@@ -10,8 +10,14 @@ import AppKit
 /// `onSymbolUnavailable` report: `NSImage(systemSymbolName:accessibilityDescription:)`
 /// returns nil for a symbol this macOS does not have, and Dart answers by
 /// drawing the bundled font glyph instead.
-final class NativeIconView: NativeControlPlatformView {
+final class NativeIconView: TypedNativeControlPlatformView<IconProperties>, IconApi {
   private let imageView = NSImageView()
+
+  /// Reports an unavailable symbol to the Dart widget that owns this view.
+  private lazy var events = IconEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
 
   override func build() {
     imageView.imageScaling = .scaleProportionallyUpOrDown
@@ -19,41 +25,50 @@ final class NativeIconView: NativeControlPlatformView {
     container.install(imageView, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
-    if properties.keys.contains("color"), let color = properties.color("color") {
+  override func register() {
+    IconApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    IconApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: IconProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: IconProperties) {
+    // Only when the Dart side named a colour: without one the tint stays the
+    // label colour `build()` set, which is what an Icon with no colour of its
+    // own would have been painted in.
+    if let color = ColorCodec.color(properties.color) {
       imageView.contentTintColor = color
     }
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
-    if properties.keys.contains("textDirection"),
-      let direction = TextDirectionCodec.userInterfaceLayoutDirection(
-        properties["textDirection"])
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+    if let direction = TextDirectionCodec.userInterfaceLayoutDirection(
+      properties.textDirection)
     {
       imageView.userInterfaceLayoutDirection = direction
     }
-    let affectsImage = ["symbol", "pointSize", "weight", "scale"].contains {
-      properties.keys.contains($0)
-    }
-    if affectsImage {
-      updateImage()
-    }
+    updateImage(properties)
   }
 
-  private func updateImage() {
-    guard let symbol = self.properties.string("symbol") else {
+  private func updateImage(_ properties: IconProperties) {
+    guard let symbol = properties.symbol else {
       imageView.image = nil
       return
     }
     guard let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else {
       imageView.image = nil
-      send("onSymbolUnavailable", symbol)
+      events.onSymbolUnavailable(symbol: symbol) { _ in }
       return
     }
     let configuration = NSImage.SymbolConfiguration(
-      pointSize: self.properties.double("pointSize") ?? 24.0,
-      weight: SymbolCodec.weight(self.properties["weight"]),
-      scale: SymbolCodec.scale(self.properties["scale"])
+      pointSize: properties.pointSize ?? 24.0,
+      weight: SymbolCodec.weight(properties.weight),
+      scale: SymbolCodec.scale(properties.scale)
     )
     imageView.image = image.withSymbolConfiguration(configuration)
     imageView.image?.isTemplate = true

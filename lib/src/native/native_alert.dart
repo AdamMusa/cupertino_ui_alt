@@ -6,10 +6,10 @@
 /// @docImport '../route.dart';
 library;
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'generated/cupertino_native.g.dart';
 import 'native_backend.dart';
 import 'native_codec.dart';
 
@@ -74,13 +74,17 @@ class CupertinoNativeAlertAction {
   final VoidCallback? onPressed;
 
   /// This button as the native side reads it. The callback does not travel.
-  Map<String, Object?> toMap() {
-    return <String, Object?>{
-      'title': title,
-      'style': style.name,
-      'enabled': enabled && onPressed != null,
-      'preferred': preferred,
-    };
+  NativeAlertAction toNative() {
+    return NativeAlertAction(
+      title: title,
+      style: switch (style) {
+        CupertinoNativeAlertActionStyle.normal => NativeAlertActionStyle.normal,
+        CupertinoNativeAlertActionStyle.cancel => NativeAlertActionStyle.cancel,
+        CupertinoNativeAlertActionStyle.destructive => NativeAlertActionStyle.destructive,
+      },
+      enabled: enabled && onPressed != null,
+      preferred: preferred,
+    );
   }
 }
 
@@ -108,52 +112,56 @@ class CupertinoNativeAlert {
   /// The buttons, in the order the system should show them.
   final List<CupertinoNativeAlertAction> actions;
 
-  /// This alert as the native side reads it.
-  Map<String, Object?> toMap() {
-    return <String, Object?>{
-      'style': style.name,
-      'title': title,
-      'message': message,
-      'actions': actions
-          .map((CupertinoNativeAlertAction a) => a.toMap())
-          .toList(growable: false),
-    };
+  /// This alert as the native side reads it, presented under [id] and pinned
+  /// to [brightness].
+  NativeAlertRequest toNative({required int id, NativeBrightness? brightness}) {
+    return NativeAlertRequest(
+      id: id,
+      style: switch (style) {
+        CupertinoNativeAlertStyle.alert => NativeAlertStyle.alert,
+        CupertinoNativeAlertStyle.actionSheet => NativeAlertStyle.actionSheet,
+      },
+      title: title,
+      message: message,
+      actions: actions.map((CupertinoNativeAlertAction a) => a.toNative()).toList(growable: false),
+      brightness: brightness,
+    );
   }
 }
 
 /// Presents native alerts and routes the taps back to Dart.
 ///
-/// One channel for the whole plugin rather than one per instance: an alert is
-/// presented by the application, not embedded in a view, so there is no
-/// platform view to hang a per-instance channel from.
+/// One [AlertApi] for the whole plugin rather than one per instance, and so no
+/// `messageChannelSuffix`: an alert is presented by the application, not
+/// embedded in a view, so there is no platform view id to key a channel by.
 abstract final class CupertinoNativeAlertChannel {
-  static const MethodChannel _channel = MethodChannel('cupertino_ui_alt/alert');
+  static final AlertApi _api = AlertApi();
 
   /// Presents [alert] and completes with the index of the button the user
   /// tapped, or null if it was dismissed without one.
   static Future<int?> present(
     int id,
     CupertinoNativeAlert alert, {
-  /// The appearance the system modal is pinned to, or null to leave it alone.
-  ///
-  /// Null is the normal case and the point of it: the system's own alert
-  /// follows the system's appearance, and forcing one on it because the app
-  /// did not name a brightness is the kind of invented default that makes a
-  /// native control stop looking native. Only a `CupertinoTheme` that was
-  /// given an explicit brightness sends one.
+
+    /// The appearance the system modal is pinned to, or null to leave it alone.
+    ///
+    /// Null is the normal case and the point of it: the system's own alert
+    /// follows the system's appearance, and forcing one on it because the app
+    /// did not name a brightness is the kind of invented default that makes a
+    /// native control stop looking native. Only a `CupertinoTheme` that was
+    /// given an explicit brightness sends one.
     Brightness? brightness,
   }) {
-    return _channel.invokeMethod<int>('present', <String, Object?>{
-      'id': id,
-      ...alert.toMap(),
-      if (brightness != null) 'brightness': NativeCodec.encodeBrightness(brightness),
-    });
+    return _api.present(
+      alert.toNative(
+        id: id,
+        brightness: brightness == null ? null : NativeCodec.brightness(brightness),
+      ),
+    );
   }
 
   /// Takes down the alert presented under [id], if it is still up.
-  static Future<void> dismiss(int id) {
-    return _channel.invokeMethod<void>('dismiss', <String, Object?>{'id': id});
-  }
+  static Future<void> dismiss(int id) => _api.dismiss(id);
 }
 
 /// Presents [alert] as a real system alert for as long as it is in the tree,

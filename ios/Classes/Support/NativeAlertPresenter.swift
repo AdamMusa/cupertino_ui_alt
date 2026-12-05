@@ -16,80 +16,66 @@ import UIKit
 ///
 /// One instance handles every alert in the process, keyed by the id the Dart
 /// side allocates, so a route that is popped from Dart can take its own alert
-/// down without being able to see it.
-final class NativeAlertPresenter: NSObject {
-  private let channel: FlutterMethodChannel
-  private var presented: [Int: UIAlertController] = [:]
+/// down without being able to see it. That is also why `AlertApi` is set up
+/// with no `messageChannelSuffix`: there is no platform view id to key a
+/// channel by, so there is one channel for the whole plugin.
+final class NativeAlertPresenter: NSObject, AlertApi {
+  private var presented: [Int64: UIAlertController] = [:]
 
   init(messenger: FlutterBinaryMessenger) {
-    channel = FlutterMethodChannel(name: "cupertino_ui_alt/alert", binaryMessenger: messenger)
     super.init()
-    channel.setMethodCallHandler { [weak self] call, result in
-      self?.handle(call, result: result)
-    }
+    AlertApiSetup.setUp(binaryMessenger: messenger, api: self)
   }
 
-  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard let arguments = call.arguments as? [String: Any],
-      let id = arguments.int("id")
-    else {
-      result(
-        FlutterError(code: "bad-arguments", message: "expected a map with an id", details: nil))
+  // MARK: - AlertApi
+
+  func present(
+    request: NativeAlertRequest,
+    completion: @escaping (Result<Int64?, Error>) -> Void
+  ) {
+    guard let id = request.id else {
+      // The Dart side is the only one that allocates ids, and it always sends
+      // one. Without it there would be no way to take this alert down again,
+      // so there is nothing worth presenting.
+      completion(.success(nil))
       return
     }
-    switch call.method {
-    case "present":
-      present(id: id, arguments: arguments, result: result)
-    case "dismiss":
-      dismiss(id: id)
-      result(nil)
-    default:
-      result(FlutterMethodNotImplemented)
-    }
-  }
-
-  // MARK: - Presenting
-
-  private func present(id: Int, arguments: [String: Any], result: @escaping FlutterResult) {
     guard let host = Self.topViewController() else {
       // No window to present from. Reporting nil rather than an error lets the
       // Dart side treat it as "dismissed without a choice", which is the same
       // thing the user would see.
-      result(nil)
+      completion(.success(nil))
       return
     }
-    let style: UIAlertController.Style =
-      arguments.string("style") == "actionSheet" ? .actionSheet : .alert
+    let style: UIAlertController.Style = request.style == .actionSheet ? .actionSheet : .alert
     let controller = UIAlertController(
-      title: arguments.string("title"),
-      message: arguments.string("message"),
+      title: request.title,
+      message: request.message,
       preferredStyle: style
     )
-    controller.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
-      arguments["brightness"])
+    controller.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(request.brightness)
 
     // The result is sent exactly once: on the first action tapped, or on nil
     // if the alert goes away another way. `answered` guards the double call
     // that would otherwise crash the engine.
     var answered = false
-    let answer: (Int?) -> Void = { [weak self] index in
+    let answer: (Int64?) -> Void = { [weak self] index in
       guard !answered else { return }
       answered = true
       self?.presented.removeValue(forKey: id)
-      result(index)
+      completion(.success(index))
     }
 
-    let actions = arguments["actions"] as? [[String: Any]] ?? []
-    for (index, action) in actions.enumerated() {
+    for (index, action) in (request.actions ?? []).enumerated() {
       let alertAction = UIAlertAction(
-        title: action.string("title") ?? "",
-        style: Self.actionStyle(action.string("style"))
+        title: action.title ?? "",
+        style: Self.actionStyle(action.style)
       ) { _ in
-        answer(index)
+        answer(Int64(index))
       }
-      alertAction.isEnabled = action.bool("enabled") ?? true
+      alertAction.isEnabled = action.enabled ?? true
       controller.addAction(alertAction)
-      if action.bool("preferred") == true, alertAction.isEnabled {
+      if action.preferred == true, alertAction.isEnabled {
         controller.preferredAction = alertAction
       }
     }
@@ -135,7 +121,7 @@ final class NativeAlertPresenter: NSObject {
     }
   }
 
-  private func dismiss(id: Int) {
+  func dismiss(id: Int64) throws {
     guard let controller = presented.removeValue(forKey: id) else { return }
     guard controller.presentingViewController != nil else { return }
     controller.dismiss(animated: true)
@@ -143,11 +129,11 @@ final class NativeAlertPresenter: NSObject {
 
   // MARK: - Lookup
 
-  private static func actionStyle(_ raw: String?) -> UIAlertAction.Style {
-    switch raw {
-    case "cancel": return .cancel
-    case "destructive": return .destructive
-    default: return .default
+  private static func actionStyle(_ style: NativeAlertActionStyle?) -> UIAlertAction.Style {
+    switch style {
+    case .cancel: return .cancel
+    case .destructive: return .destructive
+    case .normal, nil: return .default
     }
   }
 

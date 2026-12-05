@@ -38,8 +38,13 @@ path rewritten. No assertion is weakened or skipped.
 
 ```
 flutter analyze lib test   ->  No issues found
-flutter test               ->  1964 passed, 6 skipped, 0 failed
+flutter test               ->  1999 passed, 6 skipped, 0 failed
 ```
+
+1964 of those are upstream's; the rest are this package's own, covering the two
+things upstream's cannot see — that the public API has not drifted from
+upstream's defaults (`test/api_parity_test.dart`), and the typed platform
+channel below (`test/native/typed_channel_test.dart`).
 
 If a widget's behaviour ever diverges from upstream Cupertino, upstream's tests
 say so.
@@ -47,6 +52,30 @@ say so.
 This works because the native backend is **off under `flutter test`**: platform
 views do not composite in the widget tester, so tests exercise the forked Dart
 implementation. See [`test/README.md`](test/README.md).
+
+## The bridge is typed end to end
+
+There is no string anywhere between a Cupertino widget and the UIKit or AppKit
+control under it. One Pigeon schema, [`pigeons/cupertino_native.dart`](pigeons/cupertino_native.dart),
+generates both sides: a properties struct per control, real enums instead of
+`"actionSheet"` and `"ultraThin"`, and a `@HostApi`/`@FlutterApi` pair bound to
+each platform view's own id. A Swift view registers *itself* as the
+implementation of its own generated protocol, so a message arriving on a
+switch's channel arrives at a `NativeSwitchView` by construction — there is no
+view registry and no downcast on the message path.
+
+What that replaced was a `Map<String, Object?>`: 79 string keys written from 26
+Dart files and read in 32 Swift files, with nothing checking the two agreed. A
+renamed key, a `double` read as an `int`, an enum spelled differently on each
+side — all of it compiled, and failed on a device as a control that silently
+kept its default. Now it is a compile error in Dart or in Swift.
+
+After changing the schema:
+
+```sh
+tool/pigeon.sh           # regenerate, then commit the result
+tool/pigeon.sh --check    # fails if the committed output is stale or hand-edited
+```
 
 ## What is native, and where
 

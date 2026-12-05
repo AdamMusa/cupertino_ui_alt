@@ -104,6 +104,34 @@ The 0.1.0 surface had never compiled; `flutter analyze` reported 24 errors.
   build stopped Flutter mid-frame with the opening tap still unresolved in the
   gesture arena; it is now popped from a post-frame callback.
 
+### Changed
+
+- The platform channel is now typed end to end. One Pigeon schema,
+  `pigeons/cupertino_native.dart`, generates both sides: a properties struct
+  per control, real enums in place of strings like `"actionSheet"` and
+  `"ultraThin"`, and a `@HostApi`/`@FlutterApi` pair bound to each platform
+  view's own id. Each Swift view registers itself as the implementation of its
+  own generated protocol, so a message arriving on a control's channel reaches
+  the right view by construction, with no view registry and no downcast on the
+  message path.
+
+  What it replaced was a `Map<String, Object?>`: 79 string keys written from 26
+  Dart files and read in 32 Swift files, with nothing checking the two agreed.
+  A renamed key, a `double` read as an `int`, an enum spelled differently on
+  each side — all of it compiled and failed on a device as a control that
+  silently kept its default. Those are now Dart or Swift compile errors.
+
+  Two protocol details changed with it. Property pushes carry the whole struct
+  rather than only the keys that moved, so a null field means "this widget has
+  no value here" and never "unchanged"; Dart skips the push entirely when the
+  struct is unchanged, using the deep `==` Pigeon generates. And the control's
+  properties no longer accumulate in a dictionary on the native side, because
+  every push already carries everything.
+
+  No public API changed, and no control's behaviour changed. `tool/pigeon.sh`
+  regenerates; `tool/pigeon.sh --check` fails if the committed output is stale
+  or hand-edited.
+
 ### Notes
 
 - Per-instance fallback: a widget configured in a way the system control cannot

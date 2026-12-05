@@ -9,6 +9,12 @@ library;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
+// The schema has a NativeButtonStyle of its own, which is the wire form of the
+// enum declared below, and both names are needed in this file. The declaration
+// in this library wins the unprefixed name, so the generated one is reached
+// through a prefix.
+import '../generated/cupertino_native.g.dart' as wire show NativeButtonStyle;
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -299,32 +305,46 @@ class NativeCupertinoButton extends StatefulWidget {
   ///
   /// `UIButton` aligns its content on each axis independently, with three stops
   /// per axis, so these nine [Alignment]s map exactly and nothing else does.
-  static final Map<AlignmentGeometry, String> _alignments = <AlignmentGeometry, String>{
-    Alignment.topLeft: 'topLeft',
-    Alignment.topCenter: 'topCenter',
-    Alignment.topRight: 'topRight',
-    Alignment.centerLeft: 'centerLeft',
-    Alignment.center: 'center',
-    Alignment.centerRight: 'centerRight',
-    Alignment.bottomLeft: 'bottomLeft',
-    Alignment.bottomCenter: 'bottomCenter',
-    Alignment.bottomRight: 'bottomRight',
-  };
+  /// This is both the encoding and, through [fallbackReason], the test for
+  /// whether an alignment has a native form at all.
+  static final Map<AlignmentGeometry, NativeButtonAlignment> _alignments =
+      <AlignmentGeometry, NativeButtonAlignment>{
+        Alignment.topLeft: NativeButtonAlignment.topLeft,
+        Alignment.topCenter: NativeButtonAlignment.topCenter,
+        Alignment.topRight: NativeButtonAlignment.topRight,
+        Alignment.centerLeft: NativeButtonAlignment.centerLeft,
+        Alignment.center: NativeButtonAlignment.center,
+        Alignment.centerRight: NativeButtonAlignment.centerRight,
+        Alignment.bottomLeft: NativeButtonAlignment.bottomLeft,
+        Alignment.bottomCenter: NativeButtonAlignment.bottomCenter,
+        Alignment.bottomRight: NativeButtonAlignment.bottomRight,
+      };
 
   @override
   State<NativeCupertinoButton> createState() => _NativeCupertinoButtonState();
 }
 
-class _NativeCupertinoButtonState extends State<NativeCupertinoButton> {
+class _NativeCupertinoButtonState extends State<NativeCupertinoButton>
+    implements ButtonEvents {
   bool _focused = false;
 
-  void _handleEvent(String event, Object? arguments) {
-    switch (event) {
-      case 'onPressed':
-        widget.onPressed?.call();
-      case 'onLongPress':
-        widget.onLongPress?.call();
-    }
+  NativePropertyPush<ButtonProperties> _bind(String suffix) {
+    ButtonEvents.setUp(this, messageChannelSuffix: suffix);
+    return ButtonApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    ButtonEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onPressed() {
+    widget.onPressed?.call();
+  }
+
+  @override
+  void onLongPress() {
+    widget.onLongPress?.call();
   }
 
   void _handleShowFocusHighlight(bool focused) {
@@ -340,31 +360,45 @@ class _NativeCupertinoButtonState extends State<NativeCupertinoButton> {
     ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: _activate),
   };
 
+  /// The wire form of [NativeCupertinoButton.style].
+  ///
+  /// Mapped case by case rather than by name: the two enums happen to spell
+  /// their three cases the same way today, and a `switch` is what makes a case
+  /// added to either one a compile error instead of a style that silently
+  /// falls back to plain.
+  static wire.NativeButtonStyle _style(NativeButtonStyle style) {
+    return switch (style) {
+      NativeButtonStyle.plain => wire.NativeButtonStyle.plain,
+      NativeButtonStyle.tinted => wire.NativeButtonStyle.tinted,
+      NativeButtonStyle.filled => wire.NativeButtonStyle.filled,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final TextDirection textDirection = Directionality.of(context);
     final EdgeInsets padding = widget.padding.resolve(textDirection);
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'title': widget.label.title,
-      'symbol': widget.label.symbol,
-      'symbolLeading': widget.label.symbolLeading,
-      'symbolSpacing': widget.label.spacing,
-      'style': widget.style.name,
-      'enabled': widget.enabled,
-      'focused': _focused,
-      'longPressable': widget.onLongPress != null,
-      'fontSize': widget.textStyle.fontSize,
-      'fontWeight': (widget.textStyle.fontWeight ?? FontWeight.w400).index,
-      'letterSpacing': widget.textStyle.letterSpacing,
-      'foregroundColor': NativeCodec.encodeColor(widget.foregroundColor, context),
-      'backgroundColor': NativeCodec.encodeColor(widget.backgroundColor, context),
-      'focusColor': NativeCodec.encodeColor(widget.focusColor, context),
-      'cornerRadius': widget.cornerRadius,
-      'contentInsets': <double>[padding.left, padding.top, padding.right, padding.bottom],
-      'alignment': NativeCupertinoButton._alignments[widget.alignment],
-      'textDirection': NativeCodec.encodeTextDirection(textDirection),
-    };
+    final ButtonProperties properties = ButtonProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(textDirection),
+      title: widget.label.title,
+      symbol: widget.label.symbol,
+      symbolLeading: widget.label.symbolLeading,
+      symbolSpacing: widget.label.spacing,
+      style: _style(widget.style),
+      alignment: NativeCupertinoButton._alignments[widget.alignment],
+      enabled: widget.enabled,
+      focused: _focused,
+      longPressable: widget.onLongPress != null,
+      fontSize: widget.textStyle.fontSize,
+      fontWeight: NativeCodec.fontWeight(widget.textStyle.fontWeight ?? FontWeight.w400),
+      letterSpacing: widget.textStyle.letterSpacing,
+      foregroundColor: NativeCodec.encodeColor(widget.foregroundColor, context),
+      backgroundColor: NativeCodec.encodeColor(widget.backgroundColor, context),
+      focusColor: NativeCodec.encodeColor(widget.focusColor, context),
+      cornerRadius: widget.cornerRadius,
+      contentInsets: NativeCodec.insets(padding),
+    );
 
     return FocusableActionDetector(
       actions: _actions,
@@ -407,10 +441,11 @@ class _NativeCupertinoButtonState extends State<NativeCupertinoButton> {
                 ),
               ),
               Positioned.fill(
-                child: NativeControlView(
+                child: NativeControlView<ButtonProperties>(
                   control: CupertinoNativeControl.button,
                   properties: properties,
-                  onEvent: _handleEvent,
+                  bind: _bind,
+                  unbind: _unbind,
                   hitTestBehavior: widget.enabled
                       ? PlatformViewHitTestBehavior.opaque
                       : PlatformViewHitTestBehavior.transparent,

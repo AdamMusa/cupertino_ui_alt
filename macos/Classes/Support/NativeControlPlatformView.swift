@@ -93,88 +93,113 @@ final class NativeControlContainerView: NSView {
 }
 
 /// Base class for every native-backed Cupertino control on macOS.
+/// Owns the channel suffix — the platform view's id — that the control's
+/// generated `@HostApi` and `@FlutterApi` are bound under, matching the suffix
+/// the Dart `NativeControlView` binds. A subclass registers *itself* as the
+/// implementation of its own generated protocol, so a message arriving on a
+/// switch's channel arrives at a `NativeSwitchView` by construction: there is
+/// no dictionary of views and no downcast on the message path.
 ///
-/// Owns the per-instance method channel named `<viewType>/<viewId>`, matching
-/// the name the Dart `NativeControlView` constructs. Property pushes carry only
-/// the entries that changed, so `apply(properties:)` treats a missing key as
-/// "unchanged" and an explicit `NSNull` as "reset to default".
+/// Concrete controls subclass `TypedNativeControlPlatformView<Properties>`
+/// rather than this. This half exists only because the engine's platform-view
+/// factory protocol is not generic.
 class NativeControlPlatformView: NSObject {
-  private let channel: FlutterMethodChannel
   let container = NativeControlContainerView()
 
-  /// Properties merged across every push so far.
-  private(set) var properties: [String: Any] = [:]
+  /// The messenger the generated APIs are bound to.
+  let messenger: FlutterBinaryMessenger
 
-  required init(viewId: Int64, arguments: Any?, messenger: FlutterBinaryMessenger, viewType: String)
-  {
-    channel = FlutterMethodChannel(
-      name: "\(viewType)/\(viewId)",
-      binaryMessenger: messenger
-    )
+  /// The platform view's id, as the `messageChannelSuffix` both generated APIs
+  /// use. The Dart side derives the same string from the same id.
+  let channelSuffix: String
+
+  required init(viewId: Int64, messenger: FlutterBinaryMessenger) {
+    self.messenger = messenger
+    self.channelSuffix = "\(viewId)"
     super.init()
-    channel.setMethodCallHandler { [weak self] call, result in
-      self?.handle(call, result: result)
-    }
-    if let initial = arguments as? [String: Any] {
-      properties = initial
-    }
   }
 
-  /// Called by the factory once the subclass is fully constructed.
-  final func applyInitialProperties() {
+  /// Called by the factory once the subclass is fully constructed: builds the
+  /// system control, binds the generated host API, then applies the creation
+  /// parameters.
+  ///
+  /// Deferred rather than done in `init` so `build()` can touch the subclass's
+  /// own stored properties.
+  final func start(creationArguments: Any?) {
     build()
-    apply(properties: properties)
+    register()
+    applyCreationArguments(creationArguments)
   }
 
-  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    switch call.method {
-    case "setProperties":
-      guard let changed = call.arguments as? [String: Any] else {
-        result(
-          FlutterError(
-            code: "bad-arguments",
-            message: "setProperties expects a Map<String, Object?>",
-            details: String(describing: call.arguments)
-          ))
-        return
-      }
-      properties.merge(changed) { _, new in new }
-      apply(properties: changed)
-      result(nil)
-    default:
-      if let handled = handle(method: call.method, arguments: call.arguments) {
-        result(handled)
-      } else {
-        result(FlutterMethodNotImplemented)
-      }
-    }
-  }
-
-  /// Sends an event up to the Dart widget's `NativeControlView.onEvent`.
-  final func send(_ event: String, _ arguments: Any? = nil) {
-    channel.invokeMethod(event, arguments: arguments)
+  deinit {
+    unregister()
   }
 
   // MARK: - Subclass contract
 
+  /// Creates the system control and installs it in `container`.
   func build() {
     preconditionFailure("\(type(of: self)) must override build()")
   }
 
-  func apply(properties: [String: Any]) {}
-
-  func handle(method: String, arguments: Any?) -> Any?? { nil }
-}
-
-extension Dictionary where Key == String, Value == Any {
-  func value<T>(_ key: String, as type: T.Type) -> T? {
-    guard let raw = self[key], !(raw is NSNull) else { return nil }
-    return raw as? T
+  /// Binds this object as the implementation of its generated `@HostApi`:
+  ///
+  /// ```swift
+  /// SwitchApiSetup.setUp(
+  ///   binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  /// ```
+  func register() {
+    preconditionFailure("\(type(of: self)) must override register()")
   }
 
-  func bool(_ key: String) -> Bool? { (self[key] as? NSNumber)?.boolValue }
-  func double(_ key: String) -> Double? { (self[key] as? NSNumber)?.doubleValue }
-  func int(_ key: String) -> Int? { (self[key] as? NSNumber)?.intValue }
-  func string(_ key: String) -> String? { value(key, as: String.self) }
-  func color(_ key: String) -> NSColor? { ColorCodec.color(self[key]) }
+  /// Unbinds what `register()` bound. Called from `deinit`.
+  func unregister() {
+    preconditionFailure("\(type(of: self)) must override unregister()")
+  }
+
+  /// Applies the creation parameters. Overridden once, in
+  /// `TypedNativeControlPlatformView`.
+  func applyCreationArguments(_ arguments: Any?) {
+    preconditionFailure("\(type(of: self)) must override applyCreationArguments(_:)")
+  }
+}
+
+/// Base class for a control whose configuration is the generated struct
+/// `Properties`.
+///
+/// ## The one cast
+///
+/// `applyCreationArguments(_:)` is the only place in this package where a
+/// value from Dart is downcast. It has to be: the engine's platform-view
+/// factory hands creation parameters over as `Any?`, and no generic signature
+/// can narrow that. What makes it safe rather than hopeful is that the
+/// factory's `createArgsCodec()` is the Pigeon codec generated from the same
+/// schema as `Properties`, and Dart sends that same struct through that same
+/// codec — so the only way this can fail is a view type registered against
+/// the wrong properties struct, which is a one-line mistake in plugin
+/// registration and fails loudly the first time that control is built, not
+/// quietly at some later property.
+///
+/// Every push after creation arrives through the generated `setProperties`,
+/// already typed, with no cast at all.
+class TypedNativeControlPlatformView<Properties>: NativeControlPlatformView {
+  override final func applyCreationArguments(_ arguments: Any?) {
+    guard let properties = arguments as? Properties else {
+      preconditionFailure(
+        "\(type(of: self)) was created with creation parameters of type "
+          + "\(type(of: arguments)), but expects \(Properties.self). The platform "
+          + "view type is registered against the wrong properties struct."
+      )
+    }
+    apply(properties)
+  }
+
+  /// Applies `properties` to the system control.
+  ///
+  /// Called once with the creation parameters and again for every push. The
+  /// whole struct arrives each time, and a push only happens when the Dart side
+  /// saw the struct change, so this does not have to work out what moved —
+  /// except where re-applying an unchanged value is not free, which each
+  /// override guards for itself.
+  func apply(_ properties: Properties) {}
 }

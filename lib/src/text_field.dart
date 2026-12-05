@@ -1620,7 +1620,7 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
       padding: widget.padding.resolve(Directionality.of(context)),
       maxLength: widget.maxLength,
       maxLengthEnforced: _effectiveMaxLengthEnforcement != MaxLengthEnforcement.none,
-      clearButtonMode: widget.clearButtonMode.index,
+      clearButtonMode: widget.clearButtonMode,
       keyboardAppearance: keyboardAppearance,
       autofillHints: widget.autofillHints?.toList(growable: false) ?? const <String>[],
       onChanged: widget.onChanged,

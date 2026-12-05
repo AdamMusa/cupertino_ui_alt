@@ -17,46 +17,41 @@ import FlutterMacOS
 /// the opposite of a `UIAlertController` and of the Flutter-painted dialog. The
 /// order sent from Dart is the logical one, so it is reversed here rather than
 /// on the Dart side, where it would have been wrong for iOS.
-final class NativeAlertPresenter: NSObject {
-  private let channel: FlutterMethodChannel
+///
+/// `AlertApi` is set up with no `messageChannelSuffix`: an alert is presented
+/// by the application rather than embedded in a platform view, so there is no
+/// view id to key a per-instance channel by. One instance handles every alert
+/// in the process, keyed by the id the Dart side allocates.
+final class NativeAlertPresenter: NSObject, AlertApi {
   private let registrar: FlutterPluginRegistrar
-  private var presented: [Int: NSAlert] = [:]
+  private var presented: [Int64: NSAlert] = [:]
 
   init(messenger: FlutterBinaryMessenger, registrar: FlutterPluginRegistrar) {
-    channel = FlutterMethodChannel(name: "cupertino_ui_alt/alert", binaryMessenger: messenger)
     self.registrar = registrar
     super.init()
-    channel.setMethodCallHandler { [weak self] call, result in
-      self?.handle(call, result: result)
-    }
+    AlertApiSetup.setUp(binaryMessenger: messenger, api: self)
   }
 
-  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
-    guard let arguments = call.arguments as? [String: Any],
-      let id = arguments.int("id")
-    else {
-      result(
-        FlutterError(code: "bad-arguments", message: "expected a map with an id", details: nil))
+  // MARK: - AlertApi
+
+  func present(
+    request: NativeAlertRequest,
+    completion: @escaping (Result<Int64?, Error>) -> Void
+  ) {
+    guard let id = request.id else {
+      // The Dart side is the only one that allocates ids, and it always sends
+      // one. Without it there would be no way to take this alert down again,
+      // so there is nothing worth presenting.
+      completion(.success(nil))
       return
     }
-    switch call.method {
-    case "present":
-      present(id: id, arguments: arguments, result: result)
-    case "dismiss":
-      dismiss(id: id)
-      result(nil)
-    default:
-      result(FlutterMethodNotImplemented)
-    }
-  }
 
-  private func present(id: Int, arguments: [String: Any], result: @escaping FlutterResult) {
     let alert = NSAlert()
-    alert.messageText = arguments.string("title") ?? ""
-    alert.informativeText = arguments.string("message") ?? ""
+    alert.messageText = request.title ?? ""
+    alert.informativeText = request.message ?? ""
     alert.alertStyle = .informational
 
-    let actions = arguments["actions"] as? [[String: Any]] ?? []
+    let actions = request.actions ?? []
     // An alert's buttons sit in a row, and NSAlert puts the first one it is
     // given at the trailing edge. A Mac alert reads with its default action
     // rightmost and Flutter lists that one first, so the row is reversed.
@@ -65,26 +60,26 @@ final class NativeAlertPresenter: NSObject {
     // stacks, keeping the order it was given and moving the Escape-bound
     // cancel button to the bottom by itself. Reversing that one would put the
     // choices in the wrong order, so it is sent as it came.
-    let isSheet = arguments.string("style") == "actionSheet"
+    let isSheet = request.style == .actionSheet
     let numbered = Array(actions.enumerated())
     let ordered = isSheet ? numbered : numbered.reversed()
-    var buttonIndices: [Int] = []
+    var buttonIndices: [Int64] = []
     var preferred: NSButton?
     for (index, action) in ordered {
-      let button = alert.addButton(withTitle: action.string("title") ?? "")
-      button.isEnabled = action.bool("enabled") ?? true
-      if action.string("style") == "cancel" {
+      let button = alert.addButton(withTitle: action.title ?? "")
+      button.isEnabled = action.enabled ?? true
+      if action.style == .cancel {
         // Binds Escape to it, which is what a cancel action means.
         button.keyEquivalent = "\u{1b}"
       }
-      if action.bool("preferred") == true {
+      if action.preferred == true {
         button.keyEquivalent = "\r"
         preferred = button
       }
-      if action.string("style") == "destructive" {
+      if action.style == .destructive {
         button.hasDestructiveAction = true
       }
-      buttonIndices.append(index)
+      buttonIndices.append(Int64(index))
     }
 
     // NSAlert makes the first button it is given the default one — bound to
@@ -100,11 +95,11 @@ final class NativeAlertPresenter: NSObject {
     }
 
     var answered = false
-    let answer: (Int?) -> Void = { [weak self] index in
+    let answer: (Int64?) -> Void = { [weak self] index in
       guard !answered else { return }
       answered = true
       self?.presented.removeValue(forKey: id)
-      result(index)
+      completion(.success(index))
     }
 
     presented[id] = alert
@@ -123,7 +118,7 @@ final class NativeAlertPresenter: NSObject {
     // panel in the system's appearance for a frame and then repaints it, which
     // reads as a flash. Nil leaves the panel following the window, which is
     // what an app that never pinned a brightness should get.
-    if let appearance = BrightnessCodec.appearance(arguments["brightness"]) {
+    if let appearance = BrightnessCodec.appearance(request.brightness) {
       alert.window.appearance = appearance
     }
     alert.beginSheetModal(for: window) { response in
@@ -138,7 +133,7 @@ final class NativeAlertPresenter: NSObject {
     }
   }
 
-  private func dismiss(id: Int) {
+  func dismiss(id: Int64) throws {
     guard let alert = presented.removeValue(forKey: id) else { return }
     guard let sheet = alert.window as NSWindow?, sheet.isVisible,
       let parent = sheet.sheetParent

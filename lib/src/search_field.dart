@@ -610,7 +610,7 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
         _ => null,
       },
       padding: padding,
-      clearButtonMode: widget.suffixMode.index,
+      clearButtonMode: widget.suffixMode,
       autofillHints: const <String>[],
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,

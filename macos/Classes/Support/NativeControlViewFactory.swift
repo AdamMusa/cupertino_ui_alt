@@ -7,32 +7,31 @@ import FlutterMacOS
 
 /// Creates platform views of one concrete `NativeControlPlatformView` subclass.
 ///
+/// One factory instance is registered per view type, so the type the factory
+/// builds is fixed at registration: there is no runtime switch on view type,
+/// and `createArgsCodec()` returning the generated Pigeon codec means the
+/// creation parameters arrive already decoded into that type's properties
+/// struct.
+///
 /// Unlike iOS, macOS's `FlutterPlatformViewFactory` returns the `NSView`
 /// itself rather than a wrapper object. Nothing in the Flutter engine then
-/// retains the `NativeControlPlatformView` that owns the method channel, so it
-/// is kept alive by an association with the view it returns; without that the
-/// controller is deallocated immediately and every property push lands on a
-/// dead channel.
+/// retains the `NativeControlPlatformView` that owns the control's channels,
+/// so it is kept alive by an association with the view it returns; without
+/// that the controller is deallocated immediately, its `deinit` unbinds the
+/// generated host API, and every property push lands on nothing.
 final class NativeControlViewFactory<View: NativeControlPlatformView>: NSObject,
   FlutterPlatformViewFactory
 {
   private let messenger: FlutterBinaryMessenger
-  private let viewType: String
 
-  init(messenger: FlutterBinaryMessenger, viewType: String) {
+  init(messenger: FlutterBinaryMessenger) {
     self.messenger = messenger
-    self.viewType = viewType
     super.init()
   }
 
   func create(withViewIdentifier viewId: Int64, arguments args: Any?) -> NSView {
-    let controller = View(
-      viewId: viewId,
-      arguments: args,
-      messenger: messenger,
-      viewType: viewType
-    )
-    controller.applyInitialProperties()
+    let controller = View(viewId: viewId, messenger: messenger)
+    controller.start(creationArguments: args)
     objc_setAssociatedObject(
       controller.container,
       &NativeControlViewFactoryKeys.controller,
@@ -43,7 +42,7 @@ final class NativeControlViewFactory<View: NativeControlPlatformView>: NSObject,
   }
 
   func createArgsCodec() -> (FlutterMessageCodec & NSObjectProtocol)? {
-    FlutterStandardMessageCodec.sharedInstance()
+    CupertinoNativePigeonCodec.shared
   }
 }
 

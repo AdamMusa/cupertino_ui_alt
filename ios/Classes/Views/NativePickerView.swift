@@ -10,11 +10,25 @@ import UIKit
 /// picker upstream is several of these side by side, each with its own
 /// controller. Keeping one component per view preserves that, so a two-column
 /// picker is still two independent wheels with two independent selections.
-final class NativePickerView: NativeControlPlatformView, UIPickerViewDataSource,
-  UIPickerViewDelegate
+final class NativePickerView: TypedNativeControlPlatformView<PickerProperties>, PickerApi,
+  UIPickerViewDataSource, UIPickerViewDelegate
 {
   private let picker = UIPickerView()
-  private var titles: [String] = []
+
+  /// The properties last applied.
+  ///
+  /// A `UIPickerView` is asked for its row heights and its row titles rather
+  /// than told them, so the delegate methods below need the item extent, the
+  /// font and the colour at the moment UIKit asks for a row.
+  private var current = PickerProperties()
+
+  private var titles: [String] { current.titles ?? [] }
+
+  /// Reports a turn of the wheel to the Dart widget that owns it.
+  private lazy var events = PickerEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
 
   override func build() {
     picker.dataSource = self
@@ -22,40 +36,54 @@ final class NativePickerView: NativeControlPlatformView, UIPickerViewDataSource,
     container.install(picker, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
-    if properties.keys.contains("titles") {
-      titles = properties["titles"] as? [String] ?? []
+  override func register() {
+    PickerApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    PickerApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: PickerProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: PickerProperties) {
+    let previous = current
+    current = properties
+    // Reloading rebuilds every visible row, which is visible churn, so it is
+    // guarded by comparing against what the wheel was last drawn from rather
+    // than by asking which properties arrived.
+    if (previous.titles ?? []) != titles {
       picker.reloadAllComponents()
       // reloadAllComponents resets the selection to row 0, so it is restored
       // from the authoritative value rather than from what the wheel shows.
       applySelection(animated: false)
-    } else if properties.keys.contains("fontSize") || properties.keys.contains("fontWeight")
-      || properties.keys.contains("foregroundColor")
+    } else if previous.fontSize != properties.fontSize
+      || previous.fontWeight != properties.fontWeight
+      || previous.foregroundColor != properties.foregroundColor
     {
+      // The rows themselves are unchanged, but they are drawn with these, and
+      // a UIPickerView only re-asks for a row when it is reloaded.
       picker.reloadAllComponents()
       applySelection(animated: false)
     }
-    if properties.keys.contains("selectedIndex") {
-      // Animated, because a change that arrives while the user is not touching
-      // the wheel came from the Flutter side — a caller animating the
-      // controller, say — and should read as a turn rather than a jump.
-      applySelection(animated: true)
-    }
-    if properties.keys.contains("backgroundColor") {
-      picker.backgroundColor = properties.color("backgroundColor")
-    }
-    if properties.keys.contains("brightness") {
-      container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
-        properties["brightness"])
-    }
-    if properties.keys.contains("textDirection") {
-      picker.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
-        properties["textDirection"])
-    }
+    // Animated, because a change that arrives while the user is not touching
+    // the wheel came from the Flutter side — a caller animating the
+    // controller, say — and should read as a turn rather than a jump.
+    // applySelection does nothing when the wheel is already where it belongs.
+    applySelection(animated: true)
+    picker.backgroundColor = ColorCodec.color(properties.backgroundColor)
+    container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
+      properties.theme?.brightness)
+    picker.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
+      properties.textDirection)
   }
 
   private func applySelection(animated: Bool) {
-    let index = properties.int("selectedIndex") ?? 0
+    let index = Int(current.selectedIndex ?? 0)
     guard index >= 0, index < titles.count else { return }
     guard picker.selectedRow(inComponent: 0) != index else { return }
     picker.selectRow(index, inComponent: 0, animated: animated)
@@ -74,7 +102,7 @@ final class NativePickerView: NativeControlPlatformView, UIPickerViewDataSource,
   func pickerView(_ pickerView: UIPickerView, rowHeightForComponent component: Int) -> CGFloat {
     // Flutter's itemExtent and UIPickerView's row height are the same measure
     // in the same units, so the wheel keeps upstream's density.
-    CGFloat(properties.double("itemExtent") ?? 32.0)
+    CGFloat(current.itemExtent ?? 32.0)
   }
 
   func pickerView(
@@ -85,17 +113,17 @@ final class NativePickerView: NativeControlPlatformView, UIPickerViewDataSource,
     guard row >= 0, row < titles.count else { return nil }
     var attributes: [NSAttributedString.Key: Any] = [
       .font: UIFont.systemFont(
-        ofSize: properties.double("fontSize") ?? 21.0,
-        weight: SymbolCodec.fontWeight(properties["fontWeight"])
+        ofSize: current.fontSize ?? 21.0,
+        weight: SymbolCodec.fontWeight(current.fontWeight)
       )
     ]
-    if let color = properties.color("foregroundColor") {
+    if let color = ColorCodec.color(current.foregroundColor) {
       attributes[.foregroundColor] = color
     }
     return NSAttributedString(string: titles[row], attributes: attributes)
   }
 
   func pickerView(_ pickerView: UIPickerView, didSelectRow row: Int, inComponent component: Int) {
-    send("onSelectedIndexChanged", row)
+    events.onSelectedIndexChanged(index: Int64(row)) { _ in }
   }
 }

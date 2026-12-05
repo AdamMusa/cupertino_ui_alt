@@ -19,8 +19,11 @@ import AppKit
 ///
 /// This is the one native view here that is not a control. It stands in for a
 /// `BackdropFilter`, so it is deliberately inert: it takes no clicks, reports
-/// nothing, and the Flutter subtree drawn over it is unchanged.
-final class NativeMaterialView: NativeControlPlatformView {
+/// nothing, and the Flutter subtree drawn over it is unchanged. Reporting
+/// nothing is why it has a `BarMaterialApi` and no events.
+final class NativeMaterialView: TypedNativeControlPlatformView<BarMaterialProperties>,
+  BarMaterialApi
+{
   /// Carries the tint the Flutter side asked for on the pre-glass path, where
   /// the effect view has no tint of its own. Unused under glass, which tints
   /// itself.
@@ -59,25 +62,29 @@ final class NativeMaterialView: NativeControlPlatformView {
     container.install(effect, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
+  override func register() {
+    BarMaterialApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    BarMaterialApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: BarMaterialProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: BarMaterialProperties) {
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
     if #available(macOS 26.0, *), let glass = glassView as? NSGlassEffectView {
-      if properties.keys.contains("material") {
-        glass.style = Self.glassStyle(properties["material"])
-      }
-      if properties.keys.contains("tintColor") {
-        glass.tintColor = properties.color("tintColor")
-      }
+      glass.style = Self.glassStyle(properties.material)
+      glass.tintColor = ColorCodec.color(properties.tintColor)
       return
     }
-    if properties.keys.contains("material") {
-      effectView?.material = Self.material(properties["material"])
-    }
-    if properties.keys.contains("tintColor") {
-      tintView.layer?.backgroundColor = properties.color("tintColor")?.cgColor
-    }
+    effectView?.material = Self.material(properties.material)
+    tintView.layer?.backgroundColor = ColorCodec.color(properties.tintColor)?.cgColor
   }
 
   /// `clear` is the glass that carries no colour of its own, for the places
@@ -85,17 +92,17 @@ final class NativeMaterialView: NativeControlPlatformView {
   /// backdrop; everywhere else the standard glass is what the system's own
   /// chrome is made of.
   @available(macOS 26.0, *)
-  private static func glassStyle(_ raw: Any?) -> NSGlassEffectView.Style {
-    (raw as? String) == "ultraThin" ? .clear : .regular
+  private static func glassStyle(_ material: NativeBarMaterial?) -> NSGlassEffectView.Style {
+    material == .ultraThin ? .clear : .regular
   }
 
-  private static func material(_ raw: Any?) -> NSVisualEffectView.Material {
-    switch raw as? String {
-    case "ultraThin": return .headerView
-    case "chrome": return .titlebar
-    case "sidebar": return .sidebar
-    case "sheet": return .sheet
-    default: return .headerView
+  private static func material(_ material: NativeBarMaterial?) -> NSVisualEffectView.Material {
+    switch material {
+    case .ultraThin: return .headerView
+    case .chrome: return .titlebar
+    case .sidebar: return .sidebar
+    case .sheet: return .sheet
+    case nil: return .headerView
     }
   }
 }

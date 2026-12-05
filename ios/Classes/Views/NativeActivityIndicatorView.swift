@@ -5,7 +5,9 @@
 import UIKit
 
 /// Backs `CupertinoActivityIndicator` with a real `UIActivityIndicatorView`.
-final class NativeActivityIndicatorView: NativeControlPlatformView {
+final class NativeActivityIndicatorView:
+  TypedNativeControlPlatformView<ActivityIndicatorProperties>, ActivityIndicatorApi
+{
   private let indicator = UIActivityIndicatorView(style: .medium)
 
   override func build() {
@@ -17,12 +19,24 @@ final class NativeActivityIndicatorView: NativeControlPlatformView {
     container.install(indicator)
   }
 
-  override func apply(properties: [String: Any]) {
-    if properties.keys.contains("color") {
-      indicator.color = properties.color("color")
-    }
-    if let radius = properties.double("radius"),
-      let defaultRadius = properties.double("defaultRadius"), defaultRadius > 0
+  override func register() {
+    ActivityIndicatorApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    ActivityIndicatorApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: ActivityIndicatorProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: ActivityIndicatorProperties) {
+    indicator.color = ColorCodec.color(properties.color)
+    if let radius = properties.radius,
+      let defaultRadius = properties.defaultRadius, defaultRadius > 0
     {
       // UIActivityIndicatorView has fixed styles (.medium is 20pt across, the
       // same as CupertinoActivityIndicator's default radius of 10) rather than
@@ -31,22 +45,22 @@ final class NativeActivityIndicatorView: NativeControlPlatformView {
       indicator.transform =
         scale == 1.0 ? .identity : CGAffineTransform(scaleX: scale, y: scale)
     }
-    if let animating = properties.bool("animating") {
+    if let animating = properties.animating {
       if animating {
         if !indicator.isAnimating { indicator.startAnimating() }
       } else if indicator.isAnimating {
         indicator.stopAnimating()
       }
     }
-    if properties.keys.contains("brightness") {
-      container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
-        properties["brightness"])
-    }
+    container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
+      properties.theme?.brightness)
   }
 }
 
 /// Backs `CupertinoLinearActivityIndicator` with a real `UIProgressView`.
-final class NativeLinearActivityIndicatorView: NativeControlPlatformView {
+final class NativeLinearActivityIndicatorView:
+  TypedNativeControlPlatformView<LinearActivityIndicatorProperties>, LinearActivityIndicatorApi
+{
   private let progressView = UIProgressView(progressViewStyle: .bar)
 
   override func build() {
@@ -66,19 +80,27 @@ final class NativeLinearActivityIndicatorView: NativeControlPlatformView {
     ])
   }
 
-  override func apply(properties: [String: Any]) {
-    if let progress = properties.double("progress") {
+  override func register() {
+    LinearActivityIndicatorApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    LinearActivityIndicatorApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: LinearActivityIndicatorProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: LinearActivityIndicatorProperties) {
+    if let progress = properties.progress {
       progressView.setProgress(Float(progress), animated: false)
     }
-    if properties.keys.contains("color") {
-      progressView.progressTintColor = properties.color("color")
-    }
-    if properties.keys.contains("trackColor") {
-      progressView.trackTintColor = properties.color("trackColor")
-    }
-    if properties.keys.contains("brightness") {
-      container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
-        properties["brightness"])
-    }
+    progressView.progressTintColor = ColorCodec.color(properties.color)
+    progressView.trackTintColor = ColorCodec.color(properties.trackColor)
+    container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
+      properties.theme?.brightness)
   }
 }

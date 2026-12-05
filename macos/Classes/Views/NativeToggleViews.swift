@@ -6,8 +6,14 @@ import AppKit
 
 /// Backs `CupertinoCheckbox` with a real `NSButton` of the `.switch` button
 /// type, which is AppKit's checkbox.
-final class NativeCheckboxView: NativeControlPlatformView {
+final class NativeCheckboxView: TypedNativeControlPlatformView<ToggleProperties>, ToggleApi {
   private let button = NSButton()
+
+  /// Sends this checkbox's events to the Dart widget that owns it.
+  private lazy var events = ToggleEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
 
   override func build() {
     button.setButtonType(.switch)
@@ -19,44 +25,56 @@ final class NativeCheckboxView: NativeControlPlatformView {
     container.install(button)
   }
 
-  override func apply(properties: [String: Any]) {
-    if let tristate = properties.bool("tristate") {
+  override func register() {
+    ToggleApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    ToggleApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: ToggleProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: ToggleProperties) {
+    if let tristate = properties.tristate {
       button.allowsMixedState = tristate
     }
-    if let value = properties.int("value") {
-      // 1 on, 0 off, -1 mixed -- the same encoding NSControl.StateValue uses,
-      // which is why the Dart side sends these integers rather than a bool?.
-      let state: NSControl.StateValue =
-        switch value {
-        case 1: .on
-        case -1: .mixed
-        default: .off
-        }
-      if button.state != state {
-        button.state = state
-      }
+    // `value` is the one field in the schema where nil is a value rather than
+    // an absence: it is CupertinoCheckbox's tristate state, and nil is the
+    // mixed state. A checkbox always has one of the three.
+    let state: NSControl.StateValue
+    if let value = properties.value {
+      state = value ? .on : .off
+    } else {
+      state = .mixed
     }
-    if let enabled = properties.bool("enabled") {
+    if button.state != state {
+      button.state = state
+    }
+    if let enabled = properties.enabled {
       button.isEnabled = enabled
     }
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
-    if properties.keys.contains("textDirection"),
-      let direction = TextDirectionCodec.userInterfaceLayoutDirection(properties["textDirection"])
-    {
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+    if let direction = TextDirectionCodec.userInterfaceLayoutDirection(properties.textDirection) {
       button.userInterfaceLayoutDirection = direction
     }
   }
 
   @objc private func handleStateChanged() {
-    let value: Int =
-      switch button.state {
-      case .on: 1
-      case .mixed: -1
-      default: 0
-      }
-    send("onChanged", value)
+    // AppKit's three states map onto the tristate `bool?` CupertinoCheckbox
+    // already speaks, so the mixed state crosses as nil rather than as the -1
+    // `NSControl.StateValue` uses.
+    let value: Bool?
+    switch button.state {
+    case .on: value = true
+    case .mixed: value = nil
+    default: value = false
+    }
+    events.onChanged(value: value) { _ in }
   }
 }
 
@@ -66,7 +84,11 @@ final class NativeCheckboxView: NativeControlPlatformView {
 /// button never becomes first responder and never receives a click, because
 /// `RawRadio` owns the behaviour; this view exists so that what the user sees
 /// is the system radio rather than a painted copy of one.
-final class NativeRadioView: NativeControlPlatformView {
+///
+/// Shares `ToggleProperties` and `ToggleApi` with the checkbox: AppKit backs
+/// both with `NSButton`, and the view type the factory was registered under is
+/// what says which of the two this is.
+final class NativeRadioView: TypedNativeControlPlatformView<ToggleProperties>, ToggleApi {
   private let button = NSButton()
 
   override func build() {
@@ -79,22 +101,35 @@ final class NativeRadioView: NativeControlPlatformView {
     container.install(button)
   }
 
-  override func apply(properties: [String: Any]) {
-    if let selected = properties.bool("selected") {
+  override func register() {
+    ToggleApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    ToggleApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: ToggleProperties) throws {
+    apply(properties)
+  }
+
+  // No ToggleEvents: with no target/action there is nothing to report, and the
+  // Dart side does not register a receiver for one either.
+
+  override func apply(_ properties: ToggleProperties) {
+    if let selected = properties.selected {
       let state: NSControl.StateValue = selected ? .on : .off
       if button.state != state {
         button.state = state
       }
     }
-    if let enabled = properties.bool("enabled") {
+    if let enabled = properties.enabled {
       button.isEnabled = enabled
     }
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
-    if properties.keys.contains("textDirection"),
-      let direction = TextDirectionCodec.userInterfaceLayoutDirection(properties["textDirection"])
-    {
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+    if let direction = TextDirectionCodec.userInterfaceLayoutDirection(properties.textDirection) {
       button.userInterfaceLayoutDirection = direction
     }
   }

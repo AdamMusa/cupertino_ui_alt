@@ -11,8 +11,20 @@ import AppKit
 /// control a Mac app normally shows, and `.roundRect` is the bordered one
 /// `CupertinoSegmentedControl` is named for. So the `style` property that iOS
 /// has to ignore is honoured here.
-final class NativeSegmentedControlView: NativeControlPlatformView {
+final class NativeSegmentedControlView:
+  TypedNativeControlPlatformView<SegmentedControlProperties>, SegmentedControlApi
+{
   private let control = NativeScrollPassthroughSegmentedControl()
+
+  /// Sends this control's events to the Dart widget that owns it.
+  private lazy var events = SegmentedControlEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
+
+  /// The struct last applied, kept only to answer whether the segments
+  /// themselves moved. See `needsRebuild(_:)`.
+  private var applied: SegmentedControlProperties?
 
   override func build() {
     control.target = self
@@ -21,50 +33,74 @@ final class NativeSegmentedControlView: NativeControlPlatformView {
     container.install(control, fillsContainer: true)
   }
 
-  override func apply(properties: [String: Any]) {
-    if let style = properties.string("style") {
-      control.segmentStyle = style == "bordered" ? .roundRect : .automatic
+  override func register() {
+    SegmentedControlApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    SegmentedControlApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: SegmentedControlProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: SegmentedControlProperties) {
+    switch properties.style {
+    case .bordered: control.segmentStyle = .roundRect
+    case .sliding, nil: control.segmentStyle = .automatic
     }
-    if properties.keys.contains("segments") || properties.keys.contains("fontSize")
-      || properties.keys.contains("fontWeight")
-    {
-      rebuildSegments()
+    // Rebuilding the segments resets the selection, so the two always travel
+    // together and in that order.
+    if needsRebuild(properties) {
+      rebuildSegments(properties)
     }
-    if properties.keys.contains("selectedIndex") || properties.keys.contains("segments") {
-      applySelection()
-    }
-    if let momentary = properties.bool("momentary") {
+    applied = properties
+    applySelection(properties)
+    if let momentary = properties.momentary {
       control.trackingMode = momentary ? .momentary : .selectOne
     }
-    if let proportional = properties.bool("proportionalWidth") {
+    if let proportional = properties.proportionalWidth {
       control.segmentDistribution = proportional ? .fit : .fillEqually
     }
-    if properties.keys.contains("thumbColor") {
-      control.selectedSegmentBezelColor = properties.color("thumbColor")
-    }
-    if properties.keys.contains("brightness") {
-      container.appearance = BrightnessCodec.appearance(properties["brightness"])
-    }
+    control.selectedSegmentBezelColor = ColorCodec.color(properties.thumbColor)
+    container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
   }
 
   // MARK: - Segments
 
-  private var font: NSFont {
+  /// Whether anything the segments are made of has moved.
+  ///
+  /// The whole struct arrives on every push, and a click echoes its own
+  /// `selectedIndex` straight back, so applying the struct blindly would set
+  /// `segmentCount` and every label again on each one. Rebuilding is the one
+  /// part of this that is not free — it drops the selection — so it is asked
+  /// for only when one of its inputs differs from the last push.
+  private func needsRebuild(_ properties: SegmentedControlProperties) -> Bool {
+    guard let applied else { return true }
+    return properties.segments != applied.segments
+      || properties.fontSize != applied.fontSize
+      || properties.fontWeight != applied.fontWeight
+  }
+
+  private func font(_ properties: SegmentedControlProperties) -> NSFont {
     NSFont.systemFont(
-      ofSize: properties.double("fontSize") ?? NSFont.systemFontSize,
-      weight: SymbolCodec.fontWeight(properties["fontWeight"])
+      ofSize: properties.fontSize ?? NSFont.systemFontSize,
+      weight: SymbolCodec.fontWeight(properties.fontWeight)
     )
   }
 
-  private func rebuildSegments() {
-    guard let segments = properties["segments"] as? [[String: Any]] else { return }
-    control.font = font
+  private func rebuildSegments(_ properties: SegmentedControlProperties) {
+    guard let segments = properties.segments else { return }
+    control.font = font(properties)
     control.segmentCount = segments.count
     for (index, segment) in segments.enumerated() {
-      if let title = segment.string("title") {
+      if let title = segment.title {
         control.setLabel(title, forSegment: index)
         control.setImage(nil, forSegment: index)
-      } else if let symbol = segment.string("symbol") {
+      } else if let symbol = segment.symbol {
         control.setLabel("", forSegment: index)
         control.setImage(
           NSImage(systemSymbolName: symbol, accessibilityDescription: nil),
@@ -72,12 +108,12 @@ final class NativeSegmentedControlView: NativeControlPlatformView {
         )
         control.setImageScaling(.scaleProportionallyDown, forSegment: index)
       }
-      control.setEnabled(segment.bool("enabled") ?? true, forSegment: index)
+      control.setEnabled(segment.enabled ?? true, forSegment: index)
     }
   }
 
-  private func applySelection() {
-    let index = properties.int("selectedIndex") ?? -1
+  private func applySelection(_ properties: SegmentedControlProperties) {
+    let index = properties.selectedIndex.map(Int.init) ?? -1
     // NSSegmentedControl uses -1 for "nothing selected", the same sentinel the
     // Dart side sends for a null groupValue, so this needs no translation
     // beyond the bounds check.
@@ -91,7 +127,7 @@ final class NativeSegmentedControlView: NativeControlPlatformView {
   @objc private func handleValueChanged() {
     let index = control.selectedSegment
     guard index >= 0 else { return }
-    send("onValueChanged", index)
+    events.onValueChanged(index: Int64(index)) { _ in }
   }
 }
 

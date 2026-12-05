@@ -38,7 +38,7 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(
-        NativeControlViewFactory<View>(messenger: messenger, viewType: viewType),
+        NativeControlViewFactory<View>(messenger: messenger),
         withId: viewType
       )
     }

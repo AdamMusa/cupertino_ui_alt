@@ -2,42 +2,81 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+/// @docImport 'generated/cupertino_native.g.dart';
+library;
+
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'generated/cupertino_native.g.dart';
 import 'native_control.dart';
 
-/// Signature for an event sent up from a native control.
-typedef NativeControlEventCallback = void Function(String event, Object? arguments);
+/// Pushes a control's whole property struct to the native side.
+///
+/// This is the generated `setProperties` of one control's `@HostApi`, already
+/// bound to one platform view.
+typedef NativePropertyPush<P extends Object> = Future<void> Function(P properties);
+
+/// Binds a control's typed channels to the platform view identified by
+/// [suffix], and returns the function that pushes properties to it.
+///
+/// Implementations create the generated host API with
+/// `messageChannelSuffix: suffix` and register themselves as the receiver of
+/// the generated `@FlutterApi` under the same suffix:
+///
+/// ```dart
+/// NativePropertyPush<SwitchProperties> _bind(String suffix) {
+///   SwitchEvents.setUp(this, messageChannelSuffix: suffix);
+///   return SwitchApi(messageChannelSuffix: suffix).setProperties;
+/// }
+/// ```
+typedef NativeChannelBind<P extends Object> = NativePropertyPush<P> Function(String suffix);
+
+/// Releases what [NativeChannelBind] registered for [suffix].
+typedef NativeChannelUnbind = void Function(String suffix);
 
 /// Embeds the real system control backing [control] and keeps its properties
 /// in step with the Flutter widget that owns it.
 ///
-/// The control is created with [properties] as its creation parameters. On
-/// every rebuild the new [properties] are diffed against the ones the native
-/// side already has, and only the entries that actually changed are sent over
-/// the per-instance channel. That matters because these pushes happen on every
-/// animation frame for a dragged slider.
+/// The control is created with [properties] as its creation parameters, so the
+/// system control is configured before it is first composited — there is no
+/// frame in which it shows a default it was never asked for.
 ///
-/// Events travel the other way on the same channel and arrive at [onEvent].
+/// On every rebuild the new [properties] are compared against the struct the
+/// native side already has, using the `==` Pigeon generates over the whole
+/// struct, and pushed only if something moved. That comparison matters: these
+/// pushes happen on every animation frame for a dragged slider.
+///
+/// ## Why this is generic
+///
+/// [P] is the control's generated properties struct — [SwitchProperties],
+/// [TextFieldProperties], and so on. Before the channel was typed this widget
+/// took a `Map<String, Object?>` and the native side read it back out by
+/// string key, which is the arrangement that let the two sides disagree
+/// silently. Now the struct this widget carries is the struct the native side
+/// receives, the codec is the one Pigeon generated for it, and a control that
+/// sent the wrong struct would not compile.
+///
+/// Events travel the other way through the control's generated `@FlutterApi`,
+/// which [bind] registers. They are typed too: a switch's `onChanged` takes a
+/// `bool`, not an `Object?` that has to be pattern-matched.
 ///
 /// This widget renders nothing of its own: it is purely the platform-view
 /// embedder, and it takes whatever size its parent gives it. Callers are
 /// responsible for constraining it to the metrics the Flutter-painted
 /// implementation would have used, so that swapping to a native backend never
 /// changes layout. See `native_metrics.dart`.
-class NativeControlView extends StatefulWidget {
+class NativeControlView<P extends Object> extends StatefulWidget {
   /// Creates an embedder for [control].
   const NativeControlView({
     super.key,
     required this.control,
     required this.properties,
-    this.onEvent,
-    this.onCreated,
+    required this.bind,
+    required this.unbind,
     this.hitTestBehavior = PlatformViewHitTestBehavior.opaque,
     this.semanticsLabel,
   });
@@ -46,18 +85,18 @@ class NativeControlView extends StatefulWidget {
   /// platform-view type the plugin registered on the native side.
   final CupertinoNativeControl control;
 
-  /// The control's properties, as a map the standard message codec can encode.
+  /// The control's whole configuration.
   ///
-  /// Colours are `int` ARGB values and enums are sent as their `index` or as a
-  /// stable string name; see each backend widget for the exact contract.
-  final Map<String, Object?> properties;
+  /// Every field is nullable and null means "this widget has no value here",
+  /// which the native side answers by leaving the system default alone. See
+  /// `pigeons/cupertino_native.dart` for why.
+  final P properties;
 
-  /// Called when the native control reports a change or an interaction.
-  final NativeControlEventCallback? onEvent;
+  /// Binds the typed channels once the native view exists.
+  final NativeChannelBind<P> bind;
 
-  /// Called once the native view exists, with a channel for anything that is
-  /// not a property push — for example asking a text field to take focus.
-  final void Function(MethodChannel channel)? onCreated;
+  /// Releases those channels when this widget leaves the tree.
+  final NativeChannelUnbind unbind;
 
   /// How the embedded view takes part in hit testing.
   ///
@@ -73,83 +112,78 @@ class NativeControlView extends StatefulWidget {
   /// better label than the control does.
   final String? semanticsLabel;
 
+  /// The codec that encodes every properties struct, nested class and enum in
+  /// the generated schema.
+  ///
+  /// Pigeon emits one codec per schema file and hangs an identical reference
+  /// off each generated API, so taking it from [SwitchApi] is not a switch-
+  /// specific choice; it is the only codec there is.
+  static const MessageCodec<Object?> codec = SwitchApi.pigeonChannelCodec;
+
   @override
-  State<NativeControlView> createState() => _NativeControlViewState();
+  State<NativeControlView<P>> createState() => _NativeControlViewState<P>();
 }
 
-class _NativeControlViewState extends State<NativeControlView> {
-  MethodChannel? _channel;
-  late Map<String, Object?> _pushedProperties = Map<String, Object?>.of(widget.properties);
+class _NativeControlViewState<P extends Object> extends State<NativeControlView<P>> {
+  /// The push function for the live platform view, or null before it exists.
+  NativePropertyPush<P>? _push;
+
+  /// The platform view id, as the channel suffix it is used as.
+  String? _suffix;
+
+  /// The struct the native side has. Starts as the creation parameters, which
+  /// the factory applies before the view is first composited.
+  late P _pushed = widget.properties;
 
   @override
-  void didUpdateWidget(NativeControlView oldWidget) {
+  void didUpdateWidget(NativeControlView<P> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.control != oldWidget.control) {
-      // A different control means a different platform view, which the keyed
-      // rebuild below recreates from scratch.
-      _channel = null;
-      _pushedProperties = Map<String, Object?>.of(widget.properties);
+      // A different control means a different platform view, which the rebuild
+      // below recreates from scratch; the old one's channels go with it.
+      _unbind();
+      _pushed = widget.properties;
       return;
     }
-    _pushChangedProperties();
+    _pushIfChanged();
   }
 
-  void _pushChangedProperties() {
-    final MethodChannel? channel = _channel;
-    if (channel == null) {
-      // Not created yet. The pending values are already in widget.properties
-      // and will go down as creation parameters.
-      _pushedProperties = Map<String, Object?>.of(widget.properties);
+  void _pushIfChanged() {
+    final NativePropertyPush<P>? push = _push;
+    if (push == null) {
+      // Not created yet. These values go down as creation parameters.
+      _pushed = widget.properties;
       return;
     }
-    Map<String, Object?>? changed;
-    for (final MapEntry<String, Object?> entry in widget.properties.entries) {
-      if (!_valuesEqual(_pushedProperties[entry.key], entry.value)) {
-        (changed ??= <String, Object?>{})[entry.key] = entry.value;
-      }
-    }
-    // Properties that disappeared must be cleared, or the native side keeps
-    // showing a stale value (a placeholder that was removed, say).
-    for (final String key in _pushedProperties.keys) {
-      if (!widget.properties.containsKey(key)) {
-        (changed ??= <String, Object?>{})[key] = null;
-      }
-    }
-    if (changed == null) {
+    // Pigeon generates a deep `==` over the struct, so this is one comparison
+    // over everything the control has, nested segment lists included.
+    if (widget.properties == _pushed) {
       return;
     }
-    _pushedProperties = Map<String, Object?>.of(widget.properties);
-    channel.invokeMethod<void>('setProperties', changed);
-  }
-
-  static bool _valuesEqual(Object? a, Object? b) {
-    if (a is List && b is List) {
-      return listEquals<Object?>(a, b);
-    }
-    if (a is Map && b is Map) {
-      return mapEquals<Object?, Object?>(a, b);
-    }
-    return a == b;
+    _pushed = widget.properties;
+    push(widget.properties);
   }
 
   void _onPlatformViewCreated(int id) {
-    final MethodChannel channel = MethodChannel('${widget.control.viewType}/$id');
-    channel.setMethodCallHandler(_handleNativeCall);
-    _channel = channel;
-    widget.onCreated?.call(channel);
+    final String suffix = '$id';
+    _suffix = suffix;
+    _push = widget.bind(suffix);
     // The widget may have rebuilt between creation being requested and the
     // native view existing, so reconcile once now.
-    _pushChangedProperties();
+    _pushIfChanged();
   }
 
-  Future<Object?> _handleNativeCall(MethodCall call) async {
-    widget.onEvent?.call(call.method, call.arguments);
-    return null;
+  void _unbind() {
+    if (_suffix case final String suffix) {
+      widget.unbind(suffix);
+    }
+    _suffix = null;
+    _push = null;
   }
 
   @override
   void dispose() {
-    _channel?.setMethodCallHandler(null);
+    _unbind();
     super.dispose();
   }
 
@@ -160,7 +194,7 @@ class _NativeControlViewState extends State<NativeControlView> {
       view = UiKitView(
         viewType: widget.control.viewType,
         creationParams: widget.properties,
-        creationParamsCodec: const StandardMessageCodec(),
+        creationParamsCodec: NativeControlView.codec,
         hitTestBehavior: widget.hitTestBehavior,
         onPlatformViewCreated: _onPlatformViewCreated,
       );
@@ -168,7 +202,7 @@ class _NativeControlViewState extends State<NativeControlView> {
       view = AppKitView(
         viewType: widget.control.viewType,
         creationParams: widget.properties,
-        creationParamsCodec: const StandardMessageCodec(),
+        creationParamsCodec: NativeControlView.codec,
         hitTestBehavior: widget.hitTestBehavior,
         onPlatformViewCreated: _onPlatformViewCreated,
       );

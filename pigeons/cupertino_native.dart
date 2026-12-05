@@ -1,0 +1,1125 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+/// The typed contract between this package's Dart widgets and the UIKit and
+/// AppKit controls underneath them.
+///
+/// Everything in this file is input to Pigeon, which generates
+/// `lib/src/native/generated/cupertino_native.g.dart`,
+/// `ios/Classes/Generated/CupertinoNative.g.swift` and
+/// `macos/Classes/Generated/CupertinoNative.g.swift`. Nothing here is compiled
+/// into the package, and nothing here should be edited to match the generated
+/// output — the generated output is what follows this file. Regenerate with
+/// `tool/pigeon.sh`.
+///
+/// ## Why this exists
+///
+/// Before this file the two sides spoke `Map<String, Object?>`: 79 distinct
+/// string keys written from 26 Dart files and read in 32 Swift files, with
+/// nothing checking that the two agreed. A key renamed on one side, a `double`
+/// read as an `int`, an enum spelled `actionSheet` on one side and
+/// `action_sheet` on the other — each of those compiled cleanly and failed at
+/// runtime, on a device, usually as a control that silently kept its default.
+/// That is the class of bug this file removes: a mismatch is now a Dart or
+/// Swift compile error.
+///
+/// ## The shape, and why it is this shape
+///
+/// One `@HostApi` and one `@FlutterApi` per control, each carrying a single
+/// properties struct, and each instantiated with the platform view's id as its
+/// `messageChannelSuffix`. That reproduces the per-instance channel the
+/// untyped layer used — `<viewType>/<viewId>` — with one difference that
+/// matters: a Swift platform view registers *itself* as the implementation of
+/// its own generated protocol, so the view a message reaches is the right type
+/// by construction. There is no `as?` anywhere on the path, and so no runtime
+/// type check to fail.
+///
+/// Properties structs have no required fields and every field nullable, on
+/// purpose. Null means "the Dart widget has no value for this", which the
+/// native side answers by leaving the system default alone. That is the same
+/// meaning the untyped layer gave an absent key, so no control changed
+/// behaviour when this landed.
+///
+/// There is exactly one exception, and it is called out where it lives:
+/// [ToggleProperties.value] is a tristate, so its null is the mixed state
+/// rather than an absence. Nothing else in this file overloads null.
+///
+/// What did change is the diffing. The untyped layer sent only the keys whose
+/// values had moved and treated a missing key as "unchanged", which made the
+/// wire format stateful and the two sides' idea of current state drift. A
+/// typed struct is sent whole, and Pigeon generates `==` over it, so Dart
+/// skips a push only when the entire struct is unchanged — one comparison
+/// instead of a hand-rolled per-key one. Where re-applying an unchanged value
+/// is not free (setting a `UITextField`'s text moves the caret), the Swift
+/// side guards that one property, which is where the knowledge belongs.
+///
+/// ## Colours
+///
+/// Every colour crosses as a packed 32-bit ARGB `int`, already resolved
+/// against the `CupertinoDynamicColor` and the `MediaQuery` of the widget's own
+/// context. Resolving in Dart rather than sending a `UIColor` description is
+/// deliberate: upstream's colour logic is the thing this package must not
+/// reimplement, so the native side is told the answer, never asked to work it
+/// out.
+library;
+
+import 'package:pigeon/pigeon.dart';
+
+@ConfigurePigeon(
+  PigeonOptions(
+    dartOut: 'lib/src/native/generated/cupertino_native.g.dart',
+    swiftOut: 'ios/Classes/Generated/CupertinoNative.g.swift',
+    dartPackageName: 'cupertino_ui_alt',
+  ),
+)
+
+// ---------------------------------------------------------------------------
+// Shared vocabularies
+// ---------------------------------------------------------------------------
+
+/// Which appearance a control is pinned to.
+///
+/// Sent only when a `CupertinoTheme` named one explicitly. Absent is the
+/// normal case: the system control then follows the system's own appearance,
+/// which is the whole point of being a system control.
+enum NativeBrightness { light, dark }
+
+/// Reading direction, mapped to `semanticContentAttribute` /
+/// `userInterfaceLayoutDirection`.
+enum NativeTextDirection { ltr, rtl }
+
+/// A font weight, as the nine `FontWeight` steps Flutter defines.
+///
+/// Spelled out rather than sent as `FontWeight.index` so that neither side can
+/// be off by one, and so the Swift `switch` over it is exhaustive.
+enum NativeFontWeight { w100, w200, w300, w400, w500, w600, w700, w800, w900 }
+
+/// Where a button's content sits inside it.
+enum NativeButtonAlignment {
+  topLeft,
+  topCenter,
+  topRight,
+  centerLeft,
+  center,
+  centerRight,
+  bottomLeft,
+  bottomCenter,
+  bottomRight,
+}
+
+/// Insets in logical pixels.
+///
+/// A struct rather than the four-element `List<double>` the untyped layer
+/// used, where nothing stopped a reader taking `[2]` for the bottom.
+class NativeEdgeInsets {
+  NativeEdgeInsets({this.left, this.top, this.right, this.bottom});
+  double? left;
+  double? top;
+  double? right;
+  double? bottom;
+}
+
+/// A rectangle in logical pixels, measured from the top-left of the Flutter
+/// view.
+class NativeRect {
+  NativeRect({this.x, this.y, this.width, this.height});
+  double? x;
+  double? y;
+  double? width;
+  double? height;
+}
+
+/// The appearance and text scale every control is told about.
+///
+/// Flattened into each properties struct rather than sent beside it, so that
+/// one struct is the whole state of one control and Pigeon's generated `==`
+/// covers all of it.
+class NativeTheme {
+  NativeTheme({this.brightness, this.textScaleFactor});
+
+  /// The pinned appearance, or null to follow the system.
+  NativeBrightness? brightness;
+
+  /// `MediaQuery.textScalerOf(context).scale(1.0)`.
+  double? textScaleFactor;
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoSwitch — UISwitch / NSSwitch
+// ---------------------------------------------------------------------------
+
+class SwitchProperties {
+  SwitchProperties({
+    this.theme,
+    this.textDirection,
+    this.value,
+    this.enabled,
+    this.focused,
+    this.activeTrackColor,
+    this.inactiveTrackColor,
+    this.thumbColor,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// Whether the switch is on.
+  bool? value;
+  bool? enabled;
+
+  /// Whether Flutter's focus is on this switch.
+  bool? focused;
+
+  /// `UISwitch.onTintColor` / the `NSSwitch` accent.
+  int? activeTrackColor;
+
+  /// `UISwitch.tintColor`, which is the off-state track border.
+  int? inactiveTrackColor;
+  int? thumbColor;
+}
+
+@HostApi()
+abstract class SwitchApi {
+  void setProperties(SwitchProperties properties);
+}
+
+@FlutterApi()
+abstract class SwitchEvents {
+  /// The switch moved its own thumb to [value].
+  ///
+  /// The native control has already moved; `CupertinoSwitch`'s contract is
+  /// that the parent decides whether the change sticks, and the rebuild pushes
+  /// the authoritative value back down.
+  void onChanged(bool value);
+
+  // No focus event. Focus for an embedded control is Flutter's: the backend
+  // widget wraps the platform view in a `Focus` and reports from there, and
+  // neither `UISwitch` nor `NSSwitch` has a focus notion of its own to
+  // report. The untyped layer declared one anyway and nothing ever sent it;
+  // see the same note on ButtonEvents and ToggleEvents. Only the text field
+  // has a real one, because first-responder status genuinely belongs to the
+  // native field.
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoCheckbox and CupertinoRadio — NSButton, macOS only
+// ---------------------------------------------------------------------------
+
+/// A checkbox or a radio button.
+///
+/// One struct for both because AppKit backs both with `NSButton` and the two
+/// differ only in `buttonType`, which the view type already says. UIKit has
+/// neither, so these widgets keep upstream's painter on iOS; see
+/// `CupertinoNativeBackend.supportedControls`.
+class ToggleProperties {
+  ToggleProperties({
+    this.theme,
+    this.textDirection,
+    this.value,
+    this.tristate,
+    this.selected,
+    this.enabled,
+    this.focused,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The checkbox's state.
+  ///
+  /// This is the one field in the schema where null is a value rather than an
+  /// absence: it is `CupertinoCheckbox`'s mixed state, which only a [tristate]
+  /// checkbox can reach, and the Dart side always sends one of the three. The
+  /// native side reads it as the mixed state and not as "leave the default
+  /// alone", and `NativeCheckboxView.apply` says so where it does.
+  bool? value;
+
+  /// Whether null is a state this checkbox cycles through.
+  bool? tristate;
+
+  /// A radio's selection. Unused by the checkbox.
+  bool? selected;
+
+  bool? enabled;
+  bool? focused;
+}
+
+@HostApi()
+abstract class ToggleApi {
+  void setProperties(ToggleProperties properties);
+}
+
+@FlutterApi()
+abstract class ToggleEvents {
+  /// The toggle moved to [value]; null is the mixed state.
+  void onChanged(bool? value);
+
+  // No focus event; see SwitchEvents.
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoSlider — UISlider / NSSlider
+// ---------------------------------------------------------------------------
+
+class SliderProperties {
+  SliderProperties({
+    this.theme,
+    this.textDirection,
+    this.value,
+    this.min,
+    this.max,
+    this.divisions,
+    this.enabled,
+    this.activeColor,
+    this.thumbColor,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  double? value;
+  double? min;
+  double? max;
+
+  /// Discrete stops, or null for a continuous slider.
+  int? divisions;
+
+  bool? enabled;
+  int? activeColor;
+  int? thumbColor;
+}
+
+@HostApi()
+abstract class SliderApi {
+  void setProperties(SliderProperties properties);
+}
+
+@FlutterApi()
+abstract class SliderEvents {
+  void onChanged(double value);
+  void onChangeStart(double value);
+  void onChangeEnd(double value);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoActivityIndicator — UIActivityIndicatorView / NSProgressIndicator
+// ---------------------------------------------------------------------------
+
+class ActivityIndicatorProperties {
+  ActivityIndicatorProperties({
+    this.theme,
+    this.animating,
+    this.radius,
+    this.defaultRadius,
+    this.color,
+  });
+
+  NativeTheme? theme;
+
+  /// Whether the spinner is turning. `CupertinoActivityIndicator.animating`
+  /// false shows a stopped spinner, which both systems can draw.
+  bool? animating;
+
+  /// The requested radius in logical pixels.
+  double? radius;
+
+  /// Upstream's default radius, sent so the native side can tell a caller who
+  /// asked for the default size from one who asked for that number, and use
+  /// the system's own metrics in the first case.
+  double? defaultRadius;
+
+  int? color;
+}
+
+@HostApi()
+abstract class ActivityIndicatorApi {
+  void setProperties(ActivityIndicatorProperties properties);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoLinearActivityIndicator — UIProgressView / NSProgressIndicator
+// ---------------------------------------------------------------------------
+
+class LinearActivityIndicatorProperties {
+  LinearActivityIndicatorProperties({
+    this.theme,
+    this.progress,
+    this.color,
+    this.trackColor,
+  });
+
+  NativeTheme? theme;
+
+  /// 0.0 to 1.0.
+  double? progress;
+
+  int? color;
+  int? trackColor;
+}
+
+@HostApi()
+abstract class LinearActivityIndicatorApi {
+  void setProperties(LinearActivityIndicatorProperties properties);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoButton — UIButton / NSButton
+// ---------------------------------------------------------------------------
+
+/// `UIButton.Configuration` styles, which `NSButton` approximates with its
+/// bezel styles.
+enum NativeButtonStyle { plain, tinted, filled }
+
+class ButtonProperties {
+  ButtonProperties({
+    this.theme,
+    this.textDirection,
+    this.title,
+    this.symbol,
+    this.symbolLeading,
+    this.symbolSpacing,
+    this.style,
+    this.alignment,
+    this.enabled,
+    this.focused,
+    this.longPressable,
+    this.fontSize,
+    this.fontWeight,
+    this.letterSpacing,
+    this.foregroundColor,
+    this.backgroundColor,
+    this.focusColor,
+    this.cornerRadius,
+    this.contentInsets,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The button's text, when its child is a `Text`.
+  String? title;
+
+  /// An SF Symbol name, when its child is a `CupertinoIcon`.
+  String? symbol;
+
+  /// Whether the symbol goes before the title rather than after it.
+  bool? symbolLeading;
+
+  /// The gap between symbol and title, in logical pixels.
+  double? symbolSpacing;
+
+  NativeButtonStyle? style;
+  NativeButtonAlignment? alignment;
+
+  bool? enabled;
+  bool? focused;
+
+  /// Whether a long press has a handler, and so whether the native control
+  /// should install a long-press recognizer at all.
+  bool? longPressable;
+
+  double? fontSize;
+  NativeFontWeight? fontWeight;
+  double? letterSpacing;
+
+  int? foregroundColor;
+  int? backgroundColor;
+  int? focusColor;
+
+  double? cornerRadius;
+  NativeEdgeInsets? contentInsets;
+}
+
+@HostApi()
+abstract class ButtonApi {
+  void setProperties(ButtonProperties properties);
+}
+
+@FlutterApi()
+abstract class ButtonEvents {
+  void onPressed();
+  void onLongPress();
+
+  // No focus event; see SwitchEvents. The focus ring a native button draws is
+  // driven by the `focused` property pushed down, not by anything it reports.
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoIcon — an SF Symbol image
+// ---------------------------------------------------------------------------
+
+/// The nine `UIImage.SymbolWeight` steps.
+enum NativeSymbolWeight {
+  ultraLight,
+  thin,
+  light,
+  regular,
+  medium,
+  semibold,
+  bold,
+  heavy,
+  black,
+}
+
+/// `UIImage.SymbolScale`.
+enum NativeSymbolScale { small, medium, large }
+
+class IconProperties {
+  IconProperties({
+    this.theme,
+    this.textDirection,
+    this.symbol,
+    this.pointSize,
+    this.color,
+    this.weight,
+    this.scale,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The SF Symbol name.
+  String? symbol;
+
+  double? pointSize;
+  int? color;
+  NativeSymbolWeight? weight;
+  NativeSymbolScale? scale;
+}
+
+@HostApi()
+abstract class IconApi {
+  void setProperties(IconProperties properties);
+}
+
+@FlutterApi()
+abstract class IconEvents {
+  /// This release has no symbol by that name, so the Dart side should fall
+  /// back to upstream's glyph rather than show an empty box.
+  void onSymbolUnavailable(String symbol);
+}
+
+// ---------------------------------------------------------------------------
+// The navigation and tab bar backdrop — UIGlassEffect / NSGlassEffectView,
+// blur underneath
+// ---------------------------------------------------------------------------
+
+/// Which system material a bar's backdrop is made of.
+enum NativeBarMaterial { ultraThin, chrome, sidebar, sheet }
+
+class BarMaterialProperties {
+  BarMaterialProperties({this.theme, this.material, this.tintColor});
+
+  NativeTheme? theme;
+  NativeBarMaterial? material;
+  int? tintColor;
+}
+
+@HostApi()
+abstract class BarMaterialApi {
+  void setProperties(BarMaterialProperties properties);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoPicker — UIPickerView, iOS only
+// ---------------------------------------------------------------------------
+
+class PickerProperties {
+  PickerProperties({
+    this.theme,
+    this.textDirection,
+    this.titles,
+    this.selectedIndex,
+    this.itemExtent,
+    this.fontSize,
+    this.fontWeight,
+    this.foregroundColor,
+    this.backgroundColor,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// One row title per child, in order.
+  List<String>? titles;
+
+  int? selectedIndex;
+  double? itemExtent;
+
+  double? fontSize;
+  NativeFontWeight? fontWeight;
+  int? foregroundColor;
+  int? backgroundColor;
+}
+
+@HostApi()
+abstract class PickerApi {
+  void setProperties(PickerProperties properties);
+}
+
+@FlutterApi()
+abstract class PickerEvents {
+  void onSelectedIndexChanged(int index);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoDatePicker and CupertinoTimerPicker — UIDatePicker / NSDatePicker
+// ---------------------------------------------------------------------------
+
+/// What the picker picks. `countDownTimer` is `CupertinoTimerPicker`, which is
+/// iOS-only: `NSDatePicker` has no countdown mode.
+enum NativeDatePickerMode { time, date, dateAndTime, countDownTimer }
+
+class DatePickerProperties {
+  DatePickerProperties({
+    this.theme,
+    this.textDirection,
+    this.mode,
+    this.initialMilliseconds,
+    this.minimumDate,
+    this.maximumDate,
+    this.minuteInterval,
+    this.backgroundColor,
+    this.locale,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  NativeDatePickerMode? mode;
+
+  /// Milliseconds since the epoch. Milliseconds rather than a `DateTime`
+  /// because the native side wants a `TimeInterval` and this is the one
+  /// representation neither platform has to parse.
+  int? initialMilliseconds;
+  int? minimumDate;
+  int? maximumDate;
+
+  int? minuteInterval;
+  int? backgroundColor;
+
+  /// An IETF BCP 47 language tag, from `Localizations.maybeLocaleOf`.
+  String? locale;
+}
+
+@HostApi()
+abstract class DatePickerApi {
+  void setProperties(DatePickerProperties properties);
+}
+
+@FlutterApi()
+abstract class DatePickerEvents {
+  /// The picker moved to this instant, in milliseconds since the epoch.
+  void onChanged(int milliseconds);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoSegmentedControl and CupertinoSlidingSegmentedControl —
+// UISegmentedControl / NSSegmentedControl
+// ---------------------------------------------------------------------------
+
+/// Which of upstream's two segmented controls this is.
+///
+/// Both are one `UISegmentedControl`; they differ in chrome, and in that the
+/// bordered one draws its own border colour.
+enum NativeSegmentedStyle { sliding, bordered }
+
+class NativeSegment {
+  NativeSegment({this.title, this.symbol, this.enabled});
+
+  /// The segment's text, when its child is a `Text`.
+  String? title;
+
+  /// An SF Symbol name, when its child is a `CupertinoIcon`.
+  String? symbol;
+
+  bool? enabled;
+}
+
+class SegmentedControlProperties {
+  SegmentedControlProperties({
+    this.theme,
+    this.textDirection,
+    this.segments,
+    this.selectedIndex,
+    this.style,
+    this.momentary,
+    this.proportionalWidth,
+    this.fontSize,
+    this.fontWeight,
+    this.thumbColor,
+    this.backgroundColor,
+    this.borderColor,
+    this.foregroundColor,
+    this.selectedForegroundColor,
+    this.disabledForegroundColor,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  List<NativeSegment>? segments;
+
+  /// The selected segment, or -1 for none. -1 rather than null because
+  /// `UISegmentedControl` spells "nothing selected" as
+  /// `noSegment`, and a null here would be indistinguishable from
+  /// "unchanged".
+  int? selectedIndex;
+
+  NativeSegmentedStyle? style;
+
+  /// Whether a segment springs back rather than staying selected.
+  bool? momentary;
+
+  /// Whether segments are sized to their content rather than evenly.
+  bool? proportionalWidth;
+
+  double? fontSize;
+  NativeFontWeight? fontWeight;
+
+  int? thumbColor;
+  int? backgroundColor;
+  int? borderColor;
+  int? foregroundColor;
+  int? selectedForegroundColor;
+  int? disabledForegroundColor;
+}
+
+@HostApi()
+abstract class SegmentedControlApi {
+  void setProperties(SegmentedControlProperties properties);
+}
+
+@FlutterApi()
+abstract class SegmentedControlEvents {
+  void onValueChanged(int index);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoTabBar — UITabBar, iOS only
+// ---------------------------------------------------------------------------
+
+class NativeTabBarItem {
+  NativeTabBarItem({this.symbol, this.selectedSymbol, this.label, this.tooltip});
+
+  /// The item's SF Symbol name.
+  String? symbol;
+
+  /// The symbol shown while this item is the current one, if it differs.
+  String? selectedSymbol;
+
+  String? label;
+  String? tooltip;
+}
+
+class TabBarProperties {
+  TabBarProperties({
+    this.theme,
+    this.textDirection,
+    this.items,
+    this.currentIndex,
+    this.iconSize,
+    this.enabled,
+    this.activeColor,
+    this.inactiveColor,
+    this.backgroundColor,
+    this.translucent,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  List<NativeTabBarItem>? items;
+  int? currentIndex;
+  double? iconSize;
+
+  /// Whether taps have a handler.
+  bool? enabled;
+
+  int? activeColor;
+  int? inactiveColor;
+  int? backgroundColor;
+
+  /// Whether the bar's own material shows through it.
+  bool? translucent;
+}
+
+@HostApi()
+abstract class TabBarApi {
+  void setProperties(TabBarProperties properties);
+}
+
+@FlutterApi()
+abstract class TabBarEvents {
+  void onTap(int index);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoTextField and CupertinoSearchTextField — UITextField /
+// NSTextField, UISearchTextField / NSSearchField
+// ---------------------------------------------------------------------------
+
+/// What the field draws around itself.
+///
+/// `system` is the platform's own border — a `UITextField` rounded rect, a
+/// bezeled `NSTextField` — and is what a field left at upstream's defaults
+/// gets. `custom` means the Dart side is supplying the border colour, width
+/// and radius and the native chrome must get out of the way. `plain` is a
+/// field with `decoration: null`.
+///
+/// `plain` rather than `none`, and the same below for
+/// [NativeTextCapitalization.off] and [NativeTextInputAction.noAction], for a
+/// Swift reason worth stating once. Every one of these fields is optional, and
+/// in Swift a `case .none` or an `== .none` against an optional enum binds to
+/// `Optional.none` — nil — and not to the enum's own `none`. The switch form
+/// at least fails to compile as non-exhaustive; the comparison form compiles
+/// and quietly asks the wrong question. There is no spelling of `none` that is
+/// safe in both languages, so the case is named something else.
+enum NativeTextFieldChrome { system, plain, custom }
+
+/// When the clear button appears, mirroring `OverlayVisibilityMode`.
+enum NativeOverlayVisibilityMode { never, editing, notEditing, always }
+
+/// The keyboard a field asks for. One case per `TextInputType` that has a
+/// `UIKeyboardType`; everything else is [text].
+enum NativeKeyboardType {
+  text,
+  number,
+  phone,
+  email,
+  url,
+  visiblePassword,
+  name,
+  streetAddress,
+}
+
+/// The return key's action, mirroring `TextInputAction`.
+enum NativeTextInputAction {
+  /// `TextInputAction.none`, renamed; see [NativeTextFieldChrome].
+  noAction,
+  unspecified,
+  done,
+  go,
+  search,
+  send,
+  next,
+  previous,
+  continueAction,
+  join,
+  route,
+  emergencyCall,
+  newline,
+}
+
+/// Mirrors `TextCapitalization`.
+///
+/// `off` is `TextCapitalization.none`, renamed; see [NativeTextFieldChrome].
+enum NativeTextCapitalization { off, words, sentences, characters }
+
+/// Mirrors `TextAlign`.
+enum NativeTextAlign { left, right, center, justify, start, end }
+
+/// The `AutofillHints` values that have a `UITextContentType`.
+///
+/// A closed set rather than a free string: a hint the system does not know is
+/// not a hint, and an enum makes that a compile error instead of a silently
+/// ignored field. `UITextField` takes one `textContentType`, not a list, so
+/// the Dart side sends the first hint that maps.
+///
+/// All thirty of them, and the count matters: these mirror the `AutofillHints`
+/// values that have a `UITextContentType`, one for one, and a missing case is
+/// a field that quietly stops autofilling rather than one that fails.
+enum NativeAutofillHint {
+  name,
+  namePrefix,
+  givenName,
+  middleName,
+  familyName,
+  nameSuffix,
+  nickname,
+  jobTitle,
+  organizationName,
+  location,
+  fullStreetAddress,
+  streetAddressLine1,
+  streetAddressLine2,
+  addressCity,
+  addressState,
+  addressCityAndState,
+  countryName,
+  postalCode,
+  telephoneNumber,
+  email,
+  url,
+  creditCardNumber,
+  username,
+  password,
+  newPassword,
+  oneTimeCode,
+  birthday,
+  birthdayDay,
+  birthdayMonth,
+  birthdayYear,
+}
+
+class TextFieldProperties {
+  TextFieldProperties({
+    this.theme,
+    this.textDirection,
+    this.text,
+    this.selectionStart,
+    this.selectionEnd,
+    this.placeholder,
+    this.searchStyle,
+    this.chrome,
+    this.enabled,
+    this.readOnly,
+    this.obscureText,
+    this.keyboardType,
+    this.textInputAction,
+    this.textCapitalization,
+    this.textAlign,
+    this.autocorrect,
+    this.enableSuggestions,
+    this.maxLength,
+    this.clearButtonMode,
+    this.keyboardAppearance,
+    this.autofillHint,
+    this.fontSize,
+    this.fontWeight,
+    this.letterSpacing,
+    this.foregroundColor,
+    this.placeholderColor,
+    this.placeholderFontSize,
+    this.cursorColor,
+    this.backgroundColor,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.contentInsets,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  String? text;
+
+  /// The selection, in UTF-16 code units. Both ends are always sent together
+  /// and are the caret position when they are equal.
+  int? selectionStart;
+  int? selectionEnd;
+
+  String? placeholder;
+
+  /// Whether this is a `CupertinoSearchTextField`, and so a
+  /// `UISearchTextField` or `NSSearchField` rather than a plain field.
+  bool? searchStyle;
+
+  NativeTextFieldChrome? chrome;
+
+  bool? enabled;
+  bool? readOnly;
+  bool? obscureText;
+
+  NativeKeyboardType? keyboardType;
+  NativeTextInputAction? textInputAction;
+  NativeTextCapitalization? textCapitalization;
+  NativeTextAlign? textAlign;
+
+  bool? autocorrect;
+  bool? enableSuggestions;
+
+  /// Null when unlimited, or when `maxLengthEnforcement` leaves enforcement to
+  /// Dart.
+  int? maxLength;
+
+  NativeOverlayVisibilityMode? clearButtonMode;
+
+  /// `UIKeyboardAppearance`, which is iOS-only.
+  NativeBrightness? keyboardAppearance;
+
+  NativeAutofillHint? autofillHint;
+
+  double? fontSize;
+  NativeFontWeight? fontWeight;
+  double? letterSpacing;
+
+  int? foregroundColor;
+  int? placeholderColor;
+  double? placeholderFontSize;
+  int? cursorColor;
+  int? backgroundColor;
+
+  int? borderColor;
+  double? borderWidth;
+  double? borderRadius;
+  NativeEdgeInsets? contentInsets;
+}
+
+@HostApi()
+abstract class TextFieldApi {
+  void setProperties(TextFieldProperties properties);
+
+  /// Makes the native field first responder.
+  void focus();
+
+  /// Gives up first responder.
+  void unfocus();
+}
+
+@FlutterApi()
+abstract class TextFieldEvents {
+  /// The field's text or selection moved.
+  void onChanged(String text, int selectionStart, int selectionEnd);
+
+  /// The return key was pressed.
+  void onSubmitted(String text);
+
+  /// The field was tapped.
+  ///
+  /// `CupertinoTextField.onTap` is reported from here rather than from a
+  /// Flutter `GestureDetector`, because the tap lands on the native field and
+  /// never reaches Flutter's gesture arena.
+  void onTap();
+
+  /// First-responder status changed.
+  ///
+  /// The one real focus event in this schema: unlike the embedded controls,
+  /// a native text field owns its own first-responder status and the keyboard
+  /// that comes with it.
+  void onFocusChange(bool focused);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoAlertDialog and CupertinoActionSheet — UIAlertController / NSAlert
+// ---------------------------------------------------------------------------
+
+/// Which of the two `UIAlertController` styles this is.
+///
+/// `NSAlert` has only one shape, so macOS distinguishes these by button
+/// layout: an alert's buttons are a row and so are reversed into AppKit's
+/// trailing-first order, while an action sheet's are a stacked list and keep
+/// the order Dart sent.
+enum NativeAlertStyle { alert, actionSheet }
+
+/// A button's role, mapping to `UIAlertAction.Style` and to the key
+/// equivalents `NSAlert` gives its buttons.
+enum NativeAlertActionStyle { normal, cancel, destructive }
+
+class NativeAlertAction {
+  NativeAlertAction({this.title, this.style, this.enabled, this.preferred});
+
+  String? title;
+  NativeAlertActionStyle? style;
+
+  /// False when the action has no handler, which both systems draw as a
+  /// disabled button.
+  bool? enabled;
+
+  /// Whether this is the action the system should promote — the default
+  /// button, bold on iOS and return-keyed on macOS.
+  ///
+  /// When no action is preferred, neither platform may promote one of its own
+  /// accord: `NSAlert` promotes its first button unless told otherwise, and
+  /// undoing that is the native side's job.
+  bool? preferred;
+}
+
+class NativeAlertRequest {
+  NativeAlertRequest({
+    this.id,
+    this.style,
+    this.title,
+    this.message,
+    this.actions,
+    this.brightness,
+  });
+
+  /// Identifies this alert for [AlertApi.dismiss]. Assigned by the Dart side,
+  /// which is the only side that knows when the widget leaves the tree.
+  int? id;
+
+  NativeAlertStyle? style;
+  String? title;
+  String? message;
+
+  /// The buttons, in the order the system should show them.
+  List<NativeAlertAction>? actions;
+
+  /// The appearance to pin the modal to, or null to leave it alone.
+  ///
+  /// Null is the normal case and the point of it: the system's own alert
+  /// follows the system's appearance, and forcing one on it because the app
+  /// did not name a brightness is the kind of invented default that makes a
+  /// native control stop looking native. Only a `CupertinoTheme` that was
+  /// given an explicit brightness sends one.
+  NativeBrightness? brightness;
+}
+
+@HostApi()
+abstract class AlertApi {
+  /// Presents the alert and completes with the index of the button the user
+  /// chose, or null if it was dismissed without one.
+  @async
+  int? present(NativeAlertRequest request);
+
+  /// Takes down the alert presented under [id], if it is still up.
+  void dismiss(int id);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoMenuAnchor — NSMenu, macOS only
+// ---------------------------------------------------------------------------
+
+class NativeMenuItem {
+  NativeMenuItem({
+    this.separator,
+    this.title,
+    this.subtitle,
+    this.symbol,
+    this.destructive,
+    this.enabled,
+  });
+
+  /// Whether this item is a separator rather than a command, in which case
+  /// every other field is ignored.
+  bool? separator;
+
+  String? title;
+  String? subtitle;
+
+  /// An SF Symbol name for the item's image.
+  String? symbol;
+
+  bool? destructive;
+  bool? enabled;
+}
+
+class NativeMenuRequest {
+  NativeMenuRequest({this.id, this.items, this.anchor, this.brightness});
+
+  /// Identifies this menu for [MenuApi.dismiss].
+  int? id;
+
+  List<NativeMenuItem>? items;
+
+  /// Where the menu hangs from, in logical pixels measured from the top-left
+  /// of the Flutter view, which is what the native side converts from.
+  NativeRect? anchor;
+
+  /// The appearance to pin the menu to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  NativeBrightness? brightness;
+}
+
+@HostApi()
+abstract class MenuApi {
+  /// Pops the menu up and completes with the index of the item the user chose,
+  /// or null if it was dismissed without one.
+  @async
+  int? show(NativeMenuRequest request);
+
+  /// Takes down the menu popped up under [id], if it is still open.
+  void dismiss(int id);
+}

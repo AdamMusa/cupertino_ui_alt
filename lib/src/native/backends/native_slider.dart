@@ -7,6 +7,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -72,39 +73,45 @@ class NativeCupertinoSlider extends StatefulWidget {
   State<NativeCupertinoSlider> createState() => _NativeCupertinoSliderState();
 }
 
-class _NativeCupertinoSliderState extends State<NativeCupertinoSlider> {
-  void _handleEvent(String event, Object? arguments) {
-    final double? value = switch (arguments) {
-      final double value => value,
-      final int value => value.toDouble(),
-      _ => null,
-    };
-    if (value == null) {
-      return;
-    }
-    switch (event) {
-      case 'onChanged':
-        widget.onChanged?.call(value);
-      case 'onChangeStart':
-        widget.onChangeStart?.call(value);
-      case 'onChangeEnd':
-        widget.onChangeEnd?.call(value);
-    }
+class _NativeCupertinoSliderState extends State<NativeCupertinoSlider>
+    implements SliderEvents {
+  NativePropertyPush<SliderProperties> _bind(String suffix) {
+    SliderEvents.setUp(this, messageChannelSuffix: suffix);
+    return SliderApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    SliderEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onChanged(double value) {
+    widget.onChanged?.call(value);
+  }
+
+  @override
+  void onChangeStart(double value) {
+    widget.onChangeStart?.call(value);
+  }
+
+  @override
+  void onChangeEnd(double value) {
+    widget.onChangeEnd?.call(value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'value': widget.value,
-      'min': widget.min,
-      'max': widget.max,
-      'divisions': widget.divisions,
-      'enabled': widget.onChanged != null,
-      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-      'activeColor': NativeCodec.encodeColor(widget.activeColor, context),
-      'thumbColor': NativeCodec.encodeColor(widget.thumbColor, context),
-    };
+    final SliderProperties properties = SliderProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      value: widget.value,
+      min: widget.min,
+      max: widget.max,
+      divisions: widget.divisions,
+      enabled: widget.onChanged != null,
+      activeColor: NativeCodec.encodeColor(widget.activeColor, context),
+      thumbColor: NativeCodec.encodeColor(widget.thumbColor, context),
+    );
 
     // Mirrors _RenderCupertinoSlider's layout: the slider takes all the width
     // it is offered, and falls back to its preferred width when width is
@@ -119,10 +126,11 @@ class _NativeCupertinoSliderState extends State<NativeCupertinoSlider> {
             slider: true,
             enabled: widget.onChanged != null,
             value: widget.value.toStringAsFixed(1),
-            child: NativeControlView(
+            child: NativeControlView<SliderProperties>(
               control: CupertinoNativeControl.slider,
               properties: properties,
-              onEvent: _handleEvent,
+              bind: _bind,
+              unbind: _unbind,
             ),
           ),
         );

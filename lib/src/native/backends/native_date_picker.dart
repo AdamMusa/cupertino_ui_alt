@@ -7,6 +7,12 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../generated/cupertino_native.g.dart';
+// The schema has a NativeDatePickerMode of its own, which is the wire form of
+// the enum declared below, and both names are needed in this file. The
+// declaration in this library wins the unprefixed name, so the generated one
+// is reached through a prefix.
+import '../generated/cupertino_native.g.dart' as wire show NativeDatePickerMode;
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
@@ -166,7 +172,8 @@ class NativeCupertinoDatePicker extends StatefulWidget {
   State<NativeCupertinoDatePicker> createState() => _NativeCupertinoDatePickerState();
 }
 
-class _NativeCupertinoDatePickerState extends State<NativeCupertinoDatePicker> {
+class _NativeCupertinoDatePickerState extends State<NativeCupertinoDatePicker>
+    implements DatePickerEvents {
   /// The initial value, captured once.
   ///
   /// Read lazily and never again, so a rebuild carrying a different
@@ -174,43 +181,58 @@ class _NativeCupertinoDatePickerState extends State<NativeCupertinoDatePicker> {
   /// That matches upstream, whose own state also reads it once.
   late final int _initialMillis = widget.initialMilliseconds;
 
-  void _handleEvent(String event, Object? arguments) {
-    if (event != 'onChanged') {
-      return;
-    }
-    final int? millis = switch (arguments) {
-      final int value => value,
-      final double value => value.round(),
-      _ => null,
+  NativePropertyPush<DatePickerProperties> _bind(String suffix) {
+    DatePickerEvents.setUp(this, messageChannelSuffix: suffix);
+    return DatePickerApi(messageChannelSuffix: suffix).setProperties;
+  }
+
+  void _unbind(String suffix) {
+    DatePickerEvents.setUp(null, messageChannelSuffix: suffix);
+  }
+
+  @override
+  void onChanged(int milliseconds) {
+    widget.onMillisecondsChanged(milliseconds);
+  }
+
+  /// The wire form of [NativeCupertinoDatePicker.mode].
+  ///
+  /// Mapped case by case rather than by name: the two enums happen to spell
+  /// their four modes the same way today, and a `switch` is what makes a mode
+  /// added to either one a compile error instead of a picker that silently
+  /// shows a date and a time.
+  static wire.NativeDatePickerMode _mode(NativeDatePickerMode mode) {
+    return switch (mode) {
+      NativeDatePickerMode.time => wire.NativeDatePickerMode.time,
+      NativeDatePickerMode.date => wire.NativeDatePickerMode.date,
+      NativeDatePickerMode.dateAndTime => wire.NativeDatePickerMode.dateAndTime,
+      NativeDatePickerMode.countDownTimer => wire.NativeDatePickerMode.countDownTimer,
     };
-    if (millis == null) {
-      return;
-    }
-    widget.onMillisecondsChanged(millis);
   }
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, Object?> properties = <String, Object?>{
-      ...NativeCodec.themeProperties(context),
-      'mode': widget.mode.name,
-      'initialMilliseconds': _initialMillis,
-      'minimumDate': widget.minimumDate?.millisecondsSinceEpoch,
-      'maximumDate': widget.maximumDate?.millisecondsSinceEpoch,
-      'minuteInterval': widget.minuteInterval,
-      'backgroundColor': NativeCodec.encodeColor(widget.backgroundColor, context),
-      'locale': Localizations.maybeLocaleOf(context)?.toLanguageTag(),
-      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
-    };
+    final DatePickerProperties properties = DatePickerProperties(
+      theme: NativeCodec.theme(context),
+      textDirection: NativeCodec.textDirection(Directionality.of(context)),
+      mode: _mode(widget.mode),
+      initialMilliseconds: _initialMillis,
+      minimumDate: widget.minimumDate?.millisecondsSinceEpoch,
+      maximumDate: widget.maximumDate?.millisecondsSinceEpoch,
+      minuteInterval: widget.minuteInterval,
+      backgroundColor: NativeCodec.encodeColor(widget.backgroundColor, context),
+      locale: Localizations.maybeLocaleOf(context)?.toLanguageTag(),
+    );
 
     // No SizedBox: upstream's picker fills the box it is given, and so does
     // UIDatePicker in its wheels style.
-    return NativeControlView(
+    return NativeControlView<DatePickerProperties>(
       control: widget.mode == NativeDatePickerMode.countDownTimer
           ? CupertinoNativeControl.timerPicker
           : CupertinoNativeControl.datePicker,
       properties: properties,
-      onEvent: _handleEvent,
+      bind: _bind,
+      unbind: _unbind,
     );
   }
 }

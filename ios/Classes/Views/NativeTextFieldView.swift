@@ -14,15 +14,35 @@ import UIKit
 ///
 /// Two guards matter. Setting `text` to the value the field already holds
 /// resets the caret to the end, so every write is compared first — that is
-/// what makes the round trip through the Dart controller invisible. And the
-/// character limit is enforced here rather than in Dart, because
-/// `shouldChangeCharactersIn` has to answer synchronously.
-class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
+/// what makes the round trip through the Dart controller invisible, and it
+/// matters more now that the whole struct arrives on every push, this field's
+/// own keystrokes echoed back included. And the character limit is enforced
+/// here rather than in Dart, because `shouldChangeCharactersIn` has to answer
+/// synchronously.
+class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, TextFieldApi,
+  UITextFieldDelegate
+{
   /// The field. A subclass overrides this to return a `UISearchTextField`.
   lazy var field: UITextField = makeField()
 
   /// Creates the concrete field. Overridden by the search variant.
   func makeField() -> UITextField { PaddedTextField() }
+
+  /// Sends this field's events to the Dart widget that owns it.
+  private lazy var events = TextFieldEvents(
+    binaryMessenger: messenger,
+    messageChannelSuffix: channelSuffix
+  )
+
+  /// The character limit, from the last applied struct.
+  ///
+  /// Held here because `shouldChangeCharactersIn` is asked the moment the user
+  /// types, which is not the moment the properties arrived.
+  private var maxLength: Int?
+
+  /// Whether the field refuses the keyboard, from the last applied struct.
+  /// Held for the same reason: `textFieldShouldBeginEditing` is asked on a tap.
+  private var isReadOnly = false
 
   override func build() {
     field.delegate = self
@@ -39,153 +59,127 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
     container.install(field, fill: .width)
   }
 
-  override func apply(properties: [String: Any]) {
-    if properties.keys.contains("fontSize") || properties.keys.contains("fontWeight")
-      || properties.keys.contains("letterSpacing") || properties.keys.contains("foregroundColor")
-      || properties.keys.contains("text")
-    {
-      applyText()
-    }
-    if properties.keys.contains("selectionStart") || properties.keys.contains("selectionEnd")
-      || properties.keys.contains("text")
-    {
-      applySelection()
-    }
-    if properties.keys.contains("placeholder") || properties.keys.contains("placeholderColor")
-      || properties.keys.contains("placeholderFontSize")
-    {
-      applyPlaceholder()
-    }
-    if let enabled = properties.bool("enabled") {
+  override func register() {
+    TextFieldApiSetup.setUp(
+      binaryMessenger: messenger, api: self, messageChannelSuffix: channelSuffix)
+  }
+
+  override func unregister() {
+    TextFieldApiSetup.setUp(
+      binaryMessenger: messenger, api: nil, messageChannelSuffix: channelSuffix)
+  }
+
+  func setProperties(properties: TextFieldProperties) throws {
+    apply(properties)
+  }
+
+  override func apply(_ properties: TextFieldProperties) {
+    maxLength = properties.maxLength.map(Int.init)
+    isReadOnly = properties.readOnly ?? false
+    applyText(properties)
+    applySelection(properties)
+    applyPlaceholder(properties)
+    if let enabled = properties.enabled {
       field.isEnabled = enabled
     }
-    if properties.keys.contains("obscureText") {
-      field.isSecureTextEntry = properties.bool("obscureText") ?? false
+    field.isSecureTextEntry = properties.obscureText ?? false
+    field.keyboardType = Self.keyboardType(properties.keyboardType)
+    field.returnKeyType = Self.returnKeyType(properties.textInputAction)
+    field.autocapitalizationType = Self.capitalization(properties.textCapitalization)
+    let autocorrect = properties.autocorrect ?? true
+    field.autocorrectionType = autocorrect ? .yes : .no
+    field.spellCheckingType = autocorrect ? .yes : .no
+    if #available(iOS 17.0, *) {
+      field.inlinePredictionType = (properties.enableSuggestions ?? true) ? .yes : .no
     }
-    if properties.keys.contains("keyboardType") {
-      field.keyboardType = Self.keyboardType(properties.string("keyboardType"))
-    }
-    if properties.keys.contains("textInputAction") {
-      field.returnKeyType = Self.returnKeyType(properties.string("textInputAction"))
-    }
-    if properties.keys.contains("textCapitalization") {
-      field.autocapitalizationType = Self.capitalization(properties.string("textCapitalization"))
-    }
-    if properties.keys.contains("autocorrect") {
-      field.autocorrectionType = (properties.bool("autocorrect") ?? true) ? .yes : .no
-      field.spellCheckingType = (properties.bool("autocorrect") ?? true) ? .yes : .no
-    }
-    if properties.keys.contains("enableSuggestions") {
-      if #available(iOS 17.0, *) {
-        field.inlinePredictionType =
-          (properties.bool("enableSuggestions") ?? true) ? .yes : .no
-      }
-    }
-    if properties.keys.contains("textAlign") {
-      field.textAlignment = Self.alignment(properties.string("textAlign"))
-    }
-    if properties.keys.contains("textDirection") {
-      field.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
-        properties["textDirection"])
-    }
-    if properties.keys.contains("clearButtonMode") {
-      field.clearButtonMode = Self.clearButtonMode(properties.int("clearButtonMode"))
-    }
-    if properties.keys.contains("keyboardAppearance") {
-      field.keyboardAppearance =
-        properties.string("keyboardAppearance") == "dark" ? .dark : .default
-    }
-    if properties.keys.contains("autofillHint") {
-      field.textContentType = Self.contentType(properties.string("autofillHint"))
-    }
-    if properties.keys.contains("cursorColor") {
-      field.tintColor = properties.color("cursorColor")
-    }
-    if properties.keys.contains("chrome") || properties.keys.contains("backgroundColor")
-      || properties.keys.contains("borderColor") || properties.keys.contains("borderWidth")
-      || properties.keys.contains("borderRadius")
-    {
-      applyDecoration()
-    }
-    if properties.keys.contains("contentInsets") || properties.keys.contains("chrome") {
-      (field as? PaddedTextField)?.contentInsets = contentInsets
-      field.setNeedsLayout()
-    }
-    if properties.keys.contains("brightness") {
-      container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
-        properties["brightness"])
+    field.textAlignment = Self.alignment(properties.textAlign)
+    field.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
+      properties.textDirection)
+    field.clearButtonMode = Self.clearButtonMode(properties.clearButtonMode)
+    // Only dark is forced: `.default` follows the system already, which is
+    // what a light keyboard is on a light system.
+    field.keyboardAppearance = properties.keyboardAppearance == .dark ? .dark : .default
+    field.textContentType = Self.contentType(properties.autofillHint)
+    field.tintColor = ColorCodec.color(properties.cursorColor)
+    applyDecoration(properties)
+    (field as? PaddedTextField)?.contentInsets = contentInsets(properties)
+    field.setNeedsLayout()
+    container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
+      properties.theme?.brightness)
+  }
+
+  // MARK: - TextFieldApi
+
+  func focus() throws {
+    // Only ask when it is not already the first responder: asking again
+    // dismisses and re-raises the keyboard, which flickers.
+    if !field.isFirstResponder {
+      field.becomeFirstResponder()
     }
   }
 
-  override func handle(method: String, arguments: Any?) -> Any?? {
-    switch method {
-    case "focus":
-      // Only ask when it is not already the first responder: asking again
-      // dismisses and re-raises the keyboard, which flickers.
-      if !field.isFirstResponder {
-        field.becomeFirstResponder()
-      }
-      return .some(nil)
-    case "unfocus":
-      if field.isFirstResponder {
-        field.resignFirstResponder()
-      }
-      return .some(nil)
-    default:
-      return nil
+  func unfocus() throws {
+    if field.isFirstResponder {
+      field.resignFirstResponder()
     }
   }
 
   // MARK: - Appearance
 
-  private var font: UIFont {
+  private func font(_ properties: TextFieldProperties) -> UIFont {
     UIFont.systemFont(
-      ofSize: properties.double("fontSize") ?? UIFont.systemFontSize,
-      weight: SymbolCodec.fontWeight(properties["fontWeight"])
+      ofSize: properties.fontSize ?? UIFont.systemFontSize,
+      weight: SymbolCodec.fontWeight(properties.fontWeight)
     )
   }
 
-  private var contentInsets: UIEdgeInsets {
+  private func contentInsets(_ properties: TextFieldProperties) -> UIEdgeInsets {
     // .roundedRect insets its own text, so Flutter's padding on top of that
     // would be applied twice. The Flutter box keeps the padding either way —
     // it is what the platform view was sized to — and the border style decides
     // where the text sits inside it.
-    switch properties.string("chrome") {
-    case "custom", "none":
+    // A null chrome is the system one: null means the Dart widget named no
+    // value, and the system border is what a field left alone wears.
+    switch properties.chrome ?? .system {
+    case .custom, .plain:
       break
-    default:
+    case .system:
       return .zero
     }
-    guard let insets = properties["contentInsets"] as? [NSNumber], insets.count == 4 else {
+    guard let insets = properties.contentInsets else {
       return .zero
     }
-    return UIEdgeInsets(
-      top: CGFloat(insets[1].doubleValue),
-      left: CGFloat(insets[0].doubleValue),
-      bottom: CGFloat(insets[3].doubleValue),
-      right: CGFloat(insets[2].doubleValue)
-    )
+    return insets.uiEdgeInsets
   }
 
-  private func applyText() {
-    field.font = font
-    field.textColor = properties.color("foregroundColor")
-    if let kern = properties.double("letterSpacing") {
+  private func applyText(_ properties: TextFieldProperties) {
+    field.font = font(properties)
+    field.textColor = ColorCodec.color(properties.foregroundColor)
+    if let kern = properties.letterSpacing {
       field.defaultTextAttributes[.kern] = kern as NSNumber
     }
-    let text = properties.string("text") ?? ""
+    let text = properties.text ?? ""
     // The caret jumps to the end whenever `text` is assigned, so an assignment
-    // that would change nothing is skipped. This is what lets every keystroke
-    // travel to the Dart controller and back without the caret moving.
+    // that would change nothing is skipped. The comparison is against the text
+    // the field holds, not against whether this push carried a new value:
+    // every keystroke's echo arrives as a whole struct. This is what lets a
+    // keystroke travel to the Dart controller and back without the caret
+    // moving.
     guard field.text != text else { return }
     field.text = text
   }
 
-  private func applySelection() {
+  /// Puts the caret and selection where the Dart side says they are.
+  ///
+  /// Only while the field is editing, and only when the range differs from the
+  /// one the field already has: the selection arrives with every push,
+  /// including the echo of the user's own typing, and reassigning it would
+  /// fight the field's own insertion point.
+  private func applySelection(_ properties: TextFieldProperties) {
     guard field.isFirstResponder else { return }
     let text = field.text ?? ""
-    let start = properties.int("selectionStart") ?? text.count
-    let end = properties.int("selectionEnd") ?? start
+    let start = properties.selectionStart.map(Int.init) ?? text.count
+    let end = properties.selectionEnd.map(Int.init) ?? start
     guard let from = field.position(from: field.beginningOfDocument, offset: start),
       let to = field.position(from: field.beginningOfDocument, offset: end),
       let range = field.textRange(from: from, to: to)
@@ -194,17 +188,16 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
     field.selectedTextRange = range
   }
 
-  private func applyPlaceholder() {
-    guard let placeholder = properties.string("placeholder") else {
+  private func applyPlaceholder(_ properties: TextFieldProperties) {
+    guard let placeholder = properties.placeholder else {
       field.attributedPlaceholder = nil
       return
     }
     var attributes: [NSAttributedString.Key: Any] = [
       .font: UIFont.systemFont(
-        ofSize: properties.double("placeholderFontSize") ?? properties.double("fontSize")
-          ?? UIFont.systemFontSize)
+        ofSize: properties.placeholderFontSize ?? properties.fontSize ?? UIFont.systemFontSize)
     ]
-    if let color = properties.color("placeholderColor") {
+    if let color = ColorCodec.color(properties.placeholderColor) {
       attributes[.foregroundColor] = color
     }
     field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: attributes)
@@ -223,7 +216,7 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
   /// `custom` is for a caller who passed a decoration of their own. They asked
   /// for that box specifically, so the system border is turned off and theirs
   /// is drawn on the layer.
-  private func applyDecoration() {
+  private func applyDecoration(_ properties: TextFieldProperties) {
     // A UISearchTextField draws its own background whatever the widget was
     // handed: it has no way to be told otherwise, and it is what makes it read
     // as a search field rather than as a box with a magnifier in it.
@@ -231,26 +224,26 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
       field.borderStyle = .roundedRect
       return
     }
-    switch properties.string("chrome") {
-    case "custom":
+    switch properties.chrome ?? .system {
+    case .custom:
       field.borderStyle = .none
-      field.backgroundColor = properties.color("backgroundColor")
+      field.backgroundColor = ColorCodec.color(properties.backgroundColor)
       field.layer.cornerCurve = .continuous
-      field.layer.cornerRadius = CGFloat(properties.double("borderRadius") ?? 0)
+      field.layer.cornerRadius = CGFloat(properties.borderRadius ?? 0)
       field.layer.borderWidth = Self.borderWidth(
-        properties.double("borderWidth"),
-        hasColor: properties.color("borderColor") != nil,
+        properties.borderWidth,
+        hasColor: properties.borderColor != nil,
         scale: field.window?.screen.scale ?? UIScreen.main.scale
       )
-      field.layer.borderColor = properties.color("borderColor")?.cgColor
+      field.layer.borderColor = ColorCodec.color(properties.borderColor)?.cgColor
       field.clipsToBounds = field.layer.cornerRadius > 0
-    case "none":
+    case .plain:
       field.borderStyle = .none
       field.backgroundColor = nil
       field.layer.borderWidth = 0
       field.layer.cornerRadius = 0
       field.clipsToBounds = false
-    default:
+    case .system:
       field.borderStyle = .roundedRect
       field.backgroundColor = nil
       field.layer.borderWidth = 0
@@ -278,15 +271,18 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
   }
 
   @objc private func handleEditingDidBegin() {
-    send("onFocusChange", true)
+    events.onFocusChange(focused: true) { _ in }
   }
 
   @objc private func handleEditingDidEnd() {
-    send("onFocusChange", false)
+    events.onFocusChange(focused: false) { _ in }
   }
 
   @objc private func handleTap() {
-    send("onTap")
+    // The tap lands on the native field, so it never reaches Flutter's
+    // gesture arena and a GestureDetector around the platform view would not
+    // see it. This is the only way CupertinoTextField.onTap can fire here.
+    events.onTap { _ in }
   }
 
   /// Sends the text and the caret up to the Dart controller.
@@ -298,10 +294,11 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
       start = field.offset(from: field.beginningOfDocument, to: range.start)
       end = field.offset(from: field.beginningOfDocument, to: range.end)
     }
-    send(
-      "onChanged",
-      ["text": text, "selectionStart": start, "selectionEnd": end] as [String: Any]
-    )
+    events.onChanged(
+      text: text,
+      selectionStart: Int64(start),
+      selectionEnd: Int64(end)
+    ) { _ in }
   }
 
   // MARK: - UITextFieldDelegate
@@ -311,7 +308,7 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
     shouldChangeCharactersIn range: NSRange,
     replacementString string: String
   ) -> Bool {
-    guard let limit = properties.int("maxLength"), limit > 0 else { return true }
+    guard let limit = maxLength, limit > 0 else { return true }
     // Enforced here rather than by a Dart formatter: UIKit needs the answer
     // now, and a formatter that ran a frame later would show the over-long
     // text first. Counted in characters, the same unit
@@ -339,14 +336,14 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
   }
 
   func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-    send("onSubmitted", textField.text ?? "")
+    events.onSubmitted(text: textField.text ?? "") { _ in }
     return true
   }
 
   func textFieldShouldBeginEditing(_ textField: UITextField) -> Bool {
     // readOnly keeps the text selectable and the field focusable — which is
     // what CupertinoTextField.readOnly means — but refuses the keyboard.
-    !(properties.bool("readOnly") ?? false)
+    !isReadOnly
   }
 
   func textFieldDidChangeSelection(_ textField: UITextField) {
@@ -355,103 +352,116 @@ class NativeTextFieldView: NativeControlPlatformView, UITextFieldDelegate {
 
   // MARK: - Codecs
 
-  static func keyboardType(_ raw: String?) -> UIKeyboardType {
-    switch raw {
-    case "number": return .decimalPad
-    case "phone": return .phonePad
-    case "email": return .emailAddress
-    case "url": return .URL
-    case "visiblePassword": return .asciiCapable
-    default: return .default
+  static func keyboardType(_ value: NativeKeyboardType?) -> UIKeyboardType {
+    switch value {
+    case .number: return .decimalPad
+    case .phone: return .phonePad
+    case .email: return .emailAddress
+    case .url: return .URL
+    case .visiblePassword: return .asciiCapable
+    // A name or a street address asks for no keyboard of its own: what the
+    // system does with those is a textContentType's business, and the autofill
+    // hint carries that.
+    case .text, .name, .streetAddress, nil: return .default
     }
   }
 
-  static func returnKeyType(_ raw: String?) -> UIReturnKeyType {
-    switch raw {
-    case "go": return .go
-    case "search": return .search
-    case "send": return .send
-    case "next": return .next
-    case "done": return .done
-    case "continueAction": return .continue
-    case "join": return .join
-    case "route": return .route
-    case "emergencyCall": return .emergencyCall
-    default: return .default
+  static func returnKeyType(_ value: NativeTextInputAction?) -> UIReturnKeyType {
+    guard let value else { return .default }
+    switch value {
+    case .go: return .go
+    case .search: return .search
+    case .send: return .send
+    case .next: return .next
+    case .done: return .done
+    case .continueAction: return .continue
+    case .join: return .join
+    case .route: return .route
+    case .emergencyCall: return .emergencyCall
+    // UIReturnKeyType has no counterpart for the rest: `previous` and
+    // `newline` are Flutter's own, and noAction and unspecified are the absence
+    // of a request, which is what `.default` is.
+    case .noAction, .unspecified, .previous, .newline: return .default
     }
   }
 
-  static func capitalization(_ raw: String?) -> UITextAutocapitalizationType {
-    switch raw {
-    case "words": return .words
-    case "sentences": return .sentences
-    case "characters": return .allCharacters
-    default: return .none
+  static func capitalization(_ value: NativeTextCapitalization?) -> UITextAutocapitalizationType {
+    guard let value else { return .none }
+    switch value {
+    case .words: return .words
+    case .sentences: return .sentences
+    case .characters: return .allCharacters
+    case .off: return .none
     }
   }
 
-  static func alignment(_ raw: String?) -> NSTextAlignment {
-    switch raw {
-    case "center": return .center
-    case "right": return .right
-    case "end": return .natural
-    case "left": return .left
-    case "justify": return .justified
-    default: return .natural
+  static func alignment(_ value: NativeTextAlign?) -> NSTextAlignment {
+    switch value {
+    case .center: return .center
+    case .right: return .right
+    case .left: return .left
+    case .justify: return .justified
+    // start and end are resolved against the reading direction, which is what
+    // .natural does; the field has already been given Flutter's own direction.
+    case .start, .end, nil: return .natural
     }
   }
 
-  static func clearButtonMode(_ raw: Int?) -> UITextField.ViewMode {
-    // Matches OverlayVisibilityMode's declaration order.
-    switch raw {
-    case 1: return .whileEditing
-    case 2: return .unlessEditing
-    case 3: return .always
-    default: return .never
+  static func clearButtonMode(_ value: NativeOverlayVisibilityMode?) -> UITextField.ViewMode {
+    switch value {
+    case .editing: return .whileEditing
+    case .notEditing: return .unlessEditing
+    case .always: return .always
+    case .never, nil: return .never
     }
   }
 
-  static func contentType(_ raw: String?) -> UITextContentType? {
-    switch raw {
-    case "name": return .name
-    case "namePrefix": return .namePrefix
-    case "givenName": return .givenName
-    case "middleName": return .middleName
-    case "familyName": return .familyName
-    case "nameSuffix": return .nameSuffix
-    case "nickname": return .nickname
-    case "jobTitle": return .jobTitle
-    case "organizationName": return .organizationName
-    case "location": return .location
-    case "fullStreetAddress": return .fullStreetAddress
-    case "streetAddressLine1": return .streetAddressLine1
-    case "streetAddressLine2": return .streetAddressLine2
-    case "addressCity": return .addressCity
-    case "addressState": return .addressState
-    case "addressCityAndState": return .addressCityAndState
-    case "countryName": return .countryName
-    case "postalCode": return .postalCode
-    case "telephoneNumber": return .telephoneNumber
-    case "email": return .emailAddress
-    case "url": return .URL
-    case "creditCardNumber": return .creditCardNumber
-    case "username": return .username
-    case "password": return .password
-    case "newPassword": return .newPassword
-    case "oneTimeCode": return .oneTimeCode
-    case "birthday":
+  /// The `UITextContentType` for the one hint the Dart side picked.
+  ///
+  /// `NativeAutofillHint` is a closed set, so this switch is exhaustive and a
+  /// case added to the schema stops this file compiling until it is handled
+  /// here.
+  static func contentType(_ value: NativeAutofillHint?) -> UITextContentType? {
+    switch value {
+    case .name: return .name
+    case .namePrefix: return .namePrefix
+    case .givenName: return .givenName
+    case .middleName: return .middleName
+    case .familyName: return .familyName
+    case .nameSuffix: return .nameSuffix
+    case .nickname: return .nickname
+    case .jobTitle: return .jobTitle
+    case .organizationName: return .organizationName
+    case .location: return .location
+    case .fullStreetAddress: return .fullStreetAddress
+    case .streetAddressLine1: return .streetAddressLine1
+    case .streetAddressLine2: return .streetAddressLine2
+    case .addressCity: return .addressCity
+    case .addressState: return .addressState
+    case .addressCityAndState: return .addressCityAndState
+    case .countryName: return .countryName
+    case .postalCode: return .postalCode
+    case .telephoneNumber: return .telephoneNumber
+    case .email: return .emailAddress
+    case .url: return .URL
+    case .creditCardNumber: return .creditCardNumber
+    case .username: return .username
+    case .password: return .password
+    case .newPassword: return .newPassword
+    case .oneTimeCode: return .oneTimeCode
+    case .birthday:
       if #available(iOS 17.0, *) { return .birthdate }
       return nil
-    case "birthdayDay":
+    case .birthdayDay:
       if #available(iOS 17.0, *) { return .birthdateDay }
       return nil
-    case "birthdayMonth":
+    case .birthdayMonth:
       if #available(iOS 17.0, *) { return .birthdateMonth }
       return nil
-    case "birthdayYear":
+    case .birthdayYear:
       if #available(iOS 17.0, *) { return .birthdateYear }
       return nil
-    default: return nil
+    case nil: return nil
     }
   }
 }

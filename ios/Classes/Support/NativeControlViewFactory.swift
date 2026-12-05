@@ -8,16 +8,17 @@ import UIKit
 /// Creates platform views of one concrete `NativeControlPlatformView` subclass.
 ///
 /// One factory instance is registered per view type, so the type the factory
-/// builds is fixed at registration and there is no runtime switch on view type.
+/// builds is fixed at registration: there is no runtime switch on view type,
+/// and `createArgsCodec()` returning the generated Pigeon codec means the
+/// creation parameters arrive already decoded into that type's properties
+/// struct.
 final class NativeControlViewFactory<View: NativeControlPlatformView>: NSObject,
   FlutterPlatformViewFactory
 {
   private let messenger: FlutterBinaryMessenger
-  private let viewType: String
 
-  init(messenger: FlutterBinaryMessenger, viewType: String) {
+  init(messenger: FlutterBinaryMessenger) {
     self.messenger = messenger
-    self.viewType = viewType
     super.init()
   }
 
@@ -26,20 +27,15 @@ final class NativeControlViewFactory<View: NativeControlPlatformView>: NSObject,
     viewIdentifier viewId: Int64,
     arguments args: Any?
   ) -> FlutterPlatformView {
-    let view = View(
-      viewId: viewId,
-      arguments: args,
-      messenger: messenger,
-      viewType: viewType
-    )
+    let view = View(viewId: viewId, messenger: messenger)
     view.container.frame = frame
     // Deferred until the subclass is fully constructed, so build() can safely
     // touch the subclass's own stored properties.
-    view.applyInitialProperties()
+    view.start(creationArguments: args)
     return view
   }
 
   func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
-    FlutterStandardMessageCodec.sharedInstance()
+    CupertinoNativePigeonCodec.shared
   }
 }

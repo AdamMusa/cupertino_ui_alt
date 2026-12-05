@@ -7,10 +7,10 @@ library;
 
 import 'dart:io' show Platform;
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'generated/cupertino_native.g.dart';
 import 'native_backend.dart';
 import 'native_codec.dart';
 
@@ -59,22 +59,22 @@ class CupertinoNativeMenuItem {
   /// Whether this is a separator rather than a row.
   final bool isSeparator;
 
-  /// This row as the native side reads it.
-  Map<String, Object?> toMap() {
-    return <String, Object?>{
-      'separator': isSeparator,
-      'title': title,
-      'subtitle': subtitle,
-      'symbol': symbol,
-      'destructive': destructive,
-      'enabled': enabled && (onPressed != null || isSeparator),
-    };
+  /// This row as the native side reads it. The callback does not travel.
+  NativeMenuItem toNative() {
+    return NativeMenuItem(
+      separator: isSeparator,
+      title: title,
+      subtitle: subtitle,
+      symbol: symbol,
+      destructive: destructive,
+      enabled: enabled && (onPressed != null || isSeparator),
+    );
   }
 }
 
 /// Pops up native menus and routes the choice back to Dart.
 abstract final class CupertinoNativeMenuChannel {
-  static const MethodChannel _channel = MethodChannel('cupertino_ui_alt/menu');
+  static final MenuApi _api = MenuApi();
 
   /// Pops a menu up at [anchorRect] and completes with the index of the row
   /// chosen, or null if the menu was dismissed without one.
@@ -85,32 +85,33 @@ abstract final class CupertinoNativeMenuChannel {
     required int id,
     required List<CupertinoNativeMenuItem> items,
     required Rect anchorRect,
-  /// The appearance the system modal is pinned to, or null to leave it alone.
-  ///
-  /// Null is the normal case and the point of it: the system's own alert
-  /// follows the system's appearance, and forcing one on it because the app
-  /// did not name a brightness is the kind of invented default that makes a
-  /// native control stop looking native. Only a `CupertinoTheme` that was
-  /// given an explicit brightness sends one.
+
+    /// The appearance the system modal is pinned to, or null to leave it alone.
+    ///
+    /// Null is the normal case and the point of it: the system's own alert
+    /// follows the system's appearance, and forcing one on it because the app
+    /// did not name a brightness is the kind of invented default that makes a
+    /// native control stop looking native. Only a `CupertinoTheme` that was
+    /// given an explicit brightness sends one.
     Brightness? brightness,
   }) {
-    return _channel.invokeMethod<int>('show', <String, Object?>{
-      'id': id,
-      'items': items.map((CupertinoNativeMenuItem i) => i.toMap()).toList(growable: false),
-      'anchor': <double>[
-        anchorRect.left,
-        anchorRect.top,
-        anchorRect.width,
-        anchorRect.height,
-      ],
-      if (brightness != null) 'brightness': NativeCodec.encodeBrightness(brightness),
-    });
+    return _api.show(
+      NativeMenuRequest(
+        id: id,
+        items: items.map((CupertinoNativeMenuItem i) => i.toNative()).toList(growable: false),
+        anchor: NativeRect(
+          x: anchorRect.left,
+          y: anchorRect.top,
+          width: anchorRect.width,
+          height: anchorRect.height,
+        ),
+        brightness: brightness == null ? null : NativeCodec.brightness(brightness),
+      ),
+    );
   }
 
   /// Takes down the menu popped up under [id], if it is still open.
-  static Future<void> dismiss(int id) {
-    return _channel.invokeMethod<void>('dismiss', <String, Object?>{'id': id});
-  }
+  static Future<void> dismiss(int id) => _api.dismiss(id);
 }
 
 /// Pops [items] up as a real `NSMenu` for as long as it is in the tree, and
