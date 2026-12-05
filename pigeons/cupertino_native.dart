@@ -1847,6 +1847,8 @@ class TextFieldProperties {
     this.textAlign,
     this.autocorrect,
     this.enableSuggestions,
+    this.smartDashes,
+    this.smartQuotes,
     this.maxLength,
     this.clearButtonMode,
     this.keyboardAppearance,
@@ -1894,6 +1896,34 @@ class TextFieldProperties {
 
   bool? autocorrect;
   bool? enableSuggestions;
+
+  /// Whether the system turns straight quotes into curly ones, and "--" into
+  /// a dash.
+  ///
+  /// Carried rather than defaulted, for the same reason as
+  /// [TextViewProperties.smartDashes]: upstream decides it, and both default
+  /// to **enabled** unless `obscureText` is on.
+  ///
+  /// The two platforms need this for opposite reasons, measured rather than
+  /// assumed:
+  ///
+  ///  * on iOS, `UITextField.smartQuotesType` and `smartDashesType` both
+  ///    default to `.default` (raw value 0), which leaves the decision to the
+  ///    keyboard and is usually "on". So the common case already agreed with
+  ///    upstream and only an explicit `disabled` was being dropped.
+  ///  * on macOS the properties are not on `NSTextField` at all -- it does not
+  ///    respond to `isAutomaticQuoteSubstitutionEnabled`. Substitution belongs
+  ///    to the window's **field editor**, the `NSTextView` that
+  ///    `currentEditor()` returns while the field is being edited, and there
+  ///    both default to **false**. So the macOS field was doing no
+  ///    substitution at all, and disagreed with upstream's default as well as
+  ///    with an explicit one.
+  ///
+  /// One consequence of where the macOS properties live: a window has a
+  /// single field editor, shared by every field in it, so this has to be set
+  /// each time the field begins editing rather than once when it is built.
+  bool? smartDashes;
+  bool? smartQuotes;
 
   /// Null when unlimited, or when `maxLengthEnforcement` leaves enforcement to
   /// Dart.

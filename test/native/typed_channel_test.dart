@@ -477,7 +477,7 @@ void main() {
       );
     });
 
-    test('TextFieldProperties, all thirty-three fields', () {
+    test('TextFieldProperties, all thirty-five fields', () {
       expectSurvives(
         TextFieldProperties(
           theme: NativeTheme(brightness: NativeBrightness.light, textScaleFactor: 1.0),
@@ -497,6 +497,8 @@ void main() {
           textAlign: NativeTextAlign.start,
           autocorrect: true,
           enableSuggestions: true,
+          smartDashes: true,
+          smartQuotes: false,
           maxLength: 64,
           clearButtonMode: NativeOverlayVisibilityMode.editing,
           keyboardAppearance: NativeBrightness.dark,
@@ -514,7 +516,7 @@ void main() {
           borderRadius: 8.0,
           contentInsets: NativeEdgeInsets(left: 7.0, top: 6.0, right: 7.0, bottom: 6.0),
         ),
-        fieldCount: 33,
+        fieldCount: 35,
       );
     });
   });
@@ -625,7 +627,7 @@ void main() {
       expectSurvives(SegmentedControlProperties(), fieldCount: 15);
       expectSurvives(NativeTabBarItem(), fieldCount: 4);
       expectSurvives(TabBarProperties(), fieldCount: 10);
-      expectSurvives(TextFieldProperties(), fieldCount: 33);
+      expectSurvives(TextFieldProperties(), fieldCount: 35);
       expectSurvives(NativeAlertAction(), fieldCount: 4);
       expectSurvives(NativeAlertRequest(), fieldCount: 6);
       expectSurvives(NativeMenuItem(), fieldCount: 6);

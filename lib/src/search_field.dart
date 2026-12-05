@@ -599,6 +599,11 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
       textAlign: TextAlign.start,
       autocorrect: widget.autocorrect,
       enableSuggestions: true,
+      // Resolved the way upstream resolves them, which it does inside
+      // `CupertinoTextField`'s constructor: null is enabled, and the
+      // `obscureText` half of that default cannot arise here.
+      smartDashes: (widget.smartDashesType ?? SmartDashesType.enabled) == SmartDashesType.enabled,
+      smartQuotes: (widget.smartQuotesType ?? SmartQuotesType.enabled) == SmartQuotesType.enabled,
       searchStyle: true,
       // A search field's box is the system's own, whatever decoration the
       // caller handed the widget: UISearchTextField and NSSearchField draw
