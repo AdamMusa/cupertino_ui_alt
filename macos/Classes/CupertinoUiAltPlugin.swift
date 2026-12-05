@@ -46,6 +46,8 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
       NativeFontPickerPresenter(messenger: messenger, registrar: registrar))
     plugin.presenters.append(
       NativeFilePickerPresenter(messenger: messenger, registrar: registrar))
+    plugin.presenters.append(
+      NativePhotoPickerPresenter(messenger: messenger, registrar: registrar))
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(
@@ -91,6 +93,10 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     if #available(macOS 13.0, *) {
       register(NativeComboButtonView.self, as: "cupertino_ui_alt/combo_button")
     }
+    // The two framework views. Both bring a whole framework with them --
+    // WebKit and MapKit -- and both are on iOS and macOS.
+    register(NativeWebViewView.self, as: "cupertino_ui_alt/web_view")
+    register(NativeMapViewView.self, as: "cupertino_ui_alt/map_view")
     // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
     // navigation in a toolbar or a sidebar, so CupertinoTabBar keeps its
     // Flutter-painted look. See CupertinoNativeBackend.supportedControls.

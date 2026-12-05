@@ -224,6 +224,17 @@ class _GalleryPageState extends State<GalleryPage> {
   CupertinoFontPickerHandle? _fontPicker;
   String _filePicked = 'nothing yet';
 
+  // The framework views. The web view and the map view are embedded, so what
+  // they report is the only way to tell a live one from a placeholder that
+  // happens to be the right size; the photo picker is a presenter like the
+  // four above it.
+  final CupertinoWebViewController _web = CupertinoWebViewController();
+  String _webStatus = 'not loaded yet';
+  double _webProgress = 0;
+  CupertinoMapType _mapType = CupertinoMapType.standard;
+  String _tappedPin = 'none yet';
+  String _photoPicked = 'nothing yet';
+
   /// Rows for the pop-up and pull-down buttons. No callbacks: a pop-up
   /// button reports the chosen row through `onSelected`, which is the whole
   /// point of it.
@@ -889,6 +900,185 @@ class _GalleryPageState extends State<GalleryPage> {
                       });
                     },
                     child: const Text('Choose files'),
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'The framework views',
+              footer:
+                  'A real WKWebView, a real MKMapView and a real '
+                  'PHPickerViewController. These three bring a whole Apple '
+                  'framework with them rather than a control, and none of them '
+                  'has a composed form: a painted web page is not a thing '
+                  'that can exist, so off iOS and macOS the two embedded ones '
+                  'say so in the box and the picker answers null. They also '
+                  'have no intrinsic size, so the box is whatever you give '
+                  'them — both assert in an unbounded one rather than laying '
+                  'out at zero and looking broken. For anything past this '
+                  'scope, use webview_flutter, the maps plugins or '
+                  'image_picker; these exist so an app already on this '
+                  'package can drop a page or a map in without taking another '
+                  'dependency, not to compete with them.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Web view',
+                  note: 'WKWebView. $_webStatus '
+                      '(${(_webProgress * 100).round()}%)',
+                  wide: true,
+                  build: (BuildContext context) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      // An explicit height, because a wide row is a Column in
+                      // a scroll view and so hands down an unbounded one.
+                      SizedBox(
+                        height: 220,
+                        child: CupertinoWebView(
+                          url: Uri.parse('https://flutter.dev/'),
+                          controller: _web,
+                          allowsBackForwardGestures: true,
+                          onProgress: (double progress) {
+                            setState(() => _webProgress = progress);
+                          },
+                          onNavigationFinished: (String url, String? title) {
+                            setState(() => _webStatus = title ?? url);
+                          },
+                          onNavigationFailed: (String url, String description) {
+                            setState(() => _webStatus = 'failed: $description');
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: <Widget>[
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            // goBack answers false where there was nowhere to
+                            // go, which is a real answer and not an error.
+                            onPressed: () => _web.goBack(),
+                            child: const Icon(CupertinoIcons.back),
+                          ),
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: () => _web.goForward(),
+                            child: const Icon(CupertinoIcons.forward),
+                          ),
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: () => _web.reload(),
+                            child: const Icon(CupertinoIcons.refresh),
+                          ),
+                          const Spacer(),
+                          CupertinoButton(
+                            padding: EdgeInsets.zero,
+                            onPressed: () async {
+                              // isAttached is the gate this needs:
+                              // evaluateJavaScript throws rather than
+                              // answering null when there is no page, because
+                              // null is already what a script evaluating to
+                              // nothing returns.
+                              if (!_web.isAttached) {
+                                setState(() => _webStatus = 'no web view to run it in');
+                                return;
+                              }
+                              final String? title = await _web.evaluateJavaScript(
+                                'document.title',
+                              );
+                              setState(() => _webStatus = title ?? 'no title');
+                            },
+                            child: const Text('Read title'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Map view',
+                  note: 'MKMapView. Tapped: $_tappedPin',
+                  wide: true,
+                  build: (BuildContext context) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      SizedBox(
+                        height: 220,
+                        child: CupertinoMapView(
+                          region: const CupertinoMapRegion(
+                            center: CupertinoMapCoordinate(
+                              latitude: 37.3349,
+                              longitude: -122.0090,
+                            ),
+                            latitudeSpan: 0.02,
+                            longitudeSpan: 0.02,
+                          ),
+                          mapType: _mapType,
+                          annotations: const <CupertinoMapAnnotation>[
+                            CupertinoMapAnnotation(
+                              id: 'park',
+                              coordinate: CupertinoMapCoordinate(
+                                latitude: 37.3349,
+                                longitude: -122.0090,
+                              ),
+                              title: 'Apple Park',
+                              subtitle: 'One Apple Park Way',
+                            ),
+                            CupertinoMapAnnotation(
+                              id: 'infinite',
+                              coordinate: CupertinoMapCoordinate(
+                                latitude: 37.3318,
+                                longitude: -122.0312,
+                              ),
+                              title: 'Infinite Loop',
+                            ),
+                          ],
+                          onAnnotationTapped: (String id) {
+                            setState(() => _tappedPin = id);
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      CupertinoSlidingSegmentedControl<CupertinoMapType>(
+                        groupValue: _mapType,
+                        onValueChanged: (CupertinoMapType? type) {
+                          setState(() => _mapType = type ?? _mapType);
+                        },
+                        children: const <CupertinoMapType, Widget>{
+                          CupertinoMapType.standard: Text('Standard'),
+                          CupertinoMapType.satellite: Text('Satellite'),
+                          CupertinoMapType.hybrid: Text('Hybrid'),
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Photo picker',
+                  note: 'PHPickerViewController. Last: $_photoPicked',
+                  build: (BuildContext context) => CupertinoButton(
+                    padding: EdgeInsets.zero,
+                    onPressed: () async {
+                      final List<String>? paths = await CupertinoPhotoPicker.pick(
+                        context,
+                        selectionLimit: 3,
+                        filters: const <CupertinoPhotoFilter>[CupertinoPhotoFilter.images],
+                      );
+                      if (!context.mounted) {
+                        return;
+                      }
+                      setState(() {
+                        // The same three-way answer the file picker row makes:
+                        // null is "there was no picker", empty is "the user
+                        // closed one".
+                        _photoPicked = switch (paths) {
+                          null => 'no system picker here',
+                          <String>[] => 'cancelled',
+                          final List<String> chosen => chosen
+                              .map((String p) => p.split('/').last)
+                              .join(', '),
+                        };
+                      });
+                    },
+                    child: const Text('Choose photos'),
                   ),
                 ),
               ],

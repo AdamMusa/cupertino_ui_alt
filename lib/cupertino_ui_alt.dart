@@ -117,12 +117,21 @@ export 'src/native/cupertino_level_indicator.dart'
         CupertinoLevelIndicator,
         CupertinoLevelIndicatorStyle,
         CupertinoLevelIndicatorTickMarkPosition;
+export 'src/native/cupertino_map_view.dart'
+    show
+        CupertinoMapAnnotation,
+        CupertinoMapCoordinate,
+        CupertinoMapRegion,
+        CupertinoMapType,
+        CupertinoMapView;
 export 'src/native/cupertino_page_control.dart'
     show CupertinoPageControl, CupertinoPageControlBackgroundStyle;
 export 'src/native/cupertino_paste_button.dart'
     show CupertinoPasteButton, CupertinoPasteButtonDisplayMode;
 export 'src/native/cupertino_path_control.dart'
     show CupertinoPathComponentCallback, CupertinoPathControl, CupertinoPathControlStyle;
+export 'src/native/cupertino_photo_picker.dart'
+    show CupertinoPhotoFilter, CupertinoPhotoPicker;
 export 'src/native/cupertino_pop_up_button.dart' show CupertinoPopUpButton;
 export 'src/native/cupertino_search_bar.dart'
     show CupertinoSearchBar, CupertinoSearchBarStyle;
@@ -137,6 +146,13 @@ export 'src/native/cupertino_toolbar.dart'
         CupertinoToolbarItem,
         CupertinoToolbarItemKind,
         CupertinoToolbarItemStyle;
+export 'src/native/cupertino_web_view.dart'
+    show
+        CupertinoWebHistoryChangedCallback,
+        CupertinoWebNavigationFailedCallback,
+        CupertinoWebNavigationFinishedCallback,
+        CupertinoWebView,
+        CupertinoWebViewController;
 export 'src/native/cupertino_icon.dart';
 export 'src/native/native_backend.dart'
     show CupertinoNativeBackend, CupertinoNativeRendering, CupertinoNativeRenderingMode;

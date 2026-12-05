@@ -36,6 +36,7 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     plugin.presenters.append(NativeColorPickerPresenter(messenger: messenger))
     plugin.presenters.append(NativeFontPickerPresenter(messenger: messenger))
     plugin.presenters.append(NativeFilePickerPresenter(messenger: messenger))
+    plugin.presenters.append(NativePhotoPickerPresenter(messenger: messenger))
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(
@@ -100,6 +101,10 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
         as: "cupertino_ui_alt/content_unavailable_view"
       )
     }
+    // The two framework views. Both bring a whole framework with them --
+    // WebKit and MapKit -- and both are on iOS and macOS.
+    register(NativeWebViewView.self, as: "cupertino_ui_alt/web_view")
+    register(NativeMapViewView.self, as: "cupertino_ui_alt/map_view")
     // No checkbox or radio here: UIKit has neither control. See
     // CupertinoNativeBackend.supportedControls.
   }

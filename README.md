@@ -439,6 +439,90 @@ is one of fourteen faces under `Helvetica Neue`, and what crosses is the family
 plus bold and italic. `postScriptName` is carried anyway, because it names the
 face exactly — persist that, and hand it back as `initialFont`.
 
+## The framework views, and where not to use them
+
+Three additions bring a whole Apple framework with them rather than a control:
+
+| | iOS | macOS |
+|---|---|---|
+| `CupertinoWebView` | `WKWebView` | `WKWebView` |
+| `CupertinoMapView` | `MKMapView` | `MKMapView` |
+| `CupertinoPhotoPicker` | `PHPickerViewController` | `PHPickerViewController` (macOS 13+), else `NSOpenPanel` |
+
+**These are the one place in this package where another plugin may be the
+better answer, and it is worth saying so plainly.** Everywhere else the
+alternative was `cupertino_ui` painting an imitation and nothing wrapping the
+real class. Not here: `webview_flutter` and `image_picker` are flutter.dev's
+own, and `image_picker` already *is* a `PHPickerViewController` underneath.
+
+So the API of each of these is deliberately small. They are here so that an app
+already using this package can drop a page, a map or a photo chooser in without
+taking another dependency — not as a replacement for the plugins that do this
+properly. Each class doc names the plugin to reach for, and these are the
+limits:
+
+* `CupertinoWebView` loads a URL or an HTML string, reports navigation and
+  progress, evaluates JavaScript, and goes back and forward. It has **no**
+  JavaScript message channels, no cookie or website-data store, no scheme
+  handlers, no downloads, no content-blocking rules and no navigation-policy
+  delegate. Any of those means `webview_flutter`.
+* `CupertinoMapView` takes a region, a map type and point annotations, and
+  reports taps and the settled region. It has **no** overlays, polylines,
+  clustering, custom annotation views or directions. Those mean
+  `apple_maps_flutter`, which is third-party and less active — worth knowing
+  before depending on it.
+* `CupertinoPhotoPicker` asks for photos and hands back file paths. Worth
+  knowing: it needs **no photo-library permission at all**, because
+  `PHPickerViewController` runs out of process and returns only what the user
+  picked. That is the whole reason it replaced `UIImagePickerController`, and an
+  app using it needs no `NSPhotoLibraryUsageDescription`. The real picker is on
+  macOS from 13; below that this package substitutes an `NSOpenPanel` filtered
+  to image and movie types, which browses the file system rather than the photo
+  library — the one version range where that caveat applies.
+
+They also differ from every other widget here in having **no composed form**. A
+web view is a rendering engine and a map is Apple's tile data; neither is a
+drawing a package can approximate, so on a platform without the native backend
+these do not fall back — they say so instead. And because there is no
+Flutter-painted widget to measure, there is nothing to size the box from: these
+take the box the caller gives them, and want a bounded one.
+
+### On macOS, add the network entitlement first
+
+**A sandboxed macOS app needs `com.apple.security.network.client` or the web
+view loads nothing and the map draws no tiles.** A Flutter macOS app is
+sandboxed by default and the template does not grant this, so it is the common
+case rather than an edge one.
+
+For the map it is what you would expect: tiles come over the network. For the
+web view it is worse than that, because the failure is silent. Measured on
+macOS 27.0.1, in a sandboxed app without the entitlement:
+
+* no navigation event arrives at all — not `onNavigationStarted`, not
+  `onNavigationFinished`, and **not `onNavigationFailed`**, so nothing tells
+  you it failed;
+* `onProgress` stops at 0.1;
+* `evaluateJavaScript` fails with "JavaScript execution returned a result of an
+  unsupported type", which points nowhere near the cause.
+
+It applies to `CupertinoWebView.html` as well, which is the counter-intuitive
+part: an HTML string needs no network, so the sandbox looks irrelevant. But
+`WKWebView` renders in a separate Web Content process, and without that
+entitlement the process cannot be reached — so a page built entirely from a
+string in your own binary does not load either. Adding the entitlement and
+changing nothing else makes the same build load both, report every event and
+run script.
+
+```xml
+<!-- macos/Runner/DebugProfile.entitlements and Release.entitlements -->
+<key>com.apple.security.network.client</key>
+<true/>
+```
+
+This applies to the example app in this repository too. Its macOS runner is
+generated rather than committed, so the entitlement is not there until you add
+it — which is worth doing before deciding the web-view row is broken.
+
 ## The extras
 
 `CupertinoNativeSystem` is the only addition to upstream's *control* API

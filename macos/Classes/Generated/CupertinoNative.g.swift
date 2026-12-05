@@ -562,6 +562,47 @@ enum NativeFilePickerMode: Int {
   case save = 2
 }
 
+/// How a `CupertinoWebView` was asked to load.
+///
+/// Two cases rather than one nullable field: `loadHTMLString(_:baseURL:)` and
+/// `load(URLRequest)` are different calls with different security models --
+/// an HTML string has whatever origin its base URL gives it, and no base URL
+/// means it can reach nothing.
+enum NativeWebContentKind: Int {
+  case url = 0
+  case html = 1
+}
+
+/// `MKMapType`, less the three that are not on both platforms.
+///
+/// `mutedStandard` is 11.0 on both and could be here; it is left out because
+/// it exists to put a developer's own overlays on top of a quietened map, and
+/// overlays are explicitly not in this widget's scope. The satellite- and
+/// hybrid-flyover types are left out for the same kind of reason: they are a
+/// camera mode more than a map type, and this widget has no camera.
+enum NativeMapType: Int {
+  case standard = 0
+  case satellite = 1
+  case hybrid = 2
+}
+
+/// What a photo picker is allowed to return.
+///
+/// Three cases rather than the fuller set `PHPickerFilter` has, and two
+/// measured traps behind them. `PHPickerFilter.any(of: [])` does not answer an
+/// empty filter -- it calls `abort()` inside PhotoFoundation, which is not a
+/// catchable exception -- so "no filter" has to reach the configuration as nil
+/// rather than as an empty combination. And on the macOS panel branch, where
+/// these become `UTType`s, `videos` must map through `public.movie` and not
+/// `public.video`: `public.mpeg-4` conforms to the first and not the second,
+/// so filtering on `UTType.video` would hide every `.mp4` and `.mov` the user
+/// owns.
+enum NativePhotoFilter: Int {
+  case images = 0
+  case videos = 1
+  case livePhotos = 2
+}
+
 /// Insets in logical pixels.
 ///
 /// A struct rather than the four-element `List<double>` the untyped layer
@@ -3781,6 +3822,429 @@ struct NativeFilePickerRequest: Hashable {
   }
 }
 
+/// Generated class from Pigeon that represents data sent in messages.
+struct WebViewProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  /// Which of the two load calls [content] is for.
+  var contentKind: NativeWebContentKind? = nil
+  /// The URL to load, or the HTML to render, as [contentKind] says.
+  ///
+  /// A push whose content equals what the view is already showing does not
+  /// reload: a reload would throw away the user's scroll position and any form
+  /// they had half filled in, and a rebuild that changed some other property
+  /// must not do that. `CupertinoWebView.reload` is how a caller asks for one
+  /// on purpose.
+  var content: String? = nil
+  /// The origin an HTML string is loaded against, for
+  /// `loadHTMLString(_:baseURL:)`.
+  ///
+  /// Null means no base URL, which is not a neutral default -- it is the
+  /// restrictive one. HTML loaded with no base URL cannot fetch a stylesheet,
+  /// an image or a script from anywhere, so a caller who wants their own
+  /// assets has to name an origin and know what they are doing. Unread when
+  /// [contentKind] is `url`.
+  var baseUrl: String? = nil
+  /// Whether a swipe from the edge goes back in history.
+  /// `WKWebView.allowsBackForwardNavigationGestures`, which is false by
+  /// default on both platforms.
+  ///
+  /// Worth leaving off inside a Flutter route: an edge swipe is also how a
+  /// `CupertinoPageRoute` is popped, and a web view that claims the gesture
+  /// takes it away from the navigator.
+  var allowsBackForwardGestures: Bool? = nil
+  /// Whether the page scrolls.
+  ///
+  /// iOS only, and it is `scrollView.isScrollEnabled` on the underlying
+  /// `UIScrollView`. A Mac's `WKWebView` has no scroll view to reach, so the
+  /// macOS side ignores this -- the page scrolls, and a caller who wants
+  /// otherwise has to say so in CSS.
+  var scrollEnabled: Bool? = nil
+  /// Whether the view draws its own background.
+  ///
+  /// False lets a page with a transparent body show Flutter through it, which
+  /// is the only way to put a web view on a themed surface without a white
+  /// flash on every load. iOS is `isOpaque` on the view; macOS is
+  /// `setValue(false, forKey: "drawsBackground")`, which is the long-standing
+  /// private-ish route and the native side says as much.
+  var opaque: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> WebViewProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let contentKind: NativeWebContentKind? = nilOrValue(pigeonVar_list[2])
+    let content: String? = nilOrValue(pigeonVar_list[3])
+    let baseUrl: String? = nilOrValue(pigeonVar_list[4])
+    let allowsBackForwardGestures: Bool? = nilOrValue(pigeonVar_list[5])
+    let scrollEnabled: Bool? = nilOrValue(pigeonVar_list[6])
+    let opaque: Bool? = nilOrValue(pigeonVar_list[7])
+
+    return WebViewProperties(
+      theme: theme,
+      textDirection: textDirection,
+      contentKind: contentKind,
+      content: content,
+      baseUrl: baseUrl,
+      allowsBackForwardGestures: allowsBackForwardGestures,
+      scrollEnabled: scrollEnabled,
+      opaque: opaque
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      contentKind,
+      content,
+      baseUrl,
+      allowsBackForwardGestures,
+      scrollEnabled,
+      opaque,
+    ]
+  }
+  static func == (lhs: WebViewProperties, rhs: WebViewProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.contentKind, rhs.contentKind) && deepEqualsCupertinoNative(lhs.content, rhs.content) && deepEqualsCupertinoNative(lhs.baseUrl, rhs.baseUrl) && deepEqualsCupertinoNative(lhs.allowsBackForwardGestures, rhs.allowsBackForwardGestures) && deepEqualsCupertinoNative(lhs.scrollEnabled, rhs.scrollEnabled) && deepEqualsCupertinoNative(lhs.opaque, rhs.opaque)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("WebViewProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: contentKind, hasher: &hasher)
+    deepHashCupertinoNative(value: content, hasher: &hasher)
+    deepHashCupertinoNative(value: baseUrl, hasher: &hasher)
+    deepHashCupertinoNative(value: allowsBackForwardGestures, hasher: &hasher)
+    deepHashCupertinoNative(value: scrollEnabled, hasher: &hasher)
+    deepHashCupertinoNative(value: opaque, hasher: &hasher)
+  }
+}
+
+/// A point on the map.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeCoordinate: Hashable {
+  var latitude: Double? = nil
+  var longitude: Double? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeCoordinate? {
+    let latitude: Double? = nilOrValue(pigeonVar_list[0])
+    let longitude: Double? = nilOrValue(pigeonVar_list[1])
+
+    return NativeCoordinate(
+      latitude: latitude,
+      longitude: longitude
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      latitude,
+      longitude,
+    ]
+  }
+  static func == (lhs: NativeCoordinate, rhs: NativeCoordinate) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.latitude, rhs.latitude) && deepEqualsCupertinoNative(lhs.longitude, rhs.longitude)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeCoordinate")
+    deepHashCupertinoNative(value: latitude, hasher: &hasher)
+    deepHashCupertinoNative(value: longitude, hasher: &hasher)
+  }
+}
+
+/// What the map is looking at: a centre, and how much of the world is in view.
+///
+/// A span in degrees rather than a zoom level, because that is what
+/// `MKCoordinateRegion` is. A zoom level is a tile-server idea; MapKit has
+/// never had one, and inventing a conversion here would be arithmetic this
+/// package made up pretending to be a system metric.
+/// Out of range is fatal here, not merely wrong, which is why both sides
+/// validate before anything reaches MapKit. Measured on macOS 26 and iOS 27:
+/// `-[MKMapView setRegion:animated:]` raises `NSInvalidArgumentException` --
+/// "Invalid Region" -- and kills the process, uncatchably from Swift, for a
+/// latitude past 90, for a NaN in any field, and for a negative span. By
+/// bisection the span ceiling is exactly 180 by 360: 181 by 360 and 180 by 361
+/// both raise.
+///
+/// A span of zero is the one degenerate case MapKit is happy with: it reads it
+/// as "as close as possible" and clamps to the view's closest zoom, which
+/// measured identically on both platforms at 0.000213 by 0.000268 in a 400 by
+/// 400 box. The clamp is a function of the box rather than of the number, so a
+/// span of 1e-7 lands on the same place.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeMapRegion: Hashable {
+  var center: NativeCoordinate? = nil
+  var latitudeSpan: Double? = nil
+  var longitudeSpan: Double? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeMapRegion? {
+    let center: NativeCoordinate? = nilOrValue(pigeonVar_list[0])
+    let latitudeSpan: Double? = nilOrValue(pigeonVar_list[1])
+    let longitudeSpan: Double? = nilOrValue(pigeonVar_list[2])
+
+    return NativeMapRegion(
+      center: center,
+      latitudeSpan: latitudeSpan,
+      longitudeSpan: longitudeSpan
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      center,
+      latitudeSpan,
+      longitudeSpan,
+    ]
+  }
+  static func == (lhs: NativeMapRegion, rhs: NativeMapRegion) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.center, rhs.center) && deepEqualsCupertinoNative(lhs.latitudeSpan, rhs.latitudeSpan) && deepEqualsCupertinoNative(lhs.longitudeSpan, rhs.longitudeSpan)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeMapRegion")
+    deepHashCupertinoNative(value: center, hasher: &hasher)
+    deepHashCupertinoNative(value: latitudeSpan, hasher: &hasher)
+    deepHashCupertinoNative(value: longitudeSpan, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeMapAnnotation: Hashable {
+  /// The caller's own identifier, which comes back in
+  /// [MapViewEvents.onAnnotationTapped]. Not an index: a caller that adds and
+  /// removes pins would have to track index shifts, and the tap would land on
+  /// the wrong pin for exactly one frame.
+  var id: String? = nil
+  var coordinate: NativeCoordinate? = nil
+  var title: String? = nil
+  var subtitle: String? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeMapAnnotation? {
+    let id: String? = nilOrValue(pigeonVar_list[0])
+    let coordinate: NativeCoordinate? = nilOrValue(pigeonVar_list[1])
+    let title: String? = nilOrValue(pigeonVar_list[2])
+    let subtitle: String? = nilOrValue(pigeonVar_list[3])
+
+    return NativeMapAnnotation(
+      id: id,
+      coordinate: coordinate,
+      title: title,
+      subtitle: subtitle
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      coordinate,
+      title,
+      subtitle,
+    ]
+  }
+  static func == (lhs: NativeMapAnnotation, rhs: NativeMapAnnotation) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.id, rhs.id) && deepEqualsCupertinoNative(lhs.coordinate, rhs.coordinate) && deepEqualsCupertinoNative(lhs.title, rhs.title) && deepEqualsCupertinoNative(lhs.subtitle, rhs.subtitle)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeMapAnnotation")
+    deepHashCupertinoNative(value: id, hasher: &hasher)
+    deepHashCupertinoNative(value: coordinate, hasher: &hasher)
+    deepHashCupertinoNative(value: title, hasher: &hasher)
+    deepHashCupertinoNative(value: subtitle, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct MapViewProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  /// Where to look. A push whose region equals the one the map is already
+  /// showing does not move it -- see [WebViewProperties.content] for why a
+  /// no-op push has to stay a no-op.
+  ///
+  /// With one wrinkle worth knowing, which is MapKit's rather than this
+  /// package's: the map widens one span to its own aspect ratio, so the region
+  /// it reports back is never quite the one it was given -- measured, a 0.05 by
+  /// 0.05 request in a 400 by 400 box reads back as 0.05 by 0.06288. A caller
+  /// that stores [MapViewEvents.onRegionChanged] and feeds it back as `region`
+  /// is therefore pushing a different struct from the one it first sent, so
+  /// that push is a real move. It costs one extra `setRegion`, which fires
+  /// nothing further because the second one genuinely is a no-op, and then it
+  /// is stable. The comparison on the native side is against the struct Dart
+  /// sent and not against `map.region`, for the same reason: comparing against
+  /// the map would make every push look like a move.
+  var region: NativeMapRegion? = nil
+  var mapType: NativeMapType? = nil
+  /// The pins, by [NativeMapAnnotation.id]. A push diffs against what the map
+  /// holds rather than clearing and re-adding: re-adding makes every pin drop
+  /// again, which is an animation the user did not ask for.
+  var annotations: [NativeMapAnnotation]? = nil
+  /// Whether to show where the user is.
+  ///
+  /// Setting this is what makes MapKit ask for location permission, so it is
+  /// false unless a caller says otherwise, and the widget's documentation says
+  /// the app needs the usage description in its Info.plist. This package does
+  /// not request authorisation itself and does not report it: a caller who
+  /// needs to know has `CLLocationManager` through a location plugin, and a
+  /// half-answer here would be worse than none.
+  var showsUserLocation: Bool? = nil
+  var scrollEnabled: Bool? = nil
+  var zoomEnabled: Bool? = nil
+  var rotateEnabled: Bool? = nil
+  /// `showsCompass` and `showsScale`, both of which exist on iOS and macOS --
+  /// but with different defaults, which is the part a caller needs. Measured:
+  /// `showsCompass` starts **true on iOS and false on macOS**, while
+  /// `showsScale` is false on both. So null here has to mean "leave MapKit's
+  /// own", rather than being filled in with a default that would quietly turn
+  /// the iOS compass off.
+  var showsCompass: Bool? = nil
+  var showsScale: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> MapViewProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let region: NativeMapRegion? = nilOrValue(pigeonVar_list[2])
+    let mapType: NativeMapType? = nilOrValue(pigeonVar_list[3])
+    let annotations: [NativeMapAnnotation]? = nilOrValue(pigeonVar_list[4])
+    let showsUserLocation: Bool? = nilOrValue(pigeonVar_list[5])
+    let scrollEnabled: Bool? = nilOrValue(pigeonVar_list[6])
+    let zoomEnabled: Bool? = nilOrValue(pigeonVar_list[7])
+    let rotateEnabled: Bool? = nilOrValue(pigeonVar_list[8])
+    let showsCompass: Bool? = nilOrValue(pigeonVar_list[9])
+    let showsScale: Bool? = nilOrValue(pigeonVar_list[10])
+
+    return MapViewProperties(
+      theme: theme,
+      textDirection: textDirection,
+      region: region,
+      mapType: mapType,
+      annotations: annotations,
+      showsUserLocation: showsUserLocation,
+      scrollEnabled: scrollEnabled,
+      zoomEnabled: zoomEnabled,
+      rotateEnabled: rotateEnabled,
+      showsCompass: showsCompass,
+      showsScale: showsScale
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      region,
+      mapType,
+      annotations,
+      showsUserLocation,
+      scrollEnabled,
+      zoomEnabled,
+      rotateEnabled,
+      showsCompass,
+      showsScale,
+    ]
+  }
+  static func == (lhs: MapViewProperties, rhs: MapViewProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.region, rhs.region) && deepEqualsCupertinoNative(lhs.mapType, rhs.mapType) && deepEqualsCupertinoNative(lhs.annotations, rhs.annotations) && deepEqualsCupertinoNative(lhs.showsUserLocation, rhs.showsUserLocation) && deepEqualsCupertinoNative(lhs.scrollEnabled, rhs.scrollEnabled) && deepEqualsCupertinoNative(lhs.zoomEnabled, rhs.zoomEnabled) && deepEqualsCupertinoNative(lhs.rotateEnabled, rhs.rotateEnabled) && deepEqualsCupertinoNative(lhs.showsCompass, rhs.showsCompass) && deepEqualsCupertinoNative(lhs.showsScale, rhs.showsScale)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("MapViewProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: region, hasher: &hasher)
+    deepHashCupertinoNative(value: mapType, hasher: &hasher)
+    deepHashCupertinoNative(value: annotations, hasher: &hasher)
+    deepHashCupertinoNative(value: showsUserLocation, hasher: &hasher)
+    deepHashCupertinoNative(value: scrollEnabled, hasher: &hasher)
+    deepHashCupertinoNative(value: zoomEnabled, hasher: &hasher)
+    deepHashCupertinoNative(value: rotateEnabled, hasher: &hasher)
+    deepHashCupertinoNative(value: showsCompass, hasher: &hasher)
+    deepHashCupertinoNative(value: showsScale, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativePhotoPickerRequest: Hashable {
+  /// Identifies this picker for [PhotoPickerApi.dismiss].
+  var id: Int64? = nil
+  /// How many assets may be chosen. `PHPickerConfiguration.selectionLimit`,
+  /// where 0 means no limit and 1 is the default.
+  var selectionLimit: Int64? = nil
+  /// What may be chosen. Null or empty means everything the picker offers.
+  var filters: [NativePhotoFilter]? = nil
+  /// Where the picker comes from. See [NativeFilePickerRequest.anchor]: this
+  /// one is a sheet too, so the anchor is dead in the normal path.
+  var anchor: NativeRect? = nil
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  var brightness: NativeBrightness? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativePhotoPickerRequest? {
+    let id: Int64? = nilOrValue(pigeonVar_list[0])
+    let selectionLimit: Int64? = nilOrValue(pigeonVar_list[1])
+    let filters: [NativePhotoFilter]? = nilOrValue(pigeonVar_list[2])
+    let anchor: NativeRect? = nilOrValue(pigeonVar_list[3])
+    let brightness: NativeBrightness? = nilOrValue(pigeonVar_list[4])
+
+    return NativePhotoPickerRequest(
+      id: id,
+      selectionLimit: selectionLimit,
+      filters: filters,
+      anchor: anchor,
+      brightness: brightness
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      id,
+      selectionLimit,
+      filters,
+      anchor,
+      brightness,
+    ]
+  }
+  static func == (lhs: NativePhotoPickerRequest, rhs: NativePhotoPickerRequest) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.id, rhs.id) && deepEqualsCupertinoNative(lhs.selectionLimit, rhs.selectionLimit) && deepEqualsCupertinoNative(lhs.filters, rhs.filters) && deepEqualsCupertinoNative(lhs.anchor, rhs.anchor) && deepEqualsCupertinoNative(lhs.brightness, rhs.brightness)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativePhotoPickerRequest")
+    deepHashCupertinoNative(value: id, hasher: &hasher)
+    deepHashCupertinoNative(value: selectionLimit, hasher: &hasher)
+    deepHashCupertinoNative(value: filters, hasher: &hasher)
+    deepHashCupertinoNative(value: anchor, hasher: &hasher)
+    deepHashCupertinoNative(value: brightness, hasher: &hasher)
+  }
+}
+
 private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -3983,91 +4447,121 @@ private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 162:
-      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeWebContentKind(rawValue: enumResultAsInt)
+      }
+      return nil
     case 163:
-      return NativeRect.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeMapType(rawValue: enumResultAsInt)
+      }
+      return nil
     case 164:
-      return NativeTheme.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativePhotoFilter(rawValue: enumResultAsInt)
+      }
+      return nil
     case 165:
-      return SwitchProperties.fromList(self.readValue() as! [Any?])
+      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
     case 166:
-      return ToggleProperties.fromList(self.readValue() as! [Any?])
+      return NativeRect.fromList(self.readValue() as! [Any?])
     case 167:
-      return SliderProperties.fromList(self.readValue() as! [Any?])
+      return NativeTheme.fromList(self.readValue() as! [Any?])
     case 168:
-      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return SwitchProperties.fromList(self.readValue() as! [Any?])
     case 169:
-      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return ToggleProperties.fromList(self.readValue() as! [Any?])
     case 170:
-      return ButtonProperties.fromList(self.readValue() as! [Any?])
+      return SliderProperties.fromList(self.readValue() as! [Any?])
     case 171:
-      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
+      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 172:
-      return StepperProperties.fromList(self.readValue() as! [Any?])
+      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 173:
-      return PageControlProperties.fromList(self.readValue() as! [Any?])
+      return ButtonProperties.fromList(self.readValue() as! [Any?])
     case 174:
-      return ColorWellProperties.fromList(self.readValue() as! [Any?])
+      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
     case 175:
-      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
+      return StepperProperties.fromList(self.readValue() as! [Any?])
     case 176:
-      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
+      return PageControlProperties.fromList(self.readValue() as! [Any?])
     case 177:
-      return ToolbarProperties.fromList(self.readValue() as! [Any?])
+      return ColorWellProperties.fromList(self.readValue() as! [Any?])
     case 178:
-      return SearchBarProperties.fromList(self.readValue() as! [Any?])
+      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
     case 179:
-      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
+      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
     case 180:
-      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
+      return ToolbarProperties.fromList(self.readValue() as! [Any?])
     case 181:
-      return PathControlProperties.fromList(self.readValue() as! [Any?])
+      return SearchBarProperties.fromList(self.readValue() as! [Any?])
     case 182:
-      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
     case 183:
-      return PasteControlProperties.fromList(self.readValue() as! [Any?])
+      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
     case 184:
-      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
+      return PathControlProperties.fromList(self.readValue() as! [Any?])
     case 185:
-      return IconProperties.fromList(self.readValue() as! [Any?])
+      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 186:
-      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
+      return PasteControlProperties.fromList(self.readValue() as! [Any?])
     case 187:
-      return PickerProperties.fromList(self.readValue() as! [Any?])
+      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
     case 188:
-      return DatePickerProperties.fromList(self.readValue() as! [Any?])
+      return IconProperties.fromList(self.readValue() as! [Any?])
     case 189:
-      return NativeSegment.fromList(self.readValue() as! [Any?])
+      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
     case 190:
-      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
+      return PickerProperties.fromList(self.readValue() as! [Any?])
     case 191:
-      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
+      return DatePickerProperties.fromList(self.readValue() as! [Any?])
     case 192:
-      return TabBarProperties.fromList(self.readValue() as! [Any?])
+      return NativeSegment.fromList(self.readValue() as! [Any?])
     case 193:
-      return TextFieldProperties.fromList(self.readValue() as! [Any?])
+      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
     case 194:
-      return NativeAlertAction.fromList(self.readValue() as! [Any?])
+      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
     case 195:
-      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
+      return TabBarProperties.fromList(self.readValue() as! [Any?])
     case 196:
-      return NativeMenuItem.fromList(self.readValue() as! [Any?])
+      return TextFieldProperties.fromList(self.readValue() as! [Any?])
     case 197:
-      return NativeMenuRequest.fromList(self.readValue() as! [Any?])
+      return NativeAlertAction.fromList(self.readValue() as! [Any?])
     case 198:
-      return NativeShareItem.fromList(self.readValue() as! [Any?])
+      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
     case 199:
-      return NativeShareRequest.fromList(self.readValue() as! [Any?])
+      return NativeMenuItem.fromList(self.readValue() as! [Any?])
     case 200:
-      return NativeShareResult.fromList(self.readValue() as! [Any?])
+      return NativeMenuRequest.fromList(self.readValue() as! [Any?])
     case 201:
-      return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeShareItem.fromList(self.readValue() as! [Any?])
     case 202:
-      return NativeFontSelection.fromList(self.readValue() as! [Any?])
+      return NativeShareRequest.fromList(self.readValue() as! [Any?])
     case 203:
-      return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeShareResult.fromList(self.readValue() as! [Any?])
     case 204:
+      return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
+    case 205:
+      return NativeFontSelection.fromList(self.readValue() as! [Any?])
+    case 206:
+      return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
+    case 207:
       return NativeFilePickerRequest.fromList(self.readValue() as! [Any?])
+    case 208:
+      return WebViewProperties.fromList(self.readValue() as! [Any?])
+    case 209:
+      return NativeCoordinate.fromList(self.readValue() as! [Any?])
+    case 210:
+      return NativeMapRegion.fromList(self.readValue() as! [Any?])
+    case 211:
+      return NativeMapAnnotation.fromList(self.readValue() as! [Any?])
+    case 212:
+      return MapViewProperties.fromList(self.readValue() as! [Any?])
+    case 213:
+      return NativePhotoPickerRequest.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -4175,134 +4669,161 @@ private class CupertinoNativePigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? NativeFilePickerMode {
       super.writeByte(161)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeEdgeInsets {
+    } else if let value = value as? NativeWebContentKind {
       super.writeByte(162)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeRect {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeMapType {
       super.writeByte(163)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeTheme {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativePhotoFilter {
       super.writeByte(164)
-      super.writeValue(value.toList())
-    } else if let value = value as? SwitchProperties {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeEdgeInsets {
       super.writeByte(165)
       super.writeValue(value.toList())
-    } else if let value = value as? ToggleProperties {
+    } else if let value = value as? NativeRect {
       super.writeByte(166)
       super.writeValue(value.toList())
-    } else if let value = value as? SliderProperties {
+    } else if let value = value as? NativeTheme {
       super.writeByte(167)
       super.writeValue(value.toList())
-    } else if let value = value as? ActivityIndicatorProperties {
+    } else if let value = value as? SwitchProperties {
       super.writeByte(168)
       super.writeValue(value.toList())
-    } else if let value = value as? LinearActivityIndicatorProperties {
+    } else if let value = value as? ToggleProperties {
       super.writeByte(169)
       super.writeValue(value.toList())
-    } else if let value = value as? ButtonProperties {
+    } else if let value = value as? SliderProperties {
       super.writeByte(170)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboButtonProperties {
+    } else if let value = value as? ActivityIndicatorProperties {
       super.writeByte(171)
       super.writeValue(value.toList())
-    } else if let value = value as? StepperProperties {
+    } else if let value = value as? LinearActivityIndicatorProperties {
       super.writeByte(172)
       super.writeValue(value.toList())
-    } else if let value = value as? PageControlProperties {
+    } else if let value = value as? ButtonProperties {
       super.writeByte(173)
       super.writeValue(value.toList())
-    } else if let value = value as? ColorWellProperties {
+    } else if let value = value as? ComboButtonProperties {
       super.writeByte(174)
       super.writeValue(value.toList())
-    } else if let value = value as? PopUpButtonProperties {
+    } else if let value = value as? StepperProperties {
       super.writeByte(175)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeToolbarItem {
+    } else if let value = value as? PageControlProperties {
       super.writeByte(176)
       super.writeValue(value.toList())
-    } else if let value = value as? ToolbarProperties {
+    } else if let value = value as? ColorWellProperties {
       super.writeByte(177)
       super.writeValue(value.toList())
-    } else if let value = value as? SearchBarProperties {
+    } else if let value = value as? PopUpButtonProperties {
       super.writeByte(178)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboBoxProperties {
+    } else if let value = value as? NativeToolbarItem {
       super.writeByte(179)
       super.writeValue(value.toList())
-    } else if let value = value as? TokenFieldProperties {
+    } else if let value = value as? ToolbarProperties {
       super.writeByte(180)
       super.writeValue(value.toList())
-    } else if let value = value as? PathControlProperties {
+    } else if let value = value as? SearchBarProperties {
       super.writeByte(181)
       super.writeValue(value.toList())
-    } else if let value = value as? LevelIndicatorProperties {
+    } else if let value = value as? ComboBoxProperties {
       super.writeByte(182)
       super.writeValue(value.toList())
-    } else if let value = value as? PasteControlProperties {
+    } else if let value = value as? TokenFieldProperties {
       super.writeByte(183)
       super.writeValue(value.toList())
-    } else if let value = value as? ContentUnavailableProperties {
+    } else if let value = value as? PathControlProperties {
       super.writeByte(184)
       super.writeValue(value.toList())
-    } else if let value = value as? IconProperties {
+    } else if let value = value as? LevelIndicatorProperties {
       super.writeByte(185)
       super.writeValue(value.toList())
-    } else if let value = value as? BarMaterialProperties {
+    } else if let value = value as? PasteControlProperties {
       super.writeByte(186)
       super.writeValue(value.toList())
-    } else if let value = value as? PickerProperties {
+    } else if let value = value as? ContentUnavailableProperties {
       super.writeByte(187)
       super.writeValue(value.toList())
-    } else if let value = value as? DatePickerProperties {
+    } else if let value = value as? IconProperties {
       super.writeByte(188)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeSegment {
+    } else if let value = value as? BarMaterialProperties {
       super.writeByte(189)
       super.writeValue(value.toList())
-    } else if let value = value as? SegmentedControlProperties {
+    } else if let value = value as? PickerProperties {
       super.writeByte(190)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTabBarItem {
+    } else if let value = value as? DatePickerProperties {
       super.writeByte(191)
       super.writeValue(value.toList())
-    } else if let value = value as? TabBarProperties {
+    } else if let value = value as? NativeSegment {
       super.writeByte(192)
       super.writeValue(value.toList())
-    } else if let value = value as? TextFieldProperties {
+    } else if let value = value as? SegmentedControlProperties {
       super.writeByte(193)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertAction {
+    } else if let value = value as? NativeTabBarItem {
       super.writeByte(194)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertRequest {
+    } else if let value = value as? TabBarProperties {
       super.writeByte(195)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuItem {
+    } else if let value = value as? TextFieldProperties {
       super.writeByte(196)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuRequest {
+    } else if let value = value as? NativeAlertAction {
       super.writeByte(197)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareItem {
+    } else if let value = value as? NativeAlertRequest {
       super.writeByte(198)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareRequest {
+    } else if let value = value as? NativeMenuItem {
       super.writeByte(199)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareResult {
+    } else if let value = value as? NativeMenuRequest {
       super.writeByte(200)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeColorPickerRequest {
+    } else if let value = value as? NativeShareItem {
       super.writeByte(201)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontSelection {
+    } else if let value = value as? NativeShareRequest {
       super.writeByte(202)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontPickerRequest {
+    } else if let value = value as? NativeShareResult {
       super.writeByte(203)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFilePickerRequest {
+    } else if let value = value as? NativeColorPickerRequest {
       super.writeByte(204)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeFontSelection {
+      super.writeByte(205)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeFontPickerRequest {
+      super.writeByte(206)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeFilePickerRequest {
+      super.writeByte(207)
+      super.writeValue(value.toList())
+    } else if let value = value as? WebViewProperties {
+      super.writeByte(208)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeCoordinate {
+      super.writeByte(209)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeMapRegion {
+      super.writeByte(210)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeMapAnnotation {
+      super.writeByte(211)
+      super.writeValue(value.toList())
+    } else if let value = value as? MapViewProperties {
+      super.writeByte(212)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativePhotoPickerRequest {
+      super.writeByte(213)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -6852,6 +7373,597 @@ class FilePickerApiSetup {
     }
     /// Takes the picker down, if it is still up.
     let dismissChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.FilePickerApi.dismiss\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      dismissChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let idArg = args[0] as! Int64
+        do {
+          try api.dismiss(id: idArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      dismissChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol WebViewApi {
+  func setProperties(properties: WebViewProperties) throws
+  /// Runs [javaScript] in the page and completes with its result as a string.
+  ///
+  /// A string rather than a typed value because `evaluateJavaScript` answers
+  /// `Any?` -- a number, a string, a boolean, a dictionary, an array or an
+  /// `NSNull` -- and Pigeon has no union to land that in. The conversions were
+  /// measured rather than assumed, and two of them are not what the obvious
+  /// code would produce:
+  ///
+  ///  * A boolean arrives as `__NSCFBoolean`, whose `stringValue` is **"1"**
+  ///    for true -- indistinguishable from the number 1. It is identified by
+  ///    `CFGetTypeID` instead and sent as "true" or "false".
+  ///  * A dictionary or an array is run through `JSONSerialization` where it
+  ///    will go, because the alternative is an Objective-C `description` in
+  ///    property-list syntax that no Dart caller can parse. A caller who means
+  ///    to parse the result should still have the script `JSON.stringify` it,
+  ///    since that is the only form guaranteed to come back.
+  ///
+  /// Null covers more than "evaluated to nothing": JavaScript `null`,
+  /// `undefined`, `void 0` and a statement with no value all arrive as null,
+  /// the first as an `NSNull` and the rest as a literal nil. `JSON.stringify`
+  /// is how a caller tells them apart -- "null" against nothing at all.
+  ///
+  /// A script that throws is an error rather than a null result. Measured: it
+  /// is `WKErrorDomain` 4 for every such script and its `localizedDescription`
+  /// is the generic "A JavaScript exception occurred" in all cases, with the
+  /// real message in `userInfo["WKJavaScriptExceptionMessage"]`, which
+  /// `WKError.h` does not publish as a constant. The native side digs that out
+  /// so the error says what actually went wrong.
+  func evaluateJavaScript(javaScript: String, completion: @escaping (Result<String?, Error>) -> Void)
+  /// Goes back or forward in history, if there is anywhere to go.
+  ///
+  /// Answers whether it moved, so a caller does not have to track
+  /// [WebViewEvents.onHistoryChanged] to know.
+  func goBack(completion: @escaping (Result<Bool, Error>) -> Void)
+  func goForward(completion: @escaping (Result<Bool, Error>) -> Void)
+  /// Loads the current content again.
+  ///
+  /// Not always `WKWebView.reload()`, and that is measured rather than
+  /// fastidious: a page put up with `loadHTMLString` sits at `about:blank`, so
+  /// `reload()` reloads `about:blank` and the page comes back **empty** --
+  /// `reloadFromOrigin()` too. The one call a caller would make to refresh the
+  /// page is the one that wipes it. So for [NativeWebContentKind.html] the
+  /// native side re-runs `loadHTMLString` with the content it holds, and only
+  /// a URL is reloaded through `reload()`.
+  func reload() throws
+  /// Stops whatever is loading now.
+  ///
+  /// This produces a navigation failure on the native side, not a quiet stop:
+  /// see [WebViewEvents.onNavigationFailed] for why it is not reported as one.
+  func stopLoading() throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class WebViewApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `WebViewApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: WebViewApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! WebViewProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+    /// Runs [javaScript] in the page and completes with its result as a string.
+    ///
+    /// A string rather than a typed value because `evaluateJavaScript` answers
+    /// `Any?` -- a number, a string, a boolean, a dictionary, an array or an
+    /// `NSNull` -- and Pigeon has no union to land that in. The conversions were
+    /// measured rather than assumed, and two of them are not what the obvious
+    /// code would produce:
+    ///
+    ///  * A boolean arrives as `__NSCFBoolean`, whose `stringValue` is **"1"**
+    ///    for true -- indistinguishable from the number 1. It is identified by
+    ///    `CFGetTypeID` instead and sent as "true" or "false".
+    ///  * A dictionary or an array is run through `JSONSerialization` where it
+    ///    will go, because the alternative is an Objective-C `description` in
+    ///    property-list syntax that no Dart caller can parse. A caller who means
+    ///    to parse the result should still have the script `JSON.stringify` it,
+    ///    since that is the only form guaranteed to come back.
+    ///
+    /// Null covers more than "evaluated to nothing": JavaScript `null`,
+    /// `undefined`, `void 0` and a statement with no value all arrive as null,
+    /// the first as an `NSNull` and the rest as a literal nil. `JSON.stringify`
+    /// is how a caller tells them apart -- "null" against nothing at all.
+    ///
+    /// A script that throws is an error rather than a null result. Measured: it
+    /// is `WKErrorDomain` 4 for every such script and its `localizedDescription`
+    /// is the generic "A JavaScript exception occurred" in all cases, with the
+    /// real message in `userInfo["WKJavaScriptExceptionMessage"]`, which
+    /// `WKError.h` does not publish as a constant. The native side digs that out
+    /// so the error says what actually went wrong.
+    let evaluateJavaScriptChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.evaluateJavaScript\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      evaluateJavaScriptChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let javaScriptArg = args[0] as! String
+        api.evaluateJavaScript(javaScript: javaScriptArg) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      evaluateJavaScriptChannel.setMessageHandler(nil)
+    }
+    /// Goes back or forward in history, if there is anywhere to go.
+    ///
+    /// Answers whether it moved, so a caller does not have to track
+    /// [WebViewEvents.onHistoryChanged] to know.
+    let goBackChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.goBack\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      goBackChannel.setMessageHandler { _, reply in
+        api.goBack { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      goBackChannel.setMessageHandler(nil)
+    }
+    let goForwardChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.goForward\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      goForwardChannel.setMessageHandler { _, reply in
+        api.goForward { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      goForwardChannel.setMessageHandler(nil)
+    }
+    /// Loads the current content again.
+    ///
+    /// Not always `WKWebView.reload()`, and that is measured rather than
+    /// fastidious: a page put up with `loadHTMLString` sits at `about:blank`, so
+    /// `reload()` reloads `about:blank` and the page comes back **empty** --
+    /// `reloadFromOrigin()` too. The one call a caller would make to refresh the
+    /// page is the one that wipes it. So for [NativeWebContentKind.html] the
+    /// native side re-runs `loadHTMLString` with the content it holds, and only
+    /// a URL is reloaded through `reload()`.
+    let reloadChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.reload\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      reloadChannel.setMessageHandler { _, reply in
+        do {
+          try api.reload()
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      reloadChannel.setMessageHandler(nil)
+    }
+    /// Stops whatever is loading now.
+    ///
+    /// This produces a navigation failure on the native side, not a quiet stop:
+    /// see [WebViewEvents.onNavigationFailed] for why it is not reported as one.
+    let stopLoadingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.stopLoading\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      stopLoadingChannel.setMessageHandler { _, reply in
+        do {
+          try api.stopLoading()
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      stopLoadingChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol WebViewEventsProtocol {
+  /// A navigation has started, with the URL it is going to.
+  func onNavigationStarted(url urlArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// A navigation has finished. [title] is the page's own, which is often
+  /// empty at this point for a page that sets it from script.
+  func onNavigationFinished(url urlArg: String, title titleArg: String?, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// A navigation failed. [description] is the system's own message, in the
+  /// user's language, which is the only honest thing to show them.
+  ///
+  /// Two delegate methods produce this -- `didFail` and
+  /// `didFailProvisionalNavigation` -- and **a cancellation is not reported at
+  /// all**. That is `NSURLErrorDomain` -999, and it is excluded on two measured
+  /// grounds rather than one. Its description is "The operation couldn't be
+  /// completed. (NSURLErrorDomain error -999.)", which is not a message to show
+  /// anyone and so fails this event's own standard; and starting a load while
+  /// another is in flight cancels the first with that same -999, so passing it
+  /// on would report a failure every time the user navigated somewhere else.
+  ///
+  /// [url] comes from `userInfo[NSURLErrorFailingURLErrorKey]` and not from
+  /// `webView.url`, which by then is already the page being navigated *to*:
+  /// measured, at the moment a load of `/a` failed, `webView.url` was `/b`.
+  /// (`NSURLErrorFailingURLStringErrorKey` was nil in the same error, so it is
+  /// the URL key or nothing.)
+  func onNavigationFailed(url urlArg: String, description descriptionArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// How far along the current load is, from 0 to 1.
+  /// `WKWebView.estimatedProgress`, observed through KVO because there is no
+  /// delegate call for it.
+  ///
+  /// Reaching 1 is not the same as finishing, in two measured ways. It arrives
+  /// about a millisecond *before* `didFinish`, with `isLoading` still true --
+  /// so a caller hiding a spinner on 1 hides it marginally early rather than
+  /// late. And it reaches 1 for a load that was **stopped**, so it says nothing
+  /// about success: [onNavigationFinished] and [onNavigationFailed] are what
+  /// say how it ended.
+  func onProgress(progress progressArg: Double, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// Whether going back or forward would do anything now.
+  func onHistoryChanged(canGoBack canGoBackArg: Bool, canGoForward canGoForwardArg: Bool, completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class WebViewEvents: WebViewEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// A navigation has started, with the URL it is going to.
+  func onNavigationStarted(url urlArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onNavigationStarted\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([urlArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// A navigation has finished. [title] is the page's own, which is often
+  /// empty at this point for a page that sets it from script.
+  func onNavigationFinished(url urlArg: String, title titleArg: String?, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onNavigationFinished\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([urlArg, titleArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// A navigation failed. [description] is the system's own message, in the
+  /// user's language, which is the only honest thing to show them.
+  ///
+  /// Two delegate methods produce this -- `didFail` and
+  /// `didFailProvisionalNavigation` -- and **a cancellation is not reported at
+  /// all**. That is `NSURLErrorDomain` -999, and it is excluded on two measured
+  /// grounds rather than one. Its description is "The operation couldn't be
+  /// completed. (NSURLErrorDomain error -999.)", which is not a message to show
+  /// anyone and so fails this event's own standard; and starting a load while
+  /// another is in flight cancels the first with that same -999, so passing it
+  /// on would report a failure every time the user navigated somewhere else.
+  ///
+  /// [url] comes from `userInfo[NSURLErrorFailingURLErrorKey]` and not from
+  /// `webView.url`, which by then is already the page being navigated *to*:
+  /// measured, at the moment a load of `/a` failed, `webView.url` was `/b`.
+  /// (`NSURLErrorFailingURLStringErrorKey` was nil in the same error, so it is
+  /// the URL key or nothing.)
+  func onNavigationFailed(url urlArg: String, description descriptionArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onNavigationFailed\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([urlArg, descriptionArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// How far along the current load is, from 0 to 1.
+  /// `WKWebView.estimatedProgress`, observed through KVO because there is no
+  /// delegate call for it.
+  ///
+  /// Reaching 1 is not the same as finishing, in two measured ways. It arrives
+  /// about a millisecond *before* `didFinish`, with `isLoading` still true --
+  /// so a caller hiding a spinner on 1 hides it marginally early rather than
+  /// late. And it reaches 1 for a load that was **stopped**, so it says nothing
+  /// about success: [onNavigationFinished] and [onNavigationFailed] are what
+  /// say how it ended.
+  func onProgress(progress progressArg: Double, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onProgress\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([progressArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// Whether going back or forward would do anything now.
+  func onHistoryChanged(canGoBack canGoBackArg: Bool, canGoForward canGoForwardArg: Bool, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onHistoryChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([canGoBackArg, canGoForwardArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol MapViewApi {
+  func setProperties(properties: MapViewProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class MapViewApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `MapViewApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: MapViewApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.MapViewApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! MapViewProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol MapViewEventsProtocol {
+  /// The visible region has settled, after a pan or a zoom.
+  ///
+  /// Sent when the move finishes rather than throughout it:
+  /// `regionDidChangeAnimated:` is the delegate call, and a region sent on
+  /// every frame of a pan would be a channel message per frame.
+  ///
+  /// Not sent for this package's own [MapViewProperties.region] push, which is
+  /// the one cause a reader might expect and the one cause excluded: Dart
+  /// already knows where it asked the map to look, and reporting it back is the
+  /// first half of a loop. Measured, so the guard can be exact rather than a
+  /// timer: `setRegion(animated: false)` on a laid-out map fires
+  /// `regionWillChange` and `regionDidChange` synchronously, inside the call,
+  /// once each; the same call on a map with empty bounds -- which is every
+  /// creation-parameter push, before Flutter has sized the view -- fires
+  /// nothing then and one `regionDidChange` at the first real layout.
+  ///
+  /// It *is* sent when a relayout changes the region, because that is a change
+  /// the map made and Dart has no other way to learn: measured, every resize
+  /// fires it, and a 300 by 600 box reporting a 0.0249 by 0.0200 span becomes
+  /// 0.01245 by 0.0400 at 600 by 300. That cannot loop, because pushing the
+  /// reported region back calls `setRegion` with what the map already shows.
+  func onRegionChanged(region regionArg: NativeMapRegion, completion: @escaping (Result<Void, PigeonError>) -> Void)
+  /// A pin was selected, by the [NativeMapAnnotation.id] the caller gave it.
+  func onAnnotationTapped(id idArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class MapViewEvents: MapViewEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  /// The visible region has settled, after a pan or a zoom.
+  ///
+  /// Sent when the move finishes rather than throughout it:
+  /// `regionDidChangeAnimated:` is the delegate call, and a region sent on
+  /// every frame of a pan would be a channel message per frame.
+  ///
+  /// Not sent for this package's own [MapViewProperties.region] push, which is
+  /// the one cause a reader might expect and the one cause excluded: Dart
+  /// already knows where it asked the map to look, and reporting it back is the
+  /// first half of a loop. Measured, so the guard can be exact rather than a
+  /// timer: `setRegion(animated: false)` on a laid-out map fires
+  /// `regionWillChange` and `regionDidChange` synchronously, inside the call,
+  /// once each; the same call on a map with empty bounds -- which is every
+  /// creation-parameter push, before Flutter has sized the view -- fires
+  /// nothing then and one `regionDidChange` at the first real layout.
+  ///
+  /// It *is* sent when a relayout changes the region, because that is a change
+  /// the map made and Dart has no other way to learn: measured, every resize
+  /// fires it, and a 300 by 600 box reporting a 0.0249 by 0.0200 span becomes
+  /// 0.01245 by 0.0400 at 600 by 300. That cannot loop, because pushing the
+  /// reported region back calls `setRegion` with what the map already shows.
+  func onRegionChanged(region regionArg: NativeMapRegion, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.MapViewEvents.onRegionChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([regionArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+  /// A pin was selected, by the [NativeMapAnnotation.id] the caller gave it.
+  func onAnnotationTapped(id idArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.MapViewEvents.onAnnotationTapped\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([idArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol PhotoPickerApi {
+  /// Puts the picker up and completes with paths to the chosen assets, empty
+  /// if the user cancelled.
+  ///
+  /// Paths to *copies*, in the app's own temporary directory, for the reason
+  /// [FilePickerApi.present] gives at greater length: a `PHPickerResult`
+  /// carries an `NSItemProvider` for an asset that may be hundreds of
+  /// megabytes and may not be on the device yet, and bytes in a channel
+  /// message would be the wrong shape at that size. The caller owns each copy
+  /// from the moment the path arrives.
+  ///
+  /// No photo-library authorisation is asked for, and none is needed:
+  /// `PHPickerViewController` runs out of process and hands back only what the
+  /// user picked, which is the whole reason it replaced
+  /// `UIImagePickerController`. An app using this needs no
+  /// `NSPhotoLibraryUsageDescription` at all.
+  ///
+  /// macOS has `PHPickerViewController` too, from **macOS 13** -- measured,
+  /// because this schema first claimed it did not: the class fails to
+  /// typecheck at `-target arm64-apple-macos11.0` with "only available in
+  /// macOS 13 or newer" and compiles at 13.0. The plugin's floor is 11, so the
+  /// macOS side runs the real picker where the system has it and falls back to
+  /// an `NSOpenPanel` filtered to the matching types below that -- the same
+  /// shape `NSComboButton` is handled in. The panel is a substitution rather
+  /// than an equivalent, since it browses the file system instead of the photo
+  /// library, and the Dart side states that against the version range it
+  /// applies to rather than against macOS as a whole.
+  func present(request: NativePhotoPickerRequest, completion: @escaping (Result<[String], Error>) -> Void)
+  /// Takes the picker down, if it is still up.
+  func dismiss(id: Int64) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class PhotoPickerApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `PhotoPickerApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: PhotoPickerApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    /// Puts the picker up and completes with paths to the chosen assets, empty
+    /// if the user cancelled.
+    ///
+    /// Paths to *copies*, in the app's own temporary directory, for the reason
+    /// [FilePickerApi.present] gives at greater length: a `PHPickerResult`
+    /// carries an `NSItemProvider` for an asset that may be hundreds of
+    /// megabytes and may not be on the device yet, and bytes in a channel
+    /// message would be the wrong shape at that size. The caller owns each copy
+    /// from the moment the path arrives.
+    ///
+    /// No photo-library authorisation is asked for, and none is needed:
+    /// `PHPickerViewController` runs out of process and hands back only what the
+    /// user picked, which is the whole reason it replaced
+    /// `UIImagePickerController`. An app using this needs no
+    /// `NSPhotoLibraryUsageDescription` at all.
+    ///
+    /// macOS has `PHPickerViewController` too, from **macOS 13** -- measured,
+    /// because this schema first claimed it did not: the class fails to
+    /// typecheck at `-target arm64-apple-macos11.0` with "only available in
+    /// macOS 13 or newer" and compiles at 13.0. The plugin's floor is 11, so the
+    /// macOS side runs the real picker where the system has it and falls back to
+    /// an `NSOpenPanel` filtered to the matching types below that -- the same
+    /// shape `NSComboButton` is handled in. The panel is a substitution rather
+    /// than an equivalent, since it browses the file system instead of the photo
+    /// library, and the Dart side states that against the version range it
+    /// applies to rather than against macOS as a whole.
+    let presentChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.PhotoPickerApi.present\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      presentChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let requestArg = args[0] as! NativePhotoPickerRequest
+        api.present(request: requestArg) { result in
+          switch result {
+          case .success(let res):
+            reply(wrapResult(res))
+          case .failure(let error):
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      presentChannel.setMessageHandler(nil)
+    }
+    /// Takes the picker down, if it is still up.
+    let dismissChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.PhotoPickerApi.dismiss\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       dismissChannel.setMessageHandler { message, reply in
         let args = message as! [Any?]

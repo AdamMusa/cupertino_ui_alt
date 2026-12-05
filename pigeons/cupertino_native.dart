@@ -2476,3 +2476,443 @@ abstract class FilePickerApi {
   /// Takes the picker down, if it is still up.
   void dismiss(int id);
 }
+
+// ---------------------------------------------------------------------------
+// The framework views
+// ---------------------------------------------------------------------------
+//
+// `WKWebView`, `MKMapView` and `PHPickerViewController`: three classes that
+// bring a whole Apple framework with them rather than a control. Two are
+// embedded and one is presented, so they do not share a shape; what they share
+// is that the hard part is deciding what to expose.
+//
+// Each of these schemas is deliberately narrow, and #52 says why: unlike every
+// control in this package, all three are already covered by an existing plugin
+// -- `webview_flutter` and `image_picker` are flutter.dev's own, and the latter
+// is a `PHPickerViewController` underneath. These exist so that an app already
+// on this package can drop a page or a map in without taking another
+// dependency. Anything past what is here means reaching for those plugins, and
+// the Dart doc of each widget says so by name.
+
+/// How a `CupertinoWebView` was asked to load.
+///
+/// Two cases rather than one nullable field: `loadHTMLString(_:baseURL:)` and
+/// `load(URLRequest)` are different calls with different security models --
+/// an HTML string has whatever origin its base URL gives it, and no base URL
+/// means it can reach nothing.
+enum NativeWebContentKind { url, html }
+
+class WebViewProperties {
+  WebViewProperties({
+    this.theme,
+    this.textDirection,
+    this.contentKind,
+    this.content,
+    this.baseUrl,
+    this.allowsBackForwardGestures,
+    this.scrollEnabled,
+    this.opaque,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// Which of the two load calls [content] is for.
+  NativeWebContentKind? contentKind;
+
+  /// The URL to load, or the HTML to render, as [contentKind] says.
+  ///
+  /// A push whose content equals what the view is already showing does not
+  /// reload: a reload would throw away the user's scroll position and any form
+  /// they had half filled in, and a rebuild that changed some other property
+  /// must not do that. `CupertinoWebView.reload` is how a caller asks for one
+  /// on purpose.
+  String? content;
+
+  /// The origin an HTML string is loaded against, for
+  /// `loadHTMLString(_:baseURL:)`.
+  ///
+  /// Null means no base URL, which is not a neutral default -- it is the
+  /// restrictive one. HTML loaded with no base URL cannot fetch a stylesheet,
+  /// an image or a script from anywhere, so a caller who wants their own
+  /// assets has to name an origin and know what they are doing. Unread when
+  /// [contentKind] is `url`.
+  String? baseUrl;
+
+  /// Whether a swipe from the edge goes back in history.
+  /// `WKWebView.allowsBackForwardNavigationGestures`, which is false by
+  /// default on both platforms.
+  ///
+  /// Worth leaving off inside a Flutter route: an edge swipe is also how a
+  /// `CupertinoPageRoute` is popped, and a web view that claims the gesture
+  /// takes it away from the navigator.
+  bool? allowsBackForwardGestures;
+
+  /// Whether the page scrolls.
+  ///
+  /// iOS only, and it is `scrollView.isScrollEnabled` on the underlying
+  /// `UIScrollView`. A Mac's `WKWebView` has no scroll view to reach, so the
+  /// macOS side ignores this -- the page scrolls, and a caller who wants
+  /// otherwise has to say so in CSS.
+  bool? scrollEnabled;
+
+  /// Whether the view draws its own background.
+  ///
+  /// False lets a page with a transparent body show Flutter through it, which
+  /// is the only way to put a web view on a themed surface without a white
+  /// flash on every load. iOS is `isOpaque` on the view; macOS is
+  /// `setValue(false, forKey: "drawsBackground")`, which is the long-standing
+  /// private-ish route and the native side says as much.
+  bool? opaque;
+}
+
+@HostApi()
+abstract class WebViewApi {
+  void setProperties(WebViewProperties properties);
+
+  /// Runs [javaScript] in the page and completes with its result as a string.
+  ///
+  /// A string rather than a typed value because `evaluateJavaScript` answers
+  /// `Any?` -- a number, a string, a boolean, a dictionary, an array or an
+  /// `NSNull` -- and Pigeon has no union to land that in. The conversions were
+  /// measured rather than assumed, and two of them are not what the obvious
+  /// code would produce:
+  ///
+  ///  * A boolean arrives as `__NSCFBoolean`, whose `stringValue` is **"1"**
+  ///    for true -- indistinguishable from the number 1. It is identified by
+  ///    `CFGetTypeID` instead and sent as "true" or "false".
+  ///  * A dictionary or an array is run through `JSONSerialization` where it
+  ///    will go, because the alternative is an Objective-C `description` in
+  ///    property-list syntax that no Dart caller can parse. A caller who means
+  ///    to parse the result should still have the script `JSON.stringify` it,
+  ///    since that is the only form guaranteed to come back.
+  ///
+  /// Null covers more than "evaluated to nothing": JavaScript `null`,
+  /// `undefined`, `void 0` and a statement with no value all arrive as null,
+  /// the first as an `NSNull` and the rest as a literal nil. `JSON.stringify`
+  /// is how a caller tells them apart -- "null" against nothing at all.
+  ///
+  /// A script that throws is an error rather than a null result. Measured: it
+  /// is `WKErrorDomain` 4 for every such script and its `localizedDescription`
+  /// is the generic "A JavaScript exception occurred" in all cases, with the
+  /// real message in `userInfo["WKJavaScriptExceptionMessage"]`, which
+  /// `WKError.h` does not publish as a constant. The native side digs that out
+  /// so the error says what actually went wrong.
+  @async
+  String? evaluateJavaScript(String javaScript);
+
+  /// Goes back or forward in history, if there is anywhere to go.
+  ///
+  /// Answers whether it moved, so a caller does not have to track
+  /// [WebViewEvents.onHistoryChanged] to know.
+  @async
+  bool goBack();
+
+  @async
+  bool goForward();
+
+  /// Loads the current content again.
+  ///
+  /// Not always `WKWebView.reload()`, and that is measured rather than
+  /// fastidious: a page put up with `loadHTMLString` sits at `about:blank`, so
+  /// `reload()` reloads `about:blank` and the page comes back **empty** --
+  /// `reloadFromOrigin()` too. The one call a caller would make to refresh the
+  /// page is the one that wipes it. So for [NativeWebContentKind.html] the
+  /// native side re-runs `loadHTMLString` with the content it holds, and only
+  /// a URL is reloaded through `reload()`.
+  void reload();
+
+  /// Stops whatever is loading now.
+  ///
+  /// This produces a navigation failure on the native side, not a quiet stop:
+  /// see [WebViewEvents.onNavigationFailed] for why it is not reported as one.
+  void stopLoading();
+}
+
+@FlutterApi()
+abstract class WebViewEvents {
+  /// A navigation has started, with the URL it is going to.
+  void onNavigationStarted(String url);
+
+  /// A navigation has finished. [title] is the page's own, which is often
+  /// empty at this point for a page that sets it from script.
+  void onNavigationFinished(String url, String? title);
+
+  /// A navigation failed. [description] is the system's own message, in the
+  /// user's language, which is the only honest thing to show them.
+  ///
+  /// Two delegate methods produce this -- `didFail` and
+  /// `didFailProvisionalNavigation` -- and **a cancellation is not reported at
+  /// all**. That is `NSURLErrorDomain` -999, and it is excluded on two measured
+  /// grounds rather than one. Its description is "The operation couldn't be
+  /// completed. (NSURLErrorDomain error -999.)", which is not a message to show
+  /// anyone and so fails this event's own standard; and starting a load while
+  /// another is in flight cancels the first with that same -999, so passing it
+  /// on would report a failure every time the user navigated somewhere else.
+  ///
+  /// [url] comes from `userInfo[NSURLErrorFailingURLErrorKey]` and not from
+  /// `webView.url`, which by then is already the page being navigated *to*:
+  /// measured, at the moment a load of `/a` failed, `webView.url` was `/b`.
+  /// (`NSURLErrorFailingURLStringErrorKey` was nil in the same error, so it is
+  /// the URL key or nothing.)
+  void onNavigationFailed(String url, String description);
+
+  /// How far along the current load is, from 0 to 1.
+  /// `WKWebView.estimatedProgress`, observed through KVO because there is no
+  /// delegate call for it.
+  ///
+  /// Reaching 1 is not the same as finishing, in two measured ways. It arrives
+  /// about a millisecond *before* `didFinish`, with `isLoading` still true --
+  /// so a caller hiding a spinner on 1 hides it marginally early rather than
+  /// late. And it reaches 1 for a load that was **stopped**, so it says nothing
+  /// about success: [onNavigationFinished] and [onNavigationFailed] are what
+  /// say how it ended.
+  void onProgress(double progress);
+
+  /// Whether going back or forward would do anything now.
+  void onHistoryChanged(bool canGoBack, bool canGoForward);
+}
+
+/// `MKMapType`, less the three that are not on both platforms.
+///
+/// `mutedStandard` is 11.0 on both and could be here; it is left out because
+/// it exists to put a developer's own overlays on top of a quietened map, and
+/// overlays are explicitly not in this widget's scope. The satellite- and
+/// hybrid-flyover types are left out for the same kind of reason: they are a
+/// camera mode more than a map type, and this widget has no camera.
+enum NativeMapType { standard, satellite, hybrid }
+
+/// A point on the map.
+class NativeCoordinate {
+  NativeCoordinate({this.latitude, this.longitude});
+
+  double? latitude;
+  double? longitude;
+}
+
+/// What the map is looking at: a centre, and how much of the world is in view.
+///
+/// A span in degrees rather than a zoom level, because that is what
+/// `MKCoordinateRegion` is. A zoom level is a tile-server idea; MapKit has
+/// never had one, and inventing a conversion here would be arithmetic this
+/// package made up pretending to be a system metric.
+/// Out of range is fatal here, not merely wrong, which is why both sides
+/// validate before anything reaches MapKit. Measured on macOS 26 and iOS 27:
+/// `-[MKMapView setRegion:animated:]` raises `NSInvalidArgumentException` --
+/// "Invalid Region" -- and kills the process, uncatchably from Swift, for a
+/// latitude past 90, for a NaN in any field, and for a negative span. By
+/// bisection the span ceiling is exactly 180 by 360: 181 by 360 and 180 by 361
+/// both raise.
+///
+/// A span of zero is the one degenerate case MapKit is happy with: it reads it
+/// as "as close as possible" and clamps to the view's closest zoom, which
+/// measured identically on both platforms at 0.000213 by 0.000268 in a 400 by
+/// 400 box. The clamp is a function of the box rather than of the number, so a
+/// span of 1e-7 lands on the same place.
+class NativeMapRegion {
+  NativeMapRegion({
+    this.center,
+    this.latitudeSpan,
+    this.longitudeSpan,
+  });
+
+  NativeCoordinate? center;
+  double? latitudeSpan;
+  double? longitudeSpan;
+}
+
+class NativeMapAnnotation {
+  NativeMapAnnotation({this.id, this.coordinate, this.title, this.subtitle});
+
+  /// The caller's own identifier, which comes back in
+  /// [MapViewEvents.onAnnotationTapped]. Not an index: a caller that adds and
+  /// removes pins would have to track index shifts, and the tap would land on
+  /// the wrong pin for exactly one frame.
+  String? id;
+
+  NativeCoordinate? coordinate;
+  String? title;
+  String? subtitle;
+}
+
+class MapViewProperties {
+  MapViewProperties({
+    this.theme,
+    this.textDirection,
+    this.region,
+    this.mapType,
+    this.annotations,
+    this.showsUserLocation,
+    this.scrollEnabled,
+    this.zoomEnabled,
+    this.rotateEnabled,
+    this.showsCompass,
+    this.showsScale,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// Where to look. A push whose region equals the one the map is already
+  /// showing does not move it -- see [WebViewProperties.content] for why a
+  /// no-op push has to stay a no-op.
+  ///
+  /// With one wrinkle worth knowing, which is MapKit's rather than this
+  /// package's: the map widens one span to its own aspect ratio, so the region
+  /// it reports back is never quite the one it was given -- measured, a 0.05 by
+  /// 0.05 request in a 400 by 400 box reads back as 0.05 by 0.06288. A caller
+  /// that stores [MapViewEvents.onRegionChanged] and feeds it back as `region`
+  /// is therefore pushing a different struct from the one it first sent, so
+  /// that push is a real move. It costs one extra `setRegion`, which fires
+  /// nothing further because the second one genuinely is a no-op, and then it
+  /// is stable. The comparison on the native side is against the struct Dart
+  /// sent and not against `map.region`, for the same reason: comparing against
+  /// the map would make every push look like a move.
+  NativeMapRegion? region;
+
+  NativeMapType? mapType;
+
+  /// The pins, by [NativeMapAnnotation.id]. A push diffs against what the map
+  /// holds rather than clearing and re-adding: re-adding makes every pin drop
+  /// again, which is an animation the user did not ask for.
+  List<NativeMapAnnotation>? annotations;
+
+  /// Whether to show where the user is.
+  ///
+  /// Setting this is what makes MapKit ask for location permission, so it is
+  /// false unless a caller says otherwise, and the widget's documentation says
+  /// the app needs the usage description in its Info.plist. This package does
+  /// not request authorisation itself and does not report it: a caller who
+  /// needs to know has `CLLocationManager` through a location plugin, and a
+  /// half-answer here would be worse than none.
+  bool? showsUserLocation;
+
+  bool? scrollEnabled;
+  bool? zoomEnabled;
+  bool? rotateEnabled;
+
+  /// `showsCompass` and `showsScale`, both of which exist on iOS and macOS --
+  /// but with different defaults, which is the part a caller needs. Measured:
+  /// `showsCompass` starts **true on iOS and false on macOS**, while
+  /// `showsScale` is false on both. So null here has to mean "leave MapKit's
+  /// own", rather than being filled in with a default that would quietly turn
+  /// the iOS compass off.
+  bool? showsCompass;
+  bool? showsScale;
+}
+
+@HostApi()
+abstract class MapViewApi {
+  void setProperties(MapViewProperties properties);
+
+  // Nothing else, and that has a consequence past the one #52 states. Ruling
+  // out camera animation curves also rules out a plain animated pan: with the
+  // region arriving only as a property, every move is `animated: false`. A map
+  // that glides to a new centre needs an imperative call this API does not
+  // have, which is `apple_maps_flutter`'s territory.
+}
+
+@FlutterApi()
+abstract class MapViewEvents {
+  /// The visible region has settled, after a pan or a zoom.
+  ///
+  /// Sent when the move finishes rather than throughout it:
+  /// `regionDidChangeAnimated:` is the delegate call, and a region sent on
+  /// every frame of a pan would be a channel message per frame.
+  ///
+  /// Not sent for this package's own [MapViewProperties.region] push, which is
+  /// the one cause a reader might expect and the one cause excluded: Dart
+  /// already knows where it asked the map to look, and reporting it back is the
+  /// first half of a loop. Measured, so the guard can be exact rather than a
+  /// timer: `setRegion(animated: false)` on a laid-out map fires
+  /// `regionWillChange` and `regionDidChange` synchronously, inside the call,
+  /// once each; the same call on a map with empty bounds -- which is every
+  /// creation-parameter push, before Flutter has sized the view -- fires
+  /// nothing then and one `regionDidChange` at the first real layout.
+  ///
+  /// It *is* sent when a relayout changes the region, because that is a change
+  /// the map made and Dart has no other way to learn: measured, every resize
+  /// fires it, and a 300 by 600 box reporting a 0.0249 by 0.0200 span becomes
+  /// 0.01245 by 0.0400 at 600 by 300. That cannot loop, because pushing the
+  /// reported region back calls `setRegion` with what the map already shows.
+  void onRegionChanged(NativeMapRegion region);
+
+  /// A pin was selected, by the [NativeMapAnnotation.id] the caller gave it.
+  void onAnnotationTapped(String id);
+}
+
+/// What a photo picker is allowed to return.
+///
+/// Three cases rather than the fuller set `PHPickerFilter` has, and two
+/// measured traps behind them. `PHPickerFilter.any(of: [])` does not answer an
+/// empty filter -- it calls `abort()` inside PhotoFoundation, which is not a
+/// catchable exception -- so "no filter" has to reach the configuration as nil
+/// rather than as an empty combination. And on the macOS panel branch, where
+/// these become `UTType`s, `videos` must map through `public.movie` and not
+/// `public.video`: `public.mpeg-4` conforms to the first and not the second,
+/// so filtering on `UTType.video` would hide every `.mp4` and `.mov` the user
+/// owns.
+enum NativePhotoFilter { images, videos, livePhotos }
+
+class NativePhotoPickerRequest {
+  NativePhotoPickerRequest({
+    this.id,
+    this.selectionLimit,
+    this.filters,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this picker for [PhotoPickerApi.dismiss].
+  int? id;
+
+  /// How many assets may be chosen. `PHPickerConfiguration.selectionLimit`,
+  /// where 0 means no limit and 1 is the default.
+  int? selectionLimit;
+
+  /// What may be chosen. Null or empty means everything the picker offers.
+  List<NativePhotoFilter>? filters;
+
+  /// Where the picker comes from. See [NativeFilePickerRequest.anchor]: this
+  /// one is a sheet too, so the anchor is dead in the normal path.
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  NativeBrightness? brightness;
+}
+
+@HostApi()
+abstract class PhotoPickerApi {
+  /// Puts the picker up and completes with paths to the chosen assets, empty
+  /// if the user cancelled.
+  ///
+  /// Paths to *copies*, in the app's own temporary directory, for the reason
+  /// [FilePickerApi.present] gives at greater length: a `PHPickerResult`
+  /// carries an `NSItemProvider` for an asset that may be hundreds of
+  /// megabytes and may not be on the device yet, and bytes in a channel
+  /// message would be the wrong shape at that size. The caller owns each copy
+  /// from the moment the path arrives.
+  ///
+  /// No photo-library authorisation is asked for, and none is needed:
+  /// `PHPickerViewController` runs out of process and hands back only what the
+  /// user picked, which is the whole reason it replaced
+  /// `UIImagePickerController`. An app using this needs no
+  /// `NSPhotoLibraryUsageDescription` at all.
+  ///
+  /// macOS has `PHPickerViewController` too, from **macOS 13** -- measured,
+  /// because this schema first claimed it did not: the class fails to
+  /// typecheck at `-target arm64-apple-macos11.0` with "only available in
+  /// macOS 13 or newer" and compiles at 13.0. The plugin's floor is 11, so the
+  /// macOS side runs the real picker where the system has it and falls back to
+  /// an `NSOpenPanel` filtered to the matching types below that -- the same
+  /// shape `NSComboButton` is handled in. The panel is a substitution rather
+  /// than an equivalent, since it browses the file system instead of the photo
+  /// library, and the Dart side states that against the version range it
+  /// applies to rather than against macOS as a whole.
+  @async
+  List<String> present(NativePhotoPickerRequest request);
+
+  /// Takes the picker down, if it is still up.
+  void dismiss(int id);
+}
