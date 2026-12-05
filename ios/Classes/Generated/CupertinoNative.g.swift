@@ -2933,6 +2933,33 @@ struct TextFieldProperties: Hashable {
   var textAlign: NativeTextAlign? = nil
   var autocorrect: Bool? = nil
   var enableSuggestions: Bool? = nil
+  /// Whether the system turns straight quotes into curly ones, and "--" into
+  /// a dash.
+  ///
+  /// Carried rather than defaulted, for the same reason as
+  /// [TextViewProperties.smartDashes]: upstream decides it, and both default
+  /// to **enabled** unless `obscureText` is on.
+  ///
+  /// The two platforms need this for opposite reasons, measured rather than
+  /// assumed:
+  ///
+  ///  * on iOS, `UITextField.smartQuotesType` and `smartDashesType` both
+  ///    default to `.default` (raw value 0), which leaves the decision to the
+  ///    keyboard and is usually "on". So the common case already agreed with
+  ///    upstream and only an explicit `disabled` was being dropped.
+  ///  * on macOS the properties are not on `NSTextField` at all -- it does not
+  ///    respond to `isAutomaticQuoteSubstitutionEnabled`. Substitution belongs
+  ///    to the window's **field editor**, the `NSTextView` that
+  ///    `currentEditor()` returns while the field is being edited, and there
+  ///    both default to **false**. So the macOS field was doing no
+  ///    substitution at all, and disagreed with upstream's default as well as
+  ///    with an explicit one.
+  ///
+  /// One consequence of where the macOS properties live: a window has a
+  /// single field editor, shared by every field in it, so this has to be set
+  /// each time the field begins editing rather than once when it is built.
+  var smartDashes: Bool? = nil
+  var smartQuotes: Bool? = nil
   /// Null when unlimited, or when `maxLengthEnforcement` leaves enforcement to
   /// Dart.
   var maxLength: Int64? = nil
@@ -2973,22 +3000,24 @@ struct TextFieldProperties: Hashable {
     let textAlign: NativeTextAlign? = nilOrValue(pigeonVar_list[14])
     let autocorrect: Bool? = nilOrValue(pigeonVar_list[15])
     let enableSuggestions: Bool? = nilOrValue(pigeonVar_list[16])
-    let maxLength: Int64? = nilOrValue(pigeonVar_list[17])
-    let clearButtonMode: NativeOverlayVisibilityMode? = nilOrValue(pigeonVar_list[18])
-    let keyboardAppearance: NativeBrightness? = nilOrValue(pigeonVar_list[19])
-    let autofillHint: NativeAutofillHint? = nilOrValue(pigeonVar_list[20])
-    let fontSize: Double? = nilOrValue(pigeonVar_list[21])
-    let fontWeight: NativeFontWeight? = nilOrValue(pigeonVar_list[22])
-    let letterSpacing: Double? = nilOrValue(pigeonVar_list[23])
-    let foregroundColor: Int64? = nilOrValue(pigeonVar_list[24])
-    let placeholderColor: Int64? = nilOrValue(pigeonVar_list[25])
-    let placeholderFontSize: Double? = nilOrValue(pigeonVar_list[26])
-    let cursorColor: Int64? = nilOrValue(pigeonVar_list[27])
-    let backgroundColor: Int64? = nilOrValue(pigeonVar_list[28])
-    let borderColor: Int64? = nilOrValue(pigeonVar_list[29])
-    let borderWidth: Double? = nilOrValue(pigeonVar_list[30])
-    let borderRadius: Double? = nilOrValue(pigeonVar_list[31])
-    let contentInsets: NativeEdgeInsets? = nilOrValue(pigeonVar_list[32])
+    let smartDashes: Bool? = nilOrValue(pigeonVar_list[17])
+    let smartQuotes: Bool? = nilOrValue(pigeonVar_list[18])
+    let maxLength: Int64? = nilOrValue(pigeonVar_list[19])
+    let clearButtonMode: NativeOverlayVisibilityMode? = nilOrValue(pigeonVar_list[20])
+    let keyboardAppearance: NativeBrightness? = nilOrValue(pigeonVar_list[21])
+    let autofillHint: NativeAutofillHint? = nilOrValue(pigeonVar_list[22])
+    let fontSize: Double? = nilOrValue(pigeonVar_list[23])
+    let fontWeight: NativeFontWeight? = nilOrValue(pigeonVar_list[24])
+    let letterSpacing: Double? = nilOrValue(pigeonVar_list[25])
+    let foregroundColor: Int64? = nilOrValue(pigeonVar_list[26])
+    let placeholderColor: Int64? = nilOrValue(pigeonVar_list[27])
+    let placeholderFontSize: Double? = nilOrValue(pigeonVar_list[28])
+    let cursorColor: Int64? = nilOrValue(pigeonVar_list[29])
+    let backgroundColor: Int64? = nilOrValue(pigeonVar_list[30])
+    let borderColor: Int64? = nilOrValue(pigeonVar_list[31])
+    let borderWidth: Double? = nilOrValue(pigeonVar_list[32])
+    let borderRadius: Double? = nilOrValue(pigeonVar_list[33])
+    let contentInsets: NativeEdgeInsets? = nilOrValue(pigeonVar_list[34])
 
     return TextFieldProperties(
       theme: theme,
@@ -3008,6 +3037,8 @@ struct TextFieldProperties: Hashable {
       textAlign: textAlign,
       autocorrect: autocorrect,
       enableSuggestions: enableSuggestions,
+      smartDashes: smartDashes,
+      smartQuotes: smartQuotes,
       maxLength: maxLength,
       clearButtonMode: clearButtonMode,
       keyboardAppearance: keyboardAppearance,
@@ -3045,6 +3076,8 @@ struct TextFieldProperties: Hashable {
       textAlign,
       autocorrect,
       enableSuggestions,
+      smartDashes,
+      smartQuotes,
       maxLength,
       clearButtonMode,
       keyboardAppearance,
@@ -3067,7 +3100,7 @@ struct TextFieldProperties: Hashable {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.selectionStart, rhs.selectionStart) && deepEqualsCupertinoNative(lhs.selectionEnd, rhs.selectionEnd) && deepEqualsCupertinoNative(lhs.placeholder, rhs.placeholder) && deepEqualsCupertinoNative(lhs.searchStyle, rhs.searchStyle) && deepEqualsCupertinoNative(lhs.chrome, rhs.chrome) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled) && deepEqualsCupertinoNative(lhs.readOnly, rhs.readOnly) && deepEqualsCupertinoNative(lhs.obscureText, rhs.obscureText) && deepEqualsCupertinoNative(lhs.keyboardType, rhs.keyboardType) && deepEqualsCupertinoNative(lhs.textInputAction, rhs.textInputAction) && deepEqualsCupertinoNative(lhs.textCapitalization, rhs.textCapitalization) && deepEqualsCupertinoNative(lhs.textAlign, rhs.textAlign) && deepEqualsCupertinoNative(lhs.autocorrect, rhs.autocorrect) && deepEqualsCupertinoNative(lhs.enableSuggestions, rhs.enableSuggestions) && deepEqualsCupertinoNative(lhs.maxLength, rhs.maxLength) && deepEqualsCupertinoNative(lhs.clearButtonMode, rhs.clearButtonMode) && deepEqualsCupertinoNative(lhs.keyboardAppearance, rhs.keyboardAppearance) && deepEqualsCupertinoNative(lhs.autofillHint, rhs.autofillHint) && deepEqualsCupertinoNative(lhs.fontSize, rhs.fontSize) && deepEqualsCupertinoNative(lhs.fontWeight, rhs.fontWeight) && deepEqualsCupertinoNative(lhs.letterSpacing, rhs.letterSpacing) && deepEqualsCupertinoNative(lhs.foregroundColor, rhs.foregroundColor) && deepEqualsCupertinoNative(lhs.placeholderColor, rhs.placeholderColor) && deepEqualsCupertinoNative(lhs.placeholderFontSize, rhs.placeholderFontSize) && deepEqualsCupertinoNative(lhs.cursorColor, rhs.cursorColor) && deepEqualsCupertinoNative(lhs.backgroundColor, rhs.backgroundColor) && deepEqualsCupertinoNative(lhs.borderColor, rhs.borderColor) && deepEqualsCupertinoNative(lhs.borderWidth, rhs.borderWidth) && deepEqualsCupertinoNative(lhs.borderRadius, rhs.borderRadius) && deepEqualsCupertinoNative(lhs.contentInsets, rhs.contentInsets)
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.text, rhs.text) && deepEqualsCupertinoNative(lhs.selectionStart, rhs.selectionStart) && deepEqualsCupertinoNative(lhs.selectionEnd, rhs.selectionEnd) && deepEqualsCupertinoNative(lhs.placeholder, rhs.placeholder) && deepEqualsCupertinoNative(lhs.searchStyle, rhs.searchStyle) && deepEqualsCupertinoNative(lhs.chrome, rhs.chrome) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled) && deepEqualsCupertinoNative(lhs.readOnly, rhs.readOnly) && deepEqualsCupertinoNative(lhs.obscureText, rhs.obscureText) && deepEqualsCupertinoNative(lhs.keyboardType, rhs.keyboardType) && deepEqualsCupertinoNative(lhs.textInputAction, rhs.textInputAction) && deepEqualsCupertinoNative(lhs.textCapitalization, rhs.textCapitalization) && deepEqualsCupertinoNative(lhs.textAlign, rhs.textAlign) && deepEqualsCupertinoNative(lhs.autocorrect, rhs.autocorrect) && deepEqualsCupertinoNative(lhs.enableSuggestions, rhs.enableSuggestions) && deepEqualsCupertinoNative(lhs.smartDashes, rhs.smartDashes) && deepEqualsCupertinoNative(lhs.smartQuotes, rhs.smartQuotes) && deepEqualsCupertinoNative(lhs.maxLength, rhs.maxLength) && deepEqualsCupertinoNative(lhs.clearButtonMode, rhs.clearButtonMode) && deepEqualsCupertinoNative(lhs.keyboardAppearance, rhs.keyboardAppearance) && deepEqualsCupertinoNative(lhs.autofillHint, rhs.autofillHint) && deepEqualsCupertinoNative(lhs.fontSize, rhs.fontSize) && deepEqualsCupertinoNative(lhs.fontWeight, rhs.fontWeight) && deepEqualsCupertinoNative(lhs.letterSpacing, rhs.letterSpacing) && deepEqualsCupertinoNative(lhs.foregroundColor, rhs.foregroundColor) && deepEqualsCupertinoNative(lhs.placeholderColor, rhs.placeholderColor) && deepEqualsCupertinoNative(lhs.placeholderFontSize, rhs.placeholderFontSize) && deepEqualsCupertinoNative(lhs.cursorColor, rhs.cursorColor) && deepEqualsCupertinoNative(lhs.backgroundColor, rhs.backgroundColor) && deepEqualsCupertinoNative(lhs.borderColor, rhs.borderColor) && deepEqualsCupertinoNative(lhs.borderWidth, rhs.borderWidth) && deepEqualsCupertinoNative(lhs.borderRadius, rhs.borderRadius) && deepEqualsCupertinoNative(lhs.contentInsets, rhs.contentInsets)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -3089,6 +3122,8 @@ struct TextFieldProperties: Hashable {
     deepHashCupertinoNative(value: textAlign, hasher: &hasher)
     deepHashCupertinoNative(value: autocorrect, hasher: &hasher)
     deepHashCupertinoNative(value: enableSuggestions, hasher: &hasher)
+    deepHashCupertinoNative(value: smartDashes, hasher: &hasher)
+    deepHashCupertinoNative(value: smartQuotes, hasher: &hasher)
     deepHashCupertinoNative(value: maxLength, hasher: &hasher)
     deepHashCupertinoNative(value: clearButtonMode, hasher: &hasher)
     deepHashCupertinoNative(value: keyboardAppearance, hasher: &hasher)

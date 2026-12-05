@@ -92,6 +92,13 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
     if #available(iOS 17.0, *) {
       field.inlinePredictionType = (properties.enableSuggestions ?? true) ? .yes : .no
     }
+    // Measured: both traits default to `.default` (raw value 0), which leaves
+    // the decision to the keyboard, so the field has to be told explicitly --
+    // otherwise an `obscureText` or an explicitly disabled field still gets
+    // curly quotes. Upstream defaults both to enabled, which is why `true` is
+    // the fallback here rather than `.default`.
+    field.smartQuotesType = (properties.smartQuotes ?? true) ? .yes : .no
+    field.smartDashesType = (properties.smartDashes ?? true) ? .yes : .no
     field.textAlignment = Self.alignment(properties.textAlign)
     field.semanticContentAttribute = TextDirectionCodec.semanticContentAttribute(
       properties.textDirection)

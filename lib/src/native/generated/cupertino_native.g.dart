@@ -3128,6 +3128,8 @@ class TextFieldProperties {
     this.textAlign,
     this.autocorrect,
     this.enableSuggestions,
+    this.smartDashes,
+    this.smartQuotes,
     this.maxLength,
     this.clearButtonMode,
     this.keyboardAppearance,
@@ -3184,6 +3186,35 @@ class TextFieldProperties {
 
   bool? enableSuggestions;
 
+  /// Whether the system turns straight quotes into curly ones, and "--" into
+  /// a dash.
+  ///
+  /// Carried rather than defaulted, for the same reason as
+  /// [TextViewProperties.smartDashes]: upstream decides it, and both default
+  /// to **enabled** unless `obscureText` is on.
+  ///
+  /// The two platforms need this for opposite reasons, measured rather than
+  /// assumed:
+  ///
+  ///  * on iOS, `UITextField.smartQuotesType` and `smartDashesType` both
+  ///    default to `.default` (raw value 0), which leaves the decision to the
+  ///    keyboard and is usually "on". So the common case already agreed with
+  ///    upstream and only an explicit `disabled` was being dropped.
+  ///  * on macOS the properties are not on `NSTextField` at all -- it does not
+  ///    respond to `isAutomaticQuoteSubstitutionEnabled`. Substitution belongs
+  ///    to the window's **field editor**, the `NSTextView` that
+  ///    `currentEditor()` returns while the field is being edited, and there
+  ///    both default to **false**. So the macOS field was doing no
+  ///    substitution at all, and disagreed with upstream's default as well as
+  ///    with an explicit one.
+  ///
+  /// One consequence of where the macOS properties live: a window has a
+  /// single field editor, shared by every field in it, so this has to be set
+  /// each time the field begins editing rather than once when it is built.
+  bool? smartDashes;
+
+  bool? smartQuotes;
+
   /// Null when unlimited, or when `maxLengthEnforcement` leaves enforcement to
   /// Dart.
   int? maxLength;
@@ -3238,6 +3269,8 @@ class TextFieldProperties {
       textAlign,
       autocorrect,
       enableSuggestions,
+      smartDashes,
+      smartQuotes,
       maxLength,
       clearButtonMode,
       keyboardAppearance,
@@ -3281,22 +3314,24 @@ class TextFieldProperties {
       textAlign: result[14] as NativeTextAlign?,
       autocorrect: result[15] as bool?,
       enableSuggestions: result[16] as bool?,
-      maxLength: result[17] as int?,
-      clearButtonMode: result[18] as NativeOverlayVisibilityMode?,
-      keyboardAppearance: result[19] as NativeBrightness?,
-      autofillHint: result[20] as NativeAutofillHint?,
-      fontSize: result[21] as double?,
-      fontWeight: result[22] as NativeFontWeight?,
-      letterSpacing: result[23] as double?,
-      foregroundColor: result[24] as int?,
-      placeholderColor: result[25] as int?,
-      placeholderFontSize: result[26] as double?,
-      cursorColor: result[27] as int?,
-      backgroundColor: result[28] as int?,
-      borderColor: result[29] as int?,
-      borderWidth: result[30] as double?,
-      borderRadius: result[31] as double?,
-      contentInsets: result[32] as NativeEdgeInsets?,
+      smartDashes: result[17] as bool?,
+      smartQuotes: result[18] as bool?,
+      maxLength: result[19] as int?,
+      clearButtonMode: result[20] as NativeOverlayVisibilityMode?,
+      keyboardAppearance: result[21] as NativeBrightness?,
+      autofillHint: result[22] as NativeAutofillHint?,
+      fontSize: result[23] as double?,
+      fontWeight: result[24] as NativeFontWeight?,
+      letterSpacing: result[25] as double?,
+      foregroundColor: result[26] as int?,
+      placeholderColor: result[27] as int?,
+      placeholderFontSize: result[28] as double?,
+      cursorColor: result[29] as int?,
+      backgroundColor: result[30] as int?,
+      borderColor: result[31] as int?,
+      borderWidth: result[32] as double?,
+      borderRadius: result[33] as double?,
+      contentInsets: result[34] as NativeEdgeInsets?,
     );
   }
 
@@ -3326,6 +3361,8 @@ class TextFieldProperties {
         _deepEquals(textAlign, other.textAlign) &&
         _deepEquals(autocorrect, other.autocorrect) &&
         _deepEquals(enableSuggestions, other.enableSuggestions) &&
+        _deepEquals(smartDashes, other.smartDashes) &&
+        _deepEquals(smartQuotes, other.smartQuotes) &&
         _deepEquals(maxLength, other.maxLength) &&
         _deepEquals(clearButtonMode, other.clearButtonMode) &&
         _deepEquals(keyboardAppearance, other.keyboardAppearance) &&

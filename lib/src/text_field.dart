@@ -1696,6 +1696,8 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
       textAlign: widget.textAlign,
       autocorrect: widget.autocorrect ?? true,
       enableSuggestions: widget.enableSuggestions,
+      smartDashes: widget.smartDashesType == SmartDashesType.enabled,
+      smartQuotes: widget.smartQuotesType == SmartQuotesType.enabled,
       searchStyle: nativeSearchStyle,
       chrome: NativeTextFieldChrome.of(
         decoration: widget.decoration,

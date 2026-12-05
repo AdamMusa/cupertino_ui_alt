@@ -106,6 +106,8 @@ class NativeCupertinoTextField extends StatefulWidget {
     required this.textAlign,
     required this.autocorrect,
     required this.enableSuggestions,
+    required this.smartDashes,
+    required this.smartQuotes,
     required this.searchStyle,
     required this.chrome,
     this.placeholder,
@@ -167,6 +169,20 @@ class NativeCupertinoTextField extends StatefulWidget {
 
   /// Whether to offer predictive suggestions.
   final bool enableSuggestions;
+
+  /// Whether the system turns "--" into a dash and straight quotes into curly
+  /// ones, from upstream's `smartDashesType` and `smartQuotesType`.
+  ///
+  /// Carried rather than left to the platform, because the two platforms
+  /// disagree with each other and macOS disagrees with upstream. Measured:
+  /// `UITextField` leaves both at `.default`, which the keyboard usually
+  /// reads as "on"; a macOS field editor defaults both to **false**, so the
+  /// AppKit field was substituting nothing at all. Neither honoured an
+  /// explicit `SmartQuotesType.disabled`.
+  final bool smartDashes;
+
+  /// The quotes half of [smartDashes].
+  final bool smartQuotes;
 
   /// Whether to use `UISearchTextField` / `NSSearchField` rather than the
   /// plain field.
@@ -485,6 +501,8 @@ class _NativeCupertinoTextFieldState extends State<NativeCupertinoTextField>
       textAlign: _textAlign(widget.textAlign),
       autocorrect: widget.autocorrect,
       enableSuggestions: widget.enableSuggestions,
+      smartDashes: widget.smartDashes,
+      smartQuotes: widget.smartQuotes,
       maxLength: widget.maxLengthEnforced ? widget.maxLength : null,
       clearButtonMode: _clearButtonMode(widget.clearButtonMode),
       keyboardAppearance: keyboardAppearance == null

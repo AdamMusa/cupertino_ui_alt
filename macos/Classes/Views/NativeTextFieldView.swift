@@ -41,6 +41,19 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
   /// field editor only exists once editing has begun.
   private var cursorColor: NSColor?
 
+  /// Whether the field editor substitutes curly quotes and dashes, from the
+  /// last applied struct.
+  ///
+  /// Held for the same reason as `cursorColor`, and more sharply: these are
+  /// not properties of `NSTextField` at all. Measured -- `NSTextField` does
+  /// not respond to `isAutomaticQuoteSubstitutionEnabled`; substitution lives
+  /// on the field editor, the `NSTextView` that `currentEditor()` returns
+  /// while this field is being edited. A window has one field editor shared
+  /// by all of its fields, so this is re-applied every time editing begins
+  /// rather than once when the field is built.
+  private var smartQuotes = true
+  private var smartDashes = true
+
   override func build() {
     // Nothing is built here. Which `NSTextField` subclass this view needs is
     // one of its properties, and properties arrive after `build()`: the field
@@ -65,6 +78,8 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
   override func apply(_ properties: TextFieldProperties) {
     maxLength = properties.maxLength.map(Int.init)
     cursorColor = ColorCodec.color(properties.cursorColor)
+    smartQuotes = properties.smartQuotes ?? true
+    smartDashes = properties.smartDashes ?? true
     installIfNeeded(properties)
     applyText(properties)
     applySelection(properties)
@@ -78,9 +93,7 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
     field.alignment = Self.alignment(properties.textAlign)
     field.isAutomaticTextCompletionEnabled = properties.autocorrect ?? true
     field.contentType = Self.contentType(properties.autofillHint)
-    // AppKit draws the insertion point in the field's own insertion-point
-    // colour, which lives on the field editor rather than on the field.
-    (field.currentEditor() as? NSTextView)?.insertionPointColor = cursorColor ?? NSColor.textColor
+    applyFieldEditorTraits()
     applyDecoration(properties)
     (field.cell as? NativePaddedTextFieldCell)?.contentInsets = contentInsets(properties)
     field.needsLayout = true
@@ -315,13 +328,43 @@ class NativeTextFieldView: TypedNativeControlPlatformView<TextFieldProperties>, 
 
   func controlTextDidBeginEditing(_ obj: Notification) {
     events.onFocusChange(focused: true) { _ in }
-    // The insertion-point colour lives on the field editor, which only exists
-    // once editing has begun.
-    (field.currentEditor() as? NSTextView)?.insertionPointColor = cursorColor ?? NSColor.textColor
+    // The field editor only exists once editing has begun, so everything that
+    // lives on it has to be set again here.
+    applyFieldEditorTraits()
   }
 
   func controlTextDidEndEditing(_ obj: Notification) {
     events.onFocusChange(focused: false) { _ in }
+  }
+
+  /// Applies the properties that live on the field editor rather than on the
+  /// field: the insertion-point colour and the substitutions.
+  ///
+  /// Measured, and the reason this is a method rather than two lines in
+  /// `apply`. A freestanding `NSTextView` defaults quote and dash
+  /// substitution to **true**; a field editor defaults both to **false**, so
+  /// AppKit deliberately leaves single-line fields alone. Upstream defaults
+  /// `smartQuotesType` and `smartDashesType` to *enabled*, so without this
+  /// the native field both ignored an explicit `disabled` and disagreed with
+  /// upstream's own default -- and with the text view behind the same widget
+  /// at `maxLines: 2`.
+  ///
+  /// Text replacement is the user's own substitution table, a system setting
+  /// and not one of upstream's properties. A field editor defaults it to
+  /// **true**; the text view turns it off, so this turns it off too, for the
+  /// same reason: a field that expands the user's abbreviations is not what a
+  /// text field does, and the two halves of one widget should not differ.
+  ///
+  /// One caveat, from the field editor being shared: these settings outlive
+  /// this field, and an `NSTextField` in the same window that is not one of
+  /// ours would inherit whatever the last of ours left behind. Every field of
+  /// ours sets them on `controlTextDidBeginEditing`, so ours never inherit.
+  private func applyFieldEditorTraits() {
+    guard let editor = field.currentEditor() as? NSTextView else { return }
+    editor.insertionPointColor = cursorColor ?? NSColor.textColor
+    editor.isAutomaticQuoteSubstitutionEnabled = smartQuotes
+    editor.isAutomaticDashSubstitutionEnabled = smartDashes
+    editor.isAutomaticTextReplacementEnabled = false
   }
 
   /// Trims the text to `maxLength`.
