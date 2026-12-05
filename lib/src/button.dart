@@ -12,6 +12,10 @@ import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
 import 'constants.dart';
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_button.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'text_theme.dart';
 import 'theme.dart';
 
@@ -532,6 +536,62 @@ class _CupertinoButtonState extends State<CupertinoButton> with SingleTickerProv
     final MouseCursor effectiveMouseCursor =
         WidgetStateProperty.resolveAs<MouseCursor?>(widget.mouseCursor, states) ??
         _defaultCursor.resolve(states);
+
+    // cupertino_ui_alt: render a real UIButton/NSButton when one can express
+    // this configuration. Everything above is reused rather than recomputed --
+    // the colours, the text style and the minimum size are what decide the
+    // button's box, and the native path has to agree with them exactly or
+    // swapping backends would move the button on screen.
+    final String? nativeFallback = NativeCupertinoButton.fallbackReason(
+      child: widget.child,
+      borderRadius: widget.borderRadius,
+      alignment: widget.alignment,
+      pressedOpacity: widget.pressedOpacity,
+    );
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.button,
+      fallback: nativeFallback,
+    )) {
+      final BorderRadius effectiveBorderRadius =
+          widget.borderRadius ?? kCupertinoButtonSizeBorderRadius[widget.sizeStyle]!;
+      return NativeCupertinoButton(
+        label: NativeCupertinoButton.describe(widget.child)!,
+        layoutChild: DefaultTextStyle(
+          style: textStyle,
+          child: IconTheme(data: iconTheme, child: widget.child),
+        ),
+        style: switch (widget._style) {
+          _CupertinoButtonStyle.plain => NativeButtonStyle.plain,
+          _CupertinoButtonStyle.tinted => NativeButtonStyle.tinted,
+          _CupertinoButtonStyle.filled => NativeButtonStyle.filled,
+        },
+        enabled: enabled,
+        onPressed: widget.onPressed,
+        onLongPress: widget.onLongPress,
+        padding: widget.padding ?? kCupertinoButtonPadding[widget.sizeStyle]!,
+        minimumSize: Size(
+          minimumSize?.width ??
+              kCupertinoButtonMinSize[widget.sizeStyle] ??
+              kMinInteractiveDimensionCupertino,
+          minimumSize?.height ??
+              kCupertinoButtonMinSize[widget.sizeStyle] ??
+              kMinInteractiveDimensionCupertino,
+        ),
+        textStyle: textStyle,
+        foregroundColor: effectiveForegroundColor,
+        backgroundColor: backgroundColor != null && !enabled
+            ? CupertinoDynamicColor.resolve(widget.disabledColor, context)
+            : backgroundColor,
+        cornerRadius: effectiveBorderRadius.topLeft.x,
+        alignment: widget.alignment,
+        focusColor: effectiveFocusOutlineColor,
+        focusNode: widget.focusNode,
+        onFocusChange: widget.onFocusChange,
+        autofocus: widget.autofocus,
+        mouseCursor: effectiveMouseCursor,
+      );
+    }
 
     final shapeDecoration = ShapeDecoration(
       shape: RoundedSuperellipseBorder(

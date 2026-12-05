@@ -1,0 +1,425 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+/// @docImport '../../button.dart';
+/// @docImport '../cupertino_icon.dart';
+library;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+
+import '../native_backend.dart';
+import '../native_codec.dart';
+import '../native_control.dart';
+import '../native_view.dart';
+
+/// Which `UIButton.Configuration` a [CupertinoButton] corresponds to.
+///
+/// [CupertinoButton]'s own style is private to upstream, so the call site in
+/// `button.dart` maps it onto this.
+enum NativeButtonStyle {
+  /// No background, primary foreground colour. `UIButton.Configuration.plain`.
+  plain,
+
+  /// Translucent background. `UIButton.Configuration.tinted`.
+  tinted,
+
+  /// Solid background. `UIButton.Configuration.filled`.
+  filled,
+}
+
+/// What a [CupertinoButton]'s child boils down to for a native button.
+///
+/// `UIButton` and `NSButton` take a title and an image rather than an arbitrary
+/// view, and lay the two out themselves. A child that reduces to a title, an
+/// image, or an image beside a title therefore has a native form. See
+/// [NativeCupertinoButton.describe].
+@immutable
+class NativeButtonLabel {
+  /// A button labelled with text.
+  const NativeButtonLabel.title(String this.title)
+    : symbol = null,
+      symbolLeading = true,
+      spacing = 0.0;
+
+  /// A button labelled with an SF Symbol.
+  const NativeButtonLabel.symbol(String this.symbol)
+    : title = null,
+      symbolLeading = true,
+      spacing = 0.0;
+
+  /// A button labelled with an SF Symbol beside a title.
+  ///
+  /// [spacing] is the gap between the two, which the system control draws
+  /// itself: the [SizedBox] that asked for it is not laid out on this path.
+  const NativeButtonLabel.symbolAndTitle({
+    required String this.symbol,
+    required String this.title,
+    required this.symbolLeading,
+    required this.spacing,
+  });
+
+  /// The button's title, if it has one.
+  final String? title;
+
+  /// The button's SF Symbol, if it has one.
+  final String? symbol;
+
+  /// Whether the symbol comes before the title in reading order.
+  final bool symbolLeading;
+
+  /// The gap between the symbol and the title.
+  final double spacing;
+
+  @override
+  bool operator ==(Object other) {
+    return other is NativeButtonLabel &&
+        other.title == title &&
+        other.symbol == symbol &&
+        other.symbolLeading == symbolLeading &&
+        other.spacing == spacing;
+  }
+
+  @override
+  int get hashCode => Object.hash(title, symbol, symbolLeading, spacing);
+}
+
+/// Renders a [CupertinoButton] as a real `UIButton` (iOS) or `NSButton`
+/// (macOS).
+///
+/// ## What the native button owns, and what Flutter keeps
+///
+/// The system button draws the background, the corner shape, the label and the
+/// press feedback, and it handles its own touches — which is the point of
+/// rendering natively, and is why `UIButton`'s own highlight replaces
+/// upstream's [CupertinoButton.pressedOpacity] fade on this path.
+///
+/// Flutter keeps everything that decides *where* the button is. The box is
+/// still measured by laying out the child widget upstream would have built,
+/// with the same padding, minimum size and text style, so swapping to a native
+/// button never moves anything on screen. The child is laid out and not
+/// painted, which costs a layout pass and no raster work.
+///
+/// Focus also stays in Flutter, via [FocusableActionDetector], so a
+/// [CupertinoButton] in the native path still joins the traversal order,
+/// still honours [CupertinoButton.focusNode] and [CupertinoButton.autofocus],
+/// and is still activated by space or enter.
+class NativeCupertinoButton extends StatefulWidget {
+  /// Creates the native backing for a [CupertinoButton].
+  const NativeCupertinoButton({
+    super.key,
+    required this.label,
+    required this.layoutChild,
+    required this.style,
+    required this.enabled,
+    required this.onPressed,
+    required this.onLongPress,
+    required this.padding,
+    required this.minimumSize,
+    required this.textStyle,
+    required this.foregroundColor,
+    required this.backgroundColor,
+    required this.cornerRadius,
+    required this.alignment,
+    this.focusColor,
+    this.focusNode,
+    this.onFocusChange,
+    this.autofocus = false,
+    this.mouseCursor,
+  });
+
+  /// The title or symbol the native button draws.
+  final NativeButtonLabel label;
+
+  /// The widget whose layout decides the button's size.
+  ///
+  /// This is the child subtree [CupertinoButton] would have built, padding and
+  /// text style included. It is laid out but never painted.
+  final Widget layoutChild;
+
+  /// Which `UIButton.Configuration` to use.
+  final NativeButtonStyle style;
+
+  /// Whether the button can be pressed.
+  final bool enabled;
+
+  /// Called when the button is pressed.
+  final VoidCallback? onPressed;
+
+  /// Called when the button is long-pressed.
+  final VoidCallback? onLongPress;
+
+  /// The padding between the button's edge and its label.
+  final EdgeInsetsGeometry padding;
+
+  /// The smallest box the button may occupy.
+  final Size minimumSize;
+
+  /// The resolved text style for the title.
+  final TextStyle textStyle;
+
+  /// The label's colour.
+  final Color foregroundColor;
+
+  /// The background colour, or null for a button with no background.
+  final Color? backgroundColor;
+
+  /// The corner radius. Only a uniform radius reaches here; see
+  /// [describe].
+  final double cornerRadius;
+
+  /// How the label sits inside the button. One of the nine [Alignment]s
+  /// a native content alignment can express.
+  final AlignmentGeometry alignment;
+
+  /// The focus ring's colour.
+  final Color? focusColor;
+
+  /// {@macro flutter.widgets.Focus.focusNode}
+  final FocusNode? focusNode;
+
+  /// Called when the button gains or loses focus.
+  final ValueChanged<bool>? onFocusChange;
+
+  /// {@macro flutter.widgets.Focus.autofocus}
+  final bool autofocus;
+
+  /// The cursor to show over the button.
+  final MouseCursor? mouseCursor;
+
+  /// What [child] reduces to for a native button, or null if it reduces to
+  /// nothing a native button can draw.
+  ///
+  /// `UIButton` and `NSButton` hold a title and an image, and lay them out
+  /// themselves. A [Text] becomes the title; a [CupertinoIcon] or an [Icon]
+  /// whose glyph has an SF Symbol becomes the image; and a [Row] of the two —
+  /// the usual way to write an icon button that also has a label — becomes
+  /// both, with the system drawing the gap the [SizedBox] between them asked
+  /// for. A child that is none of those, such as a [Container] or anything
+  /// custom, has no native form, so those buttons keep upstream's
+  /// implementation and look exactly as they do in `package:cupertino_ui`.
+  static NativeButtonLabel? describe(Widget child) {
+    if (NativeCodec.titleOf(child) case final String title) {
+      return NativeButtonLabel.title(title);
+    }
+    if (NativeCodec.symbolOf(child) case final String symbol) {
+      return NativeButtonLabel.symbol(symbol);
+    }
+    if (child is Row) {
+      return _describeRow(child);
+    }
+    return null;
+  }
+
+  /// A [Row] of an icon and a label, as a native image and title.
+  ///
+  /// The row has a native form only when it reduces to exactly one symbol and
+  /// one title with nothing between them but a gap. Anything else the row puts
+  /// in the button — a second label, an [Expanded], a widget with no native
+  /// form — means the whole button keeps the painter, because a system control
+  /// lays its own content out and cannot reproduce that arrangement.
+  static NativeButtonLabel? _describeRow(Row row) {
+    // Only a row that hugs its children can be reproduced: the system control
+    // sizes its own content, so a row that stretched to its constraints would
+    // put the label somewhere else.
+    if (row.mainAxisSize != MainAxisSize.min) {
+      return null;
+    }
+    String? symbol;
+    String? title;
+    bool symbolFirst = true;
+    double spacing = 0.0;
+    for (final Widget part in row.children) {
+      if (part is SizedBox && part.child == null) {
+        // The gap between the icon and the label. The system control draws it
+        // from its own image padding, so this box is not laid out natively.
+        spacing += part.width ?? 0.0;
+        continue;
+      }
+      if (NativeCodec.symbolOf(part) case final String found) {
+        if (symbol != null) {
+          return null;
+        }
+        symbol = found;
+        symbolFirst = title == null;
+        continue;
+      }
+      if (NativeCodec.titleOf(part) case final String found) {
+        if (title != null) {
+          return null;
+        }
+        title = found;
+        continue;
+      }
+      return null;
+    }
+    if (symbol == null || title == null) {
+      return null;
+    }
+    return NativeButtonLabel.symbolAndTitle(
+      symbol: symbol,
+      title: title,
+      symbolLeading: symbolFirst,
+      spacing: spacing,
+    );
+  }
+
+  /// Why this configuration cannot be rendered by a system button, or null if
+  /// it can.
+  static String? fallbackReason({
+    required Widget child,
+    required BorderRadius? borderRadius,
+    required AlignmentGeometry alignment,
+    required double? pressedOpacity,
+  }) {
+    return CupertinoNativeBackend.describeFallback(<String, bool>{
+      'the child is not a Text or an icon with an SF Symbol': describe(child) == null,
+      // UIButton.Configuration.background has one cornerRadius, not four.
+      'borderRadius has corners that differ': borderRadius != null && !_isUniform(borderRadius),
+      // A native button aligns its content on each axis with three stops, so
+      // the nine Alignments map and nothing else does -- an AlignmentDirectional
+      // or an off-grid Alignment keeps the painter.
+      'alignment is not an edge or the centre': !_alignments.containsKey(alignment),
+      // The native button runs its own press feedback. Honouring an explicit
+      // pressedOpacity would mean suppressing that and fading the platform view
+      // instead, which is the Flutter-painted behaviour wearing a native label.
+      'pressedOpacity was set explicitly': pressedOpacity != null && pressedOpacity != 0.4,
+    });
+  }
+
+  static bool _isUniform(BorderRadius radius) {
+    return radius.topLeft == radius.topRight &&
+        radius.topLeft == radius.bottomLeft &&
+        radius.topLeft == radius.bottomRight &&
+        radius.topLeft.x == radius.topLeft.y;
+  }
+
+  /// The alignments a native button's content alignment can express.
+  ///
+  /// `UIButton` aligns its content on each axis independently, with three stops
+  /// per axis, so these nine [Alignment]s map exactly and nothing else does.
+  static final Map<AlignmentGeometry, String> _alignments = <AlignmentGeometry, String>{
+    Alignment.topLeft: 'topLeft',
+    Alignment.topCenter: 'topCenter',
+    Alignment.topRight: 'topRight',
+    Alignment.centerLeft: 'centerLeft',
+    Alignment.center: 'center',
+    Alignment.centerRight: 'centerRight',
+    Alignment.bottomLeft: 'bottomLeft',
+    Alignment.bottomCenter: 'bottomCenter',
+    Alignment.bottomRight: 'bottomRight',
+  };
+
+  @override
+  State<NativeCupertinoButton> createState() => _NativeCupertinoButtonState();
+}
+
+class _NativeCupertinoButtonState extends State<NativeCupertinoButton> {
+  bool _focused = false;
+
+  void _handleEvent(String event, Object? arguments) {
+    switch (event) {
+      case 'onPressed':
+        widget.onPressed?.call();
+      case 'onLongPress':
+        widget.onLongPress?.call();
+    }
+  }
+
+  void _handleShowFocusHighlight(bool focused) {
+    if (_focused == focused) {
+      return;
+    }
+    setState(() => _focused = focused);
+  }
+
+  void _activate(Intent _) => widget.onPressed?.call();
+
+  late final Map<Type, Action<Intent>> _actions = <Type, Action<Intent>>{
+    ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: _activate),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final TextDirection textDirection = Directionality.of(context);
+    final EdgeInsets padding = widget.padding.resolve(textDirection);
+    final Map<String, Object?> properties = <String, Object?>{
+      ...NativeCodec.themeProperties(context),
+      'title': widget.label.title,
+      'symbol': widget.label.symbol,
+      'symbolLeading': widget.label.symbolLeading,
+      'symbolSpacing': widget.label.spacing,
+      'style': widget.style.name,
+      'enabled': widget.enabled,
+      'focused': _focused,
+      'longPressable': widget.onLongPress != null,
+      'fontSize': widget.textStyle.fontSize,
+      'fontWeight': (widget.textStyle.fontWeight ?? FontWeight.w400).index,
+      'letterSpacing': widget.textStyle.letterSpacing,
+      'foregroundColor': NativeCodec.encodeColor(widget.foregroundColor, context),
+      'backgroundColor': NativeCodec.encodeColor(widget.backgroundColor, context),
+      'focusColor': NativeCodec.encodeColor(widget.focusColor, context),
+      'cornerRadius': widget.cornerRadius,
+      'contentInsets': <double>[padding.left, padding.top, padding.right, padding.bottom],
+      'alignment': NativeCupertinoButton._alignments[widget.alignment],
+      'textDirection': NativeCodec.encodeTextDirection(textDirection),
+    };
+
+    return FocusableActionDetector(
+      actions: _actions,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      onFocusChange: widget.onFocusChange,
+      onShowFocusHighlight: _handleShowFocusHighlight,
+      enabled: widget.enabled,
+      mouseCursor: widget.mouseCursor ?? MouseCursor.defer,
+      child: Semantics(
+        button: true,
+        enabled: widget.enabled,
+        label: widget.label.title,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: widget.minimumSize.width,
+            minHeight: widget.minimumSize.height,
+          ),
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: <Widget>[
+              // Lays out to exactly the size upstream's tree would have, and
+              // paints nothing: RenderOpacity skips its child entirely at zero
+              // alpha, so this costs a layout pass and no raster work. Keeping
+              // the real subtree here rather than measuring the string with a
+              // TextPainter means the size follows from the same widgets
+              // upstream uses, including the padding and the text scaler.
+              Opacity(
+                opacity: 0.0,
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: padding,
+                    child: Align(
+                      alignment: widget.alignment,
+                      widthFactor: 1.0,
+                      heightFactor: 1.0,
+                      child: widget.layoutChild,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: NativeControlView(
+                  control: CupertinoNativeControl.button,
+                  properties: properties,
+                  onEvent: _handleEvent,
+                  hitTestBehavior: widget.enabled
+                      ? PlatformViewHitTestBehavior.opaque
+                      : PlatformViewHitTestBehavior.transparent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

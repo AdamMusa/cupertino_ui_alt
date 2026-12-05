@@ -40,21 +40,41 @@ enum CupertinoNativeControl {
   /// `NSProgressIndicator` in bar style.
   linearActivityIndicator('cupertino_ui_alt/linear_activity_indicator'),
 
-  /// [CupertinoSegmentedControl] -> `UISegmentedControl` /
-  /// `NSSegmentedControl`.
-  segmentedControl('cupertino_ui_alt/segmented_control'),
-
   /// [CupertinoSlidingSegmentedControl] -> `UISegmentedControl` /
   /// `NSSegmentedControl`.
+  ///
+  /// Declared but not yet backed, and absent from
+  /// [CupertinoNativeBackend.supportedControls]. The control itself maps
+  /// exactly, but its size does not: upstream measures every segment, takes
+  /// the widest, and lays all of them out to that width in a custom render
+  /// object. A platform view has no intrinsic size, so embedding one would
+  /// make the control fill its parent instead -- a layout change, which this
+  /// package does not make.
+  ///
+  /// There is no entry for [CupertinoSegmentedControl] at all. iOS 13
+  /// redesigned `UISegmentedControl` into the sliding style, so the bordered
+  /// look that widget draws is not something any current system control can
+  /// produce; a `UISegmentedControl` put in its place would be a different
+  /// widget wearing its name.
   slidingSegmentedControl('cupertino_ui_alt/sliding_segmented_control'),
 
   /// [CupertinoButton] -> `UIButton` / `NSButton`.
   button('cupertino_ui_alt/button'),
 
   /// [CupertinoTextField] -> `UITextField` / `NSTextField`.
+  ///
+  /// Declared but not yet backed, and absent from
+  /// [CupertinoNativeBackend.supportedControls]. A text field is the one
+  /// control where the Flutter widget is not just a painter: it owns an
+  /// editing value, a selection, a composing range, formatters and an
+  /// autofill contract, all of which a native field would have to agree with
+  /// on every keystroke. Shipping half of that is worse than shipping none.
   textField('cupertino_ui_alt/text_field'),
 
   /// [CupertinoSearchTextField] -> `UISearchTextField` / `NSSearchField`.
+  ///
+  /// Declared but not yet backed, for the same reason as [textField], which
+  /// it is built on.
   searchTextField('cupertino_ui_alt/search_text_field'),
 
   /// [CupertinoDatePicker] -> `UIDatePicker` / `NSDatePicker`.
@@ -64,9 +84,35 @@ enum CupertinoNativeControl {
   /// countdown-timer control, so this falls back to Dart there.
   timerPicker('cupertino_ui_alt/timer_picker'),
 
-  /// [CupertinoPicker] -> `UIPickerView`. AppKit has no wheel picker, so this
-  /// falls back to Dart on macOS.
-  picker('cupertino_ui_alt/picker');
+  /// [CupertinoPicker] -> `UIPickerView`.
+  ///
+  /// Declared but not yet backed, and absent from
+  /// [CupertinoNativeBackend.supportedControls]. Two things stand in the way,
+  /// and neither is a matter of effort: a [CupertinoPicker] shows arbitrary
+  /// widgets from a `ListWheelChildDelegate`, where a `UIPickerView` shows
+  /// strings; and it is driven and observed through a
+  /// `FixedExtentScrollController`, which nothing native can be attached to.
+  ///
+  /// [CupertinoDatePicker] and [CupertinoTimerPicker], which are the pickers
+  /// an app usually reaches for, do have backends -- see [datePicker] and
+  /// [timerPicker].
+  picker('cupertino_ui_alt/picker'),
+
+  /// [CupertinoIcon] -> an SF Symbol in a `UIImageView` / `NSImageView`.
+  icon('cupertino_ui_alt/icon'),
+
+  /// [CupertinoTabBar] -> `UITabBar`.
+  ///
+  /// iOS only. A Mac app has no bottom tab bar: the same navigation lives in a
+  /// toolbar or a sidebar, so AppKit has no control to embed.
+  tabBar('cupertino_ui_alt/tab_bar'),
+
+  /// The blur behind a bar, a sidebar or a sheet ->
+  /// `UIVisualEffectView` / `NSVisualEffectView`.
+  ///
+  /// Not a control: this replaces the [BackdropFilter] upstream runs under a
+  /// translucent bar, leaving the Flutter subtree above it untouched.
+  barMaterial('cupertino_ui_alt/bar_material');
 
   const CupertinoNativeControl(this.viewType);
 

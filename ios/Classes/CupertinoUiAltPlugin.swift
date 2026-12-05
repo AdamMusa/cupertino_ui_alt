@@ -41,6 +41,12 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
       NativeLinearActivityIndicatorView.self,
       as: "cupertino_ui_alt/linear_activity_indicator"
     )
+    register(NativeButtonView.self, as: "cupertino_ui_alt/button")
+    register(NativeIconView.self, as: "cupertino_ui_alt/icon")
+    register(NativeTabBarView.self, as: "cupertino_ui_alt/tab_bar")
+    register(NativeMaterialView.self, as: "cupertino_ui_alt/bar_material")
+    register(NativeDatePickerView.self, as: "cupertino_ui_alt/date_picker")
+    register(NativeDatePickerView.self, as: "cupertino_ui_alt/timer_picker")
     // No checkbox or radio here: UIKit has neither control. See
     // CupertinoNativeBackend.supportedControls.
   }

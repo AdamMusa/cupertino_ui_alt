@@ -13,6 +13,11 @@ import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
 import 'localizations.dart';
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_material.dart';
+import 'native/backends/native_tab_bar.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'theme.dart';
 
 // Standard iOS 10 tab bar height.
@@ -23,6 +28,17 @@ const Color _kDefaultTabBarBorderColor = CupertinoDynamicColor.withBrightness(
   darkColor: Color(0x29000000),
 );
 const Color _kDefaultTabBarInactiveColor = CupertinoColors.inactiveGray;
+
+// cupertino_ui_alt: hoisted out of the constructor's default so the native
+// path can tell whether the caller replaced it. UITabBar draws its own
+// hairline and offers no way to change it, so a caller who asked for a
+// particular border keeps the Flutter-painted bar.
+const Border _kDefaultTabBarBorder = Border(
+  top: BorderSide(
+    color: _kDefaultTabBarBorderColor,
+    width: 0.0, // 0.0 means one physical pixel
+  ),
+);
 
 /// An iOS-styled bottom navigation tab bar.
 ///
@@ -75,12 +91,7 @@ class CupertinoTabBar extends StatelessWidget implements PreferredSizeWidget {
     this.inactiveColor = _kDefaultTabBarInactiveColor,
     this.iconSize = 30.0,
     this.height = _kTabBarHeight,
-    this.border = const Border(
-      top: BorderSide(
-        color: _kDefaultTabBarBorderColor,
-        width: 0.0, // 0.0 means one physical pixel
-      ),
-    ),
+    this.border = _kDefaultTabBarBorder,
   }) : assert(items.length > 0, 'CupertinoTabBar requires at least one tab.'),
        assert(0 <= currentIndex && currentIndex < items.length),
        assert(height >= 0.0);
@@ -175,6 +186,36 @@ class CupertinoTabBar extends StatelessWidget implements PreferredSizeWidget {
           );
 
     final Color inactive = CupertinoDynamicColor.resolve(inactiveColor, context);
+
+    // cupertino_ui_alt: render a real UITabBar when every tab's icon has an SF
+    // Symbol. The height, the colours and the selected index all come from the
+    // values resolved above, so the native bar occupies exactly the box the
+    // Flutter-painted one would have.
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.tabBar,
+      fallback: NativeCupertinoTabBar.fallbackReason(
+        items: items,
+        border: border,
+        borderIsDefault: border == _kDefaultTabBarBorder,
+      ),
+    )) {
+      return NativeCupertinoTabBar(
+        items: NativeCupertinoTabBar.describe(items)!,
+        currentIndex: currentIndex,
+        onTap: onTap,
+        height: height + bottomPadding,
+        iconSize: iconSize,
+        activeColor: CupertinoDynamicColor.resolve(
+          activeColor ?? CupertinoTheme.of(context).primaryColor,
+          context,
+        ),
+        inactiveColor: inactive,
+        backgroundColor: backgroundColor,
+        translucent: !opaque(context),
+      );
+    }
+
     Widget result = DecoratedBox(
       decoration: BoxDecoration(border: resolvedBorder, color: backgroundColor),
       child: SizedBox(
@@ -202,6 +243,21 @@ class CupertinoTabBar extends StatelessWidget implements PreferredSizeWidget {
     );
 
     if (!opaque(context)) {
+      // cupertino_ui_alt: the blur under a translucent bar comes from a real
+      // UIVisualEffectView/NSVisualEffectView where there is one. Nothing above
+      // it changes -- the Flutter subtree still paints its own translucent
+      // colour -- so this swaps the implementation of the blur and not the
+      // look of the bar. A BackdropFilter reads back the scene behind it on
+      // every frame; a visual-effect view is composited by the window server.
+      if (CupertinoNativeBackend.shouldRenderNatively(
+        context,
+        CupertinoNativeControl.barMaterial,
+      )) {
+        return NativeCupertinoBarMaterial(
+          material: CupertinoNativeMaterial.ultraThin,
+          child: result,
+        );
+      }
       // For non-opaque backgrounds, apply a blur effect.
       result = ClipRect(
         child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0), child: result),

@@ -15,6 +15,10 @@ import 'package:flutter/widgets.dart';
 
 import 'button.dart';
 import 'colors.dart';
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_material.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'constants.dart';
 import 'icons.dart';
 import 'localizations.dart';
@@ -218,6 +222,12 @@ Widget _wrapWithBackground({
   required Widget child,
   bool updateSystemUiOverlay = true,
   bool enableBackgroundFilterBlur = true,
+  // cupertino_ui_alt: a context from which to reach the native backend, or
+  // null to keep upstream's BackdropFilter. The two route-transition call
+  // sites pass null on purpose: a nav bar flying between routes changes
+  // position on every frame, and a platform view is the wrong thing to move
+  // that way.
+  BuildContext? nativeContext,
 }) {
   var result = child;
   if (updateSystemUiOverlay) {
@@ -249,9 +259,29 @@ Widget _wrapWithBackground({
     child: result,
   );
 
+  // cupertino_ui_alt: where the bar would blur, let the system do it. This
+  // replaces the BackdropFilter and nothing else: the subtree above still
+  // paints its own border and its own translucent colour, so the bar looks
+  // like the one upstream describes while the blur is the system's -- the same
+  // material as the sheet above it and the Control Center pulled over it, and
+  // composited by the window server rather than read back out of the scene on
+  // every frame.
+  final bool wouldBlur = backgroundColor.alpha != 0xFF && enableBackgroundFilterBlur;
+  if (wouldBlur &&
+      nativeContext != null &&
+      CupertinoNativeBackend.shouldRenderNatively(
+        nativeContext,
+        CupertinoNativeControl.barMaterial,
+      )) {
+    return NativeCupertinoBarMaterial(
+      material: CupertinoNativeMaterial.ultraThin,
+      child: childWithBackground,
+    );
+  }
+
   return ClipRect(
     child: BackdropFilter(
-      enabled: backgroundColor.alpha != 0xFF && enableBackgroundFilterBlur,
+      enabled: wouldBlur,
       filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0),
       child: childWithBackground,
     ),
@@ -854,6 +884,8 @@ class _CupertinoNavigationBarState extends State<CupertinoNavigationBar> {
       backgroundColor: effectiveBackgroundColor,
       brightness: widget.brightness,
       enableBackgroundFilterBlur: widget.enableBackgroundFilterBlur,
+      // cupertino_ui_alt: opts this bar into the native material.
+      nativeContext: context,
       child: DefaultTextStyle(style: CupertinoTheme.of(context).textTheme.textStyle, child: navBar),
     );
 
@@ -1558,6 +1590,8 @@ class _LargeTitleNavigationBarSliverDelegate extends SliverPersistentHeaderDeleg
       backgroundColor: effectiveBackgroundColor,
       brightness: brightness,
       enableBackgroundFilterBlur: enableBackgroundFilterBlur,
+      // cupertino_ui_alt: opts this bar into the native material.
+      nativeContext: context,
       child: DefaultTextStyle(
         style: CupertinoTheme.of(context).textTheme.textStyle,
         child: Column(
