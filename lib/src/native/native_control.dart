@@ -321,6 +321,21 @@ enum CupertinoNativeControl {
   /// again no counterpart in UIKit.
   disclosureButton('cupertino_ui_alt/disclosure_button'),
 
+  /// [CupertinoGlassContainer] -> `UIGlassContainerEffect` /
+  /// `NSGlassEffectContainerView`.
+  ///
+  /// On both platforms, from iOS 26 and macOS 26. One platform view holds the
+  /// container and every glass panel in it, because the system only merges
+  /// glass views that share a native view tree and each platform view is its
+  /// own surface: a container spanning Flutter siblings cannot be built. So
+  /// this is a second entry that renders *behind* the caller's content, like
+  /// [box], and the panels' rects are measured in Flutter and pushed down.
+  glassContainer(
+    'cupertino_ui_alt/glass_container',
+    minimumIOS: CupertinoOSVersion(26),
+    minimumMacOS: CupertinoOSVersion(26),
+  ),
+
   /// A web page -> `WKWebView`.
   ///
   /// On both platforms, and the one control here with no composed form at all:

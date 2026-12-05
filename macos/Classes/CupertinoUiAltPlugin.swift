@@ -86,6 +86,12 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeBoxView.self, as: "cupertino_ui_alt/box")
     register(NativeHelpButtonView.self, as: "cupertino_ui_alt/help_button")
     register(NativeDisclosureButtonView.self, as: "cupertino_ui_alt/disclosure_button")
+    // NSGlassEffectContainerView is macOS 26, and there is no older class
+    // that merges glass, so the factory exists only where the class does --
+    // the same arrangement as NSComboButton below.
+    if #available(macOS 26.0, *) {
+      register(NativeGlassContainerView.self, as: "cupertino_ui_alt/glass_container")
+    }
     // No page control here: AppKit has none. A Mac does not page through
     // content with dots, so CupertinoPageControl keeps its painted dots.
     // NSComboButton is macOS 13, and the factory list is built once at

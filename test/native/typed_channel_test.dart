@@ -389,6 +389,32 @@ void main() {
       );
     });
 
+    test('GlassContainerProperties carries its panels', () {
+      // The one struct here with a list of nested classes in it. A codec that
+      // flattened or dropped the nesting would still round-trip every other
+      // struct in this file.
+      expectSurvives(
+        GlassContainerProperties(
+          theme: NativeTheme(brightness: NativeBrightness.dark),
+          spacing: 24.0,
+          style: NativeGlassStyle.clear,
+          tintColor: 0x33FFFFFF,
+          panels: <GlassPanelGeometry>[
+            GlassPanelGeometry(x: 0.0, y: 0.0, width: 44.0, height: 44.0, cornerRadius: 22.0),
+            GlassPanelGeometry(x: 52.0, y: 0.0, width: 44.0, height: 44.0, cornerRadius: 22.0),
+          ],
+        ),
+        fieldCount: 5,
+      );
+    });
+
+    test('GlassPanelGeometry', () {
+      expectSurvives(
+        GlassPanelGeometry(x: 3.0, y: 5.0, width: 7.0, height: 11.0, cornerRadius: 13.0),
+        fieldCount: 5,
+      );
+    });
+
     test('HelpButtonProperties and DisclosureButtonProperties', () {
       expectSurvives(
         HelpButtonProperties(
@@ -693,6 +719,8 @@ void main() {
       expectSurvives(ComboButtonProperties(), fieldCount: 8);
       expectSurvives(IconProperties(), fieldCount: 7);
       expectSurvives(BarMaterialProperties(), fieldCount: 3);
+      expectSurvives(GlassContainerProperties(), fieldCount: 5);
+      expectSurvives(GlassPanelGeometry(), fieldCount: 5);
       expectSurvives(BoxProperties(), fieldCount: 10);
       expectSurvives(HelpButtonProperties(), fieldCount: 4);
       expectSurvives(DisclosureButtonProperties(), fieldCount: 6);

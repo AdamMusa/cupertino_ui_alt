@@ -274,6 +274,12 @@ enum NativeSymbolScale { small, medium, large }
 /// Which system material a bar's backdrop is made of.
 enum NativeBarMaterial { ultraThin, chrome, sidebar, sheet }
 
+/// Which of the two glass materials a panel is made of.
+///
+/// `UIGlassEffect.Style` and `NSGlassEffectView.Style`, which have the same
+/// two cases on both platforms.
+enum NativeGlassStyle { regular, clear }
+
 /// What the picker picks. `countDownTimer` is `CupertinoTimerPicker`, which is
 /// iOS-only: `NSDatePicker` has no countdown mode.
 enum NativeDatePickerMode { time, date, dateAndTime, countDownTimer }
@@ -2776,6 +2782,128 @@ class BarMaterialProperties {
     return _deepEquals(theme, other.theme) &&
         _deepEquals(material, other.material) &&
         _deepEquals(tintColor, other.tintColor);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// Where one glass panel goes, in the container's own coordinates.
+///
+/// Flutter lays the panels out, because the things being grouped are Flutter
+/// widgets; the native side only places a glass shape under each one. Top-left
+/// origin, logical pixels, matching the Flutter rect the panel was measured
+/// from.
+class GlassPanelGeometry {
+  GlassPanelGeometry({this.x, this.y, this.width, this.height, this.cornerRadius});
+
+  double? x;
+
+  double? y;
+
+  double? width;
+
+  double? height;
+
+  double? cornerRadius;
+
+  List<Object?> _toList() {
+    return <Object?>[x, y, width, height, cornerRadius];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static GlassPanelGeometry decode(Object result) {
+    result as List<Object?>;
+    return GlassPanelGeometry(
+      x: result[0] as double?,
+      y: result[1] as double?,
+      width: result[2] as double?,
+      height: result[3] as double?,
+      cornerRadius: result[4] as double?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! GlassPanelGeometry || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(x, other.x) &&
+        _deepEquals(y, other.y) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(cornerRadius, other.cornerRadius);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// The whole cluster, sent as one message.
+///
+/// The panels arrive together rather than one per channel because merging is a
+/// property of the set: a panel that arrived a frame late would be a shape
+/// that fused with its neighbours a frame late.
+class GlassContainerProperties {
+  GlassContainerProperties({this.theme, this.spacing, this.style, this.tintColor, this.panels});
+
+  NativeTheme? theme;
+
+  /// The proximity at which neighbouring panels begin to merge.
+  ///
+  /// Zero is the system's own default and is not "off": AppKit documents zero
+  /// as still batching the panels into one render pass while declining to
+  /// distort them toward each other.
+  double? spacing;
+
+  NativeGlassStyle? style;
+
+  int? tintColor;
+
+  List<GlassPanelGeometry?>? panels;
+
+  List<Object?> _toList() {
+    return <Object?>[theme, spacing, style, tintColor, panels];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static GlassContainerProperties decode(Object result) {
+    result as List<Object?>;
+    return GlassContainerProperties(
+      theme: result[0] as NativeTheme?,
+      spacing: result[1] as double?,
+      style: result[2] as NativeGlassStyle?,
+      tintColor: result[3] as int?,
+      panels: (result[4] as List<Object?>?)?.cast<GlassPanelGeometry?>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! GlassContainerProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(spacing, other.spacing) &&
+        _deepEquals(style, other.style) &&
+        _deepEquals(tintColor, other.tintColor) &&
+        _deepEquals(panels, other.panels);
   }
 
   @override
@@ -5550,221 +5678,230 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is NativeBarMaterial) {
       buffer.putUint8(150);
       writeValue(buffer, value.index);
-    } else if (value is NativeDatePickerMode) {
+    } else if (value is NativeGlassStyle) {
       buffer.putUint8(151);
       writeValue(buffer, value.index);
-    } else if (value is NativeSegmentedStyle) {
+    } else if (value is NativeDatePickerMode) {
       buffer.putUint8(152);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextFieldChrome) {
+    } else if (value is NativeSegmentedStyle) {
       buffer.putUint8(153);
       writeValue(buffer, value.index);
-    } else if (value is NativeOverlayVisibilityMode) {
+    } else if (value is NativeTextFieldChrome) {
       buffer.putUint8(154);
       writeValue(buffer, value.index);
-    } else if (value is NativeKeyboardType) {
+    } else if (value is NativeOverlayVisibilityMode) {
       buffer.putUint8(155);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextInputAction) {
+    } else if (value is NativeKeyboardType) {
       buffer.putUint8(156);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextCapitalization) {
+    } else if (value is NativeTextInputAction) {
       buffer.putUint8(157);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextAlign) {
+    } else if (value is NativeTextCapitalization) {
       buffer.putUint8(158);
       writeValue(buffer, value.index);
-    } else if (value is NativeAutofillHint) {
+    } else if (value is NativeTextAlign) {
       buffer.putUint8(159);
       writeValue(buffer, value.index);
-    } else if (value is NativeAlertStyle) {
+    } else if (value is NativeAutofillHint) {
       buffer.putUint8(160);
       writeValue(buffer, value.index);
-    } else if (value is NativeAlertActionStyle) {
+    } else if (value is NativeAlertStyle) {
       buffer.putUint8(161);
       writeValue(buffer, value.index);
-    } else if (value is NativeFilePickerMode) {
+    } else if (value is NativeAlertActionStyle) {
       buffer.putUint8(162);
       writeValue(buffer, value.index);
-    } else if (value is NativeWebContentKind) {
+    } else if (value is NativeFilePickerMode) {
       buffer.putUint8(163);
       writeValue(buffer, value.index);
-    } else if (value is NativeMapType) {
+    } else if (value is NativeWebContentKind) {
       buffer.putUint8(164);
       writeValue(buffer, value.index);
-    } else if (value is NativePhotoFilter) {
+    } else if (value is NativeMapType) {
       buffer.putUint8(165);
       writeValue(buffer, value.index);
-    } else if (value is NativeBoxType) {
+    } else if (value is NativePhotoFilter) {
       buffer.putUint8(166);
       writeValue(buffer, value.index);
-    } else if (value is NativeBoxTitlePosition) {
+    } else if (value is NativeBoxType) {
       buffer.putUint8(167);
       writeValue(buffer, value.index);
-    } else if (value is NativeEdgeInsets) {
+    } else if (value is NativeBoxTitlePosition) {
       buffer.putUint8(168);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeRect) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeEdgeInsets) {
       buffer.putUint8(169);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTheme) {
+    } else if (value is NativeRect) {
       buffer.putUint8(170);
       writeValue(buffer, value.encode());
-    } else if (value is SwitchProperties) {
+    } else if (value is NativeTheme) {
       buffer.putUint8(171);
       writeValue(buffer, value.encode());
-    } else if (value is ToggleProperties) {
+    } else if (value is SwitchProperties) {
       buffer.putUint8(172);
       writeValue(buffer, value.encode());
-    } else if (value is SliderProperties) {
+    } else if (value is ToggleProperties) {
       buffer.putUint8(173);
       writeValue(buffer, value.encode());
-    } else if (value is ActivityIndicatorProperties) {
+    } else if (value is SliderProperties) {
       buffer.putUint8(174);
       writeValue(buffer, value.encode());
-    } else if (value is LinearActivityIndicatorProperties) {
+    } else if (value is ActivityIndicatorProperties) {
       buffer.putUint8(175);
       writeValue(buffer, value.encode());
-    } else if (value is ButtonProperties) {
+    } else if (value is LinearActivityIndicatorProperties) {
       buffer.putUint8(176);
       writeValue(buffer, value.encode());
-    } else if (value is ComboButtonProperties) {
+    } else if (value is ButtonProperties) {
       buffer.putUint8(177);
       writeValue(buffer, value.encode());
-    } else if (value is StepperProperties) {
+    } else if (value is ComboButtonProperties) {
       buffer.putUint8(178);
       writeValue(buffer, value.encode());
-    } else if (value is PageControlProperties) {
+    } else if (value is StepperProperties) {
       buffer.putUint8(179);
       writeValue(buffer, value.encode());
-    } else if (value is ColorWellProperties) {
+    } else if (value is PageControlProperties) {
       buffer.putUint8(180);
       writeValue(buffer, value.encode());
-    } else if (value is PopUpButtonProperties) {
+    } else if (value is ColorWellProperties) {
       buffer.putUint8(181);
       writeValue(buffer, value.encode());
-    } else if (value is NativeToolbarItem) {
+    } else if (value is PopUpButtonProperties) {
       buffer.putUint8(182);
       writeValue(buffer, value.encode());
-    } else if (value is ToolbarProperties) {
+    } else if (value is NativeToolbarItem) {
       buffer.putUint8(183);
       writeValue(buffer, value.encode());
-    } else if (value is SearchBarProperties) {
+    } else if (value is ToolbarProperties) {
       buffer.putUint8(184);
       writeValue(buffer, value.encode());
-    } else if (value is ComboBoxProperties) {
+    } else if (value is SearchBarProperties) {
       buffer.putUint8(185);
       writeValue(buffer, value.encode());
-    } else if (value is TokenFieldProperties) {
+    } else if (value is ComboBoxProperties) {
       buffer.putUint8(186);
       writeValue(buffer, value.encode());
-    } else if (value is PathControlProperties) {
+    } else if (value is TokenFieldProperties) {
       buffer.putUint8(187);
       writeValue(buffer, value.encode());
-    } else if (value is LevelIndicatorProperties) {
+    } else if (value is PathControlProperties) {
       buffer.putUint8(188);
       writeValue(buffer, value.encode());
-    } else if (value is HelpButtonProperties) {
+    } else if (value is LevelIndicatorProperties) {
       buffer.putUint8(189);
       writeValue(buffer, value.encode());
-    } else if (value is DisclosureButtonProperties) {
+    } else if (value is HelpButtonProperties) {
       buffer.putUint8(190);
       writeValue(buffer, value.encode());
-    } else if (value is PasteControlProperties) {
+    } else if (value is DisclosureButtonProperties) {
       buffer.putUint8(191);
       writeValue(buffer, value.encode());
-    } else if (value is ContentUnavailableProperties) {
+    } else if (value is PasteControlProperties) {
       buffer.putUint8(192);
       writeValue(buffer, value.encode());
-    } else if (value is IconProperties) {
+    } else if (value is ContentUnavailableProperties) {
       buffer.putUint8(193);
       writeValue(buffer, value.encode());
-    } else if (value is BarMaterialProperties) {
+    } else if (value is IconProperties) {
       buffer.putUint8(194);
       writeValue(buffer, value.encode());
-    } else if (value is PickerProperties) {
+    } else if (value is BarMaterialProperties) {
       buffer.putUint8(195);
       writeValue(buffer, value.encode());
-    } else if (value is DatePickerProperties) {
+    } else if (value is GlassPanelGeometry) {
       buffer.putUint8(196);
       writeValue(buffer, value.encode());
-    } else if (value is NativeSegment) {
+    } else if (value is GlassContainerProperties) {
       buffer.putUint8(197);
       writeValue(buffer, value.encode());
-    } else if (value is SegmentedControlProperties) {
+    } else if (value is PickerProperties) {
       buffer.putUint8(198);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTabBarItem) {
+    } else if (value is DatePickerProperties) {
       buffer.putUint8(199);
       writeValue(buffer, value.encode());
-    } else if (value is TabBarProperties) {
+    } else if (value is NativeSegment) {
       buffer.putUint8(200);
       writeValue(buffer, value.encode());
-    } else if (value is TextFieldProperties) {
+    } else if (value is SegmentedControlProperties) {
       buffer.putUint8(201);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertAction) {
+    } else if (value is NativeTabBarItem) {
       buffer.putUint8(202);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertRequest) {
+    } else if (value is TabBarProperties) {
       buffer.putUint8(203);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuItem) {
+    } else if (value is TextFieldProperties) {
       buffer.putUint8(204);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuRequest) {
+    } else if (value is NativeAlertAction) {
       buffer.putUint8(205);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareItem) {
+    } else if (value is NativeAlertRequest) {
       buffer.putUint8(206);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareRequest) {
+    } else if (value is NativeMenuItem) {
       buffer.putUint8(207);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareResult) {
+    } else if (value is NativeMenuRequest) {
       buffer.putUint8(208);
       writeValue(buffer, value.encode());
-    } else if (value is NativeColorPickerRequest) {
+    } else if (value is NativeShareItem) {
       buffer.putUint8(209);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFontSelection) {
+    } else if (value is NativeShareRequest) {
       buffer.putUint8(210);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFontPickerRequest) {
+    } else if (value is NativeShareResult) {
       buffer.putUint8(211);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFilePickerRequest) {
+    } else if (value is NativeColorPickerRequest) {
       buffer.putUint8(212);
       writeValue(buffer, value.encode());
-    } else if (value is WebViewProperties) {
+    } else if (value is NativeFontSelection) {
       buffer.putUint8(213);
       writeValue(buffer, value.encode());
-    } else if (value is NativeCoordinate) {
+    } else if (value is NativeFontPickerRequest) {
       buffer.putUint8(214);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMapRegion) {
+    } else if (value is NativeFilePickerRequest) {
       buffer.putUint8(215);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMapAnnotation) {
+    } else if (value is WebViewProperties) {
       buffer.putUint8(216);
       writeValue(buffer, value.encode());
-    } else if (value is MapViewProperties) {
+    } else if (value is NativeCoordinate) {
       buffer.putUint8(217);
       writeValue(buffer, value.encode());
-    } else if (value is NativePhotoPickerRequest) {
+    } else if (value is NativeMapRegion) {
       buffer.putUint8(218);
       writeValue(buffer, value.encode());
-    } else if (value is TextViewProperties) {
+    } else if (value is NativeMapAnnotation) {
       buffer.putUint8(219);
       writeValue(buffer, value.encode());
-    } else if (value is NativeCalendarDate) {
+    } else if (value is MapViewProperties) {
       buffer.putUint8(220);
       writeValue(buffer, value.encode());
-    } else if (value is CalendarViewProperties) {
+    } else if (value is NativePhotoPickerRequest) {
       buffer.putUint8(221);
       writeValue(buffer, value.encode());
-    } else if (value is BoxProperties) {
+    } else if (value is TextViewProperties) {
       buffer.putUint8(222);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeCalendarDate) {
+      buffer.putUint8(223);
+      writeValue(buffer, value.encode());
+    } else if (value is CalendarViewProperties) {
+      buffer.putUint8(224);
+      writeValue(buffer, value.encode());
+    } else if (value is BoxProperties) {
+      buffer.putUint8(225);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -5842,164 +5979,171 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : NativeBarMaterial.values[value];
       case 151:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeDatePickerMode.values[value];
+        return value == null ? null : NativeGlassStyle.values[value];
       case 152:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeSegmentedStyle.values[value];
+        return value == null ? null : NativeDatePickerMode.values[value];
       case 153:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextFieldChrome.values[value];
+        return value == null ? null : NativeSegmentedStyle.values[value];
       case 154:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeOverlayVisibilityMode.values[value];
+        return value == null ? null : NativeTextFieldChrome.values[value];
       case 155:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeKeyboardType.values[value];
+        return value == null ? null : NativeOverlayVisibilityMode.values[value];
       case 156:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextInputAction.values[value];
+        return value == null ? null : NativeKeyboardType.values[value];
       case 157:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextCapitalization.values[value];
+        return value == null ? null : NativeTextInputAction.values[value];
       case 158:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextAlign.values[value];
+        return value == null ? null : NativeTextCapitalization.values[value];
       case 159:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAutofillHint.values[value];
+        return value == null ? null : NativeTextAlign.values[value];
       case 160:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAlertStyle.values[value];
+        return value == null ? null : NativeAutofillHint.values[value];
       case 161:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAlertActionStyle.values[value];
+        return value == null ? null : NativeAlertStyle.values[value];
       case 162:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeFilePickerMode.values[value];
+        return value == null ? null : NativeAlertActionStyle.values[value];
       case 163:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeWebContentKind.values[value];
+        return value == null ? null : NativeFilePickerMode.values[value];
       case 164:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeMapType.values[value];
+        return value == null ? null : NativeWebContentKind.values[value];
       case 165:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativePhotoFilter.values[value];
+        return value == null ? null : NativeMapType.values[value];
       case 166:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeBoxType.values[value];
+        return value == null ? null : NativePhotoFilter.values[value];
       case 167:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeBoxTitlePosition.values[value];
+        return value == null ? null : NativeBoxType.values[value];
       case 168:
-        return NativeEdgeInsets.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeBoxTitlePosition.values[value];
       case 169:
-        return NativeRect.decode(readValue(buffer)!);
+        return NativeEdgeInsets.decode(readValue(buffer)!);
       case 170:
-        return NativeTheme.decode(readValue(buffer)!);
+        return NativeRect.decode(readValue(buffer)!);
       case 171:
-        return SwitchProperties.decode(readValue(buffer)!);
+        return NativeTheme.decode(readValue(buffer)!);
       case 172:
-        return ToggleProperties.decode(readValue(buffer)!);
+        return SwitchProperties.decode(readValue(buffer)!);
       case 173:
-        return SliderProperties.decode(readValue(buffer)!);
+        return ToggleProperties.decode(readValue(buffer)!);
       case 174:
-        return ActivityIndicatorProperties.decode(readValue(buffer)!);
+        return SliderProperties.decode(readValue(buffer)!);
       case 175:
-        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
+        return ActivityIndicatorProperties.decode(readValue(buffer)!);
       case 176:
-        return ButtonProperties.decode(readValue(buffer)!);
+        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
       case 177:
-        return ComboButtonProperties.decode(readValue(buffer)!);
+        return ButtonProperties.decode(readValue(buffer)!);
       case 178:
-        return StepperProperties.decode(readValue(buffer)!);
+        return ComboButtonProperties.decode(readValue(buffer)!);
       case 179:
-        return PageControlProperties.decode(readValue(buffer)!);
+        return StepperProperties.decode(readValue(buffer)!);
       case 180:
-        return ColorWellProperties.decode(readValue(buffer)!);
+        return PageControlProperties.decode(readValue(buffer)!);
       case 181:
-        return PopUpButtonProperties.decode(readValue(buffer)!);
+        return ColorWellProperties.decode(readValue(buffer)!);
       case 182:
-        return NativeToolbarItem.decode(readValue(buffer)!);
+        return PopUpButtonProperties.decode(readValue(buffer)!);
       case 183:
-        return ToolbarProperties.decode(readValue(buffer)!);
+        return NativeToolbarItem.decode(readValue(buffer)!);
       case 184:
-        return SearchBarProperties.decode(readValue(buffer)!);
+        return ToolbarProperties.decode(readValue(buffer)!);
       case 185:
-        return ComboBoxProperties.decode(readValue(buffer)!);
+        return SearchBarProperties.decode(readValue(buffer)!);
       case 186:
-        return TokenFieldProperties.decode(readValue(buffer)!);
+        return ComboBoxProperties.decode(readValue(buffer)!);
       case 187:
-        return PathControlProperties.decode(readValue(buffer)!);
+        return TokenFieldProperties.decode(readValue(buffer)!);
       case 188:
-        return LevelIndicatorProperties.decode(readValue(buffer)!);
+        return PathControlProperties.decode(readValue(buffer)!);
       case 189:
-        return HelpButtonProperties.decode(readValue(buffer)!);
+        return LevelIndicatorProperties.decode(readValue(buffer)!);
       case 190:
-        return DisclosureButtonProperties.decode(readValue(buffer)!);
+        return HelpButtonProperties.decode(readValue(buffer)!);
       case 191:
-        return PasteControlProperties.decode(readValue(buffer)!);
+        return DisclosureButtonProperties.decode(readValue(buffer)!);
       case 192:
-        return ContentUnavailableProperties.decode(readValue(buffer)!);
+        return PasteControlProperties.decode(readValue(buffer)!);
       case 193:
-        return IconProperties.decode(readValue(buffer)!);
+        return ContentUnavailableProperties.decode(readValue(buffer)!);
       case 194:
-        return BarMaterialProperties.decode(readValue(buffer)!);
+        return IconProperties.decode(readValue(buffer)!);
       case 195:
-        return PickerProperties.decode(readValue(buffer)!);
+        return BarMaterialProperties.decode(readValue(buffer)!);
       case 196:
-        return DatePickerProperties.decode(readValue(buffer)!);
+        return GlassPanelGeometry.decode(readValue(buffer)!);
       case 197:
-        return NativeSegment.decode(readValue(buffer)!);
+        return GlassContainerProperties.decode(readValue(buffer)!);
       case 198:
-        return SegmentedControlProperties.decode(readValue(buffer)!);
+        return PickerProperties.decode(readValue(buffer)!);
       case 199:
-        return NativeTabBarItem.decode(readValue(buffer)!);
+        return DatePickerProperties.decode(readValue(buffer)!);
       case 200:
-        return TabBarProperties.decode(readValue(buffer)!);
+        return NativeSegment.decode(readValue(buffer)!);
       case 201:
-        return TextFieldProperties.decode(readValue(buffer)!);
+        return SegmentedControlProperties.decode(readValue(buffer)!);
       case 202:
-        return NativeAlertAction.decode(readValue(buffer)!);
+        return NativeTabBarItem.decode(readValue(buffer)!);
       case 203:
-        return NativeAlertRequest.decode(readValue(buffer)!);
+        return TabBarProperties.decode(readValue(buffer)!);
       case 204:
-        return NativeMenuItem.decode(readValue(buffer)!);
+        return TextFieldProperties.decode(readValue(buffer)!);
       case 205:
-        return NativeMenuRequest.decode(readValue(buffer)!);
+        return NativeAlertAction.decode(readValue(buffer)!);
       case 206:
-        return NativeShareItem.decode(readValue(buffer)!);
+        return NativeAlertRequest.decode(readValue(buffer)!);
       case 207:
-        return NativeShareRequest.decode(readValue(buffer)!);
+        return NativeMenuItem.decode(readValue(buffer)!);
       case 208:
-        return NativeShareResult.decode(readValue(buffer)!);
+        return NativeMenuRequest.decode(readValue(buffer)!);
       case 209:
-        return NativeColorPickerRequest.decode(readValue(buffer)!);
+        return NativeShareItem.decode(readValue(buffer)!);
       case 210:
-        return NativeFontSelection.decode(readValue(buffer)!);
+        return NativeShareRequest.decode(readValue(buffer)!);
       case 211:
-        return NativeFontPickerRequest.decode(readValue(buffer)!);
+        return NativeShareResult.decode(readValue(buffer)!);
       case 212:
-        return NativeFilePickerRequest.decode(readValue(buffer)!);
+        return NativeColorPickerRequest.decode(readValue(buffer)!);
       case 213:
-        return WebViewProperties.decode(readValue(buffer)!);
+        return NativeFontSelection.decode(readValue(buffer)!);
       case 214:
-        return NativeCoordinate.decode(readValue(buffer)!);
+        return NativeFontPickerRequest.decode(readValue(buffer)!);
       case 215:
-        return NativeMapRegion.decode(readValue(buffer)!);
+        return NativeFilePickerRequest.decode(readValue(buffer)!);
       case 216:
-        return NativeMapAnnotation.decode(readValue(buffer)!);
+        return WebViewProperties.decode(readValue(buffer)!);
       case 217:
-        return MapViewProperties.decode(readValue(buffer)!);
+        return NativeCoordinate.decode(readValue(buffer)!);
       case 218:
-        return NativePhotoPickerRequest.decode(readValue(buffer)!);
+        return NativeMapRegion.decode(readValue(buffer)!);
       case 219:
-        return TextViewProperties.decode(readValue(buffer)!);
+        return NativeMapAnnotation.decode(readValue(buffer)!);
       case 220:
-        return NativeCalendarDate.decode(readValue(buffer)!);
+        return MapViewProperties.decode(readValue(buffer)!);
       case 221:
-        return CalendarViewProperties.decode(readValue(buffer)!);
+        return NativePhotoPickerRequest.decode(readValue(buffer)!);
       case 222:
+        return TextViewProperties.decode(readValue(buffer)!);
+      case 223:
+        return NativeCalendarDate.decode(readValue(buffer)!);
+      case 224:
+        return CalendarViewProperties.decode(readValue(buffer)!);
+      case 225:
         return BoxProperties.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -7936,6 +8080,36 @@ class BarMaterialApi {
   Future<void> setProperties(BarMaterialProperties properties) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.cupertino_ui_alt.BarMaterialApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+class GlassContainerApi {
+  /// Constructor for [GlassContainerApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  GlassContainerApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(GlassContainerProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.GlassContainerApi.setProperties$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,

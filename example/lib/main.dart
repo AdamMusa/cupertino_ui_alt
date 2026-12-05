@@ -215,6 +215,7 @@ class _GalleryPageState extends State<GalleryPage> {
   double _capacity = 62;
   String _lastHelp = 'none yet';
   bool _advancedOpen = false;
+  double _glassSpacing = 0.0;
 
   // The presenters. Each reports what came back so the row says what the
   // system actually did, which for these four is the whole point: there is no
@@ -1388,6 +1389,85 @@ class _GalleryPageState extends State<GalleryPage> {
                     style: CupertinoDisclosureButtonStyle.bezeled,
                     semanticsLabel: 'Advanced',
                     onChanged: (bool open) => setState(() => _advancedOpen = open),
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Glass container',
+              footer:
+                  'A real UIGlassContainerEffect on iOS 26 and '
+                  'NSGlassEffectContainerView on macOS 26: the class the '
+                  'system groups its own floating controls with, so that '
+                  'panels close together bridge into one shape instead of '
+                  'overlapping as two lenses. The whole cluster is one '
+                  'platform view, because the system only merges glass that '
+                  'shares a native view tree and each platform view is its '
+                  'own surface — so the panels are placed from measured '
+                  'Flutter rects and the buttons are composited over them. '
+                  'Drag the slider: spacing is the distance at which '
+                  'neighbours begin to merge, and its default of zero is '
+                  'AppKit\'s own, which still batches the panels into one '
+                  'render pass while refusing to distort them. Below iOS 26 '
+                  'and macOS 26 each child keeps a painted panel and loses '
+                  'only the grouping.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Cluster',
+                  note: 'spacing ${_glassSpacing.toStringAsFixed(0)}, '
+                      'gap 8 — they merge once spacing passes the gap.',
+                  build: (BuildContext context) => CupertinoGlassContainer(
+                    spacing: _glassSpacing,
+                    childSpacing: 8.0,
+                    cornerRadius: 22.0,
+                    panelPadding: const EdgeInsets.all(10.0),
+                    children: <Widget>[
+                      const Icon(CupertinoIcons.back, size: 22.0),
+                      const Icon(CupertinoIcons.forward, size: 22.0),
+                      const Icon(CupertinoIcons.refresh, size: 22.0),
+                    ],
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Spacing',
+                  note: 'The merge threshold, 0 to 40 points.',
+                  build: (BuildContext context) => CupertinoSlider(
+                    value: _glassSpacing,
+                    max: 40.0,
+                    onChanged: (double value) => setState(() => _glassSpacing = value),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Clear',
+                  note: 'Glass with no colour of its own.',
+                  build: (BuildContext context) => CupertinoGlassContainer(
+                    spacing: 30.0,
+                    childSpacing: 6.0,
+                    cornerRadius: 18.0,
+                    style: CupertinoGlassStyle.clear,
+                    panelPadding: const EdgeInsets.all(8.0),
+                    children: <Widget>[
+                      const Text('One'),
+                      const Text('Two'),
+                    ],
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Stacked',
+                  note: 'The same cluster running down instead of across.',
+                  build: (BuildContext context) => CupertinoGlassContainer(
+                    direction: Axis.vertical,
+                    spacing: 24.0,
+                    childSpacing: 4.0,
+                    cornerRadius: 16.0,
+                    panelPadding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 6.0,
+                    ),
+                    children: <Widget>[
+                      const Icon(CupertinoIcons.plus, size: 18.0),
+                      const Icon(CupertinoIcons.minus, size: 18.0),
+                    ],
                   ),
                 ),
               ],
