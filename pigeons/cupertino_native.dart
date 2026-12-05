@@ -446,6 +446,79 @@ abstract class ButtonEvents {
 }
 
 // ---------------------------------------------------------------------------
+// CupertinoComboButton -- NSComboButton, a button with a primary action and a
+// menu. macOS 13 and later; see CupertinoNativeControl.minimumMacOS.
+// ---------------------------------------------------------------------------
+
+/// How a combo button's image is fitted to the content area.
+///
+/// AppKit's `NSImageScaling`, whose own default is `proportionallyDown`.
+enum NativeImageScaling {
+  proportionallyDown,
+  proportionallyUpOrDown,
+  axesIndependently,
+  /// Not `none`: on an optional enum `.none` binds to `Optional.none` in
+  /// Swift. See [NativeTextFieldChrome].
+  actualSize,
+}
+
+enum NativeComboButtonStyle {
+  /// The title area performs the primary action; a separate chevron segment
+  /// opens the menu. AppKit's own default.
+  split,
+
+  /// The whole button opens the menu, and the primary action never fires.
+  unified,
+}
+
+class ComboButtonProperties {
+  ComboButtonProperties({
+    this.theme,
+    this.textDirection,
+    this.title,
+    this.symbol,
+    this.imageScaling,
+    this.style,
+    this.enabled,
+    this.items,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  String? title;
+
+  /// An SF Symbol name for the button's image.
+  String? symbol;
+
+  NativeImageScaling? imageScaling;
+
+  NativeComboButtonStyle? style;
+  bool? enabled;
+
+  /// The menu rows, in order. The same type the menu presenter already uses,
+  /// so a combo button's menu and a CupertinoMenuAnchor's menu are the same
+  /// thing described the same way.
+  List<NativeMenuItem>? items;
+}
+
+@HostApi()
+abstract class ComboButtonApi {
+  void setProperties(ComboButtonProperties properties);
+}
+
+@FlutterApi()
+abstract class ComboButtonEvents {
+  /// The primary action. Never sent in the unified style, where AppKit gives
+  /// the whole button to the menu.
+  void onPressed();
+
+  /// A menu row was chosen, by its index in `items`. Separators are counted,
+  /// so the index addresses the list the Dart side sent.
+  void onItemSelected(int index);
+}
+
+// ---------------------------------------------------------------------------
 // CupertinoIcon — an SF Symbol image
 // ---------------------------------------------------------------------------
 

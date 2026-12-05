@@ -102,12 +102,34 @@ tool/pigeon.sh --check    # fails if the committed output is stale or hand-edite
 | `CupertinoActionSheet` | `UIAlertController` (`.actionSheet`) | `NSAlert` |
 | `CupertinoMenuAnchor` | — | `NSMenu` |
 
+Beyond what `cupertino_ui` defines:
+
+| Widget | iOS | macOS |
+|---|---|---|
+| `CupertinoComboButton` | — (composed) | `NSComboButton` (macOS 13+) |
+
 The gaps are not missing work. **UIKit has no checkbox and no radio control** —
 iOS expresses both as a checkmark in a list row — so those widgets keep
 upstream's painting on iOS. Dressing a `UIButton` up with a checkmark image
 would be a Flutter-painted checkbox wearing a native class name. In the other
 direction, **AppKit has no bottom tab bar**: a Mac app puts that navigation in
 a toolbar or a sidebar, so `CupertinoTabBar` stays painted there.
+
+`CupertinoComboButton` has no upstream counterpart: a split button is a
+primary action *and* a menu, and `cupertino_ui` has no widget for one. UIKit
+has no such control either — a `UIButton` can hold a `UIMenu`, but
+`showsMenuAsPrimaryAction` is all-or-nothing, so setting it means the primary
+action never fires. On iOS, and on macOS 11 and 12, the widget composes the
+two halves itself and says so, because a menu-only button would be the
+control's name without the control's behaviour.
+
+`NSComboButton` is the first control here that needs a system newer than the
+plugin's own floor. `CupertinoNativeControl` records that minimum, the FFI
+bridge reports the running version synchronously — the decision happens inside
+`build`, where a channel round trip cannot be awaited — and
+`CupertinoNativeBackend.supportedControls` filters the control out on a Mac
+that cannot run it. The widget then falls back exactly as any other
+unsupported configuration does.
 
 `CupertinoRadio` is a deliberate half-measure: AppKit draws it, but `RawRadio`
 still owns selection, the `RadioGroup` registry, toggleable handling and

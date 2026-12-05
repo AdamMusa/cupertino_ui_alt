@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:flutter/foundation.dart';
+
 /// The Cupertino controls that have a real UIKit/AppKit backend in this
 /// package.
 ///
@@ -40,6 +42,59 @@
 /// menu is popped up at a point rather than embedded, so it goes through
 /// `CupertinoNativeMenuChannel`. Alerts are the same, through
 /// `CupertinoNativeAlertChannel`.
+/// An Apple OS version, as reported by the system the app is running on.
+///
+/// Used to say which system version a control's backend needs. A control is
+/// compiled against the newest SDK and gated with `@available` on the native
+/// side; this is the matching question on the Dart side, asked before the
+/// widget decides between the system control and the Flutter painter.
+@immutable
+final class CupertinoOSVersion implements Comparable<CupertinoOSVersion> {
+  /// Creates a version. [minor] and [patch] default to zero, so
+  /// `CupertinoOSVersion(17)` means "iOS 17 or later".
+  const CupertinoOSVersion(this.major, [this.minor = 0, this.patch = 0]);
+
+  /// The major version. 17 in 17.4.1.
+  final int major;
+
+  /// The minor version. 4 in 17.4.1.
+  final int minor;
+
+  /// The patch version. 1 in 17.4.1.
+  final int patch;
+
+  @override
+  int compareTo(CupertinoOSVersion other) {
+    if (major != other.major) {
+      return major.compareTo(other.major);
+    }
+    if (minor != other.minor) {
+      return minor.compareTo(other.minor);
+    }
+    return patch.compareTo(other.patch);
+  }
+
+  /// Whether this version is the same as or newer than [other].
+  bool operator >=(CupertinoOSVersion other) => compareTo(other) >= 0;
+
+  /// Whether this version is older than [other].
+  bool operator <(CupertinoOSVersion other) => compareTo(other) < 0;
+
+  @override
+  bool operator ==(Object other) {
+    return other is CupertinoOSVersion &&
+        other.major == major &&
+        other.minor == minor &&
+        other.patch == patch;
+  }
+
+  @override
+  int get hashCode => Object.hash(major, minor, patch);
+
+  @override
+  String toString() => '$major.$minor.$patch';
+}
+
 enum CupertinoNativeControl {
   /// [CupertinoSwitch] -> `UISwitch` / `NSSwitch`.
   switchControl('cupertino_ui_alt/switch'),
@@ -90,6 +145,19 @@ enum CupertinoNativeControl {
 
   /// [CupertinoButton] -> `UIButton` / `NSButton`.
   button('cupertino_ui_alt/button'),
+
+  /// [CupertinoComboButton] -> `NSComboButton`.
+  ///
+  /// macOS 13 and later, and macOS only. A split button is a primary action
+  /// *and* a menu; UIKit has no such control. `UIButton` can hold a `UIMenu`,
+  /// but `showsMenuAsPrimaryAction` is all-or-nothing — setting it means the
+  /// primary action never fires, which is the unified style and nothing else.
+  /// On iOS, and on macOS before 13, [CupertinoComboButton] composes the two
+  /// halves itself and says so.
+  comboButton(
+    'cupertino_ui_alt/combo_button',
+    minimumMacOS: CupertinoOSVersion(13),
+  ),
 
   /// [CupertinoTextField] -> `UITextField` / `NSTextField`.
   ///
@@ -143,9 +211,24 @@ enum CupertinoNativeControl {
   /// translucent bar, leaving the Flutter subtree above it untouched.
   barMaterial('cupertino_ui_alt/bar_material');
 
-  const CupertinoNativeControl(this.viewType);
+  const CupertinoNativeControl(this.viewType, {this.minimumMacOS});
 
   /// The platform-view type name this control is registered under on both the
   /// iOS and macOS side of the plugin.
   final String viewType;
+
+  /// The macOS version this control's backend needs, or null when the
+  /// plugin's own deployment floor is enough.
+  ///
+  /// A control whose AppKit class arrived after the floor in
+  /// `macos/cupertino_ui_alt.podspec` can be compiled against the newest SDK
+  /// and still land on a Mac too old to run it. When that happens the control
+  /// is absent from [CupertinoNativeBackend.supportedControls] and the widget
+  /// falls back, which is the same answer every other unsupported
+  /// configuration gets.
+  ///
+  /// There is no `minimumIOS` yet because no control here needs one: every
+  /// UIKit class this package embeds predates the iOS 15 floor. The first one
+  /// that does not adds the field beside this.
+  final CupertinoOSVersion? minimumMacOS;
 }

@@ -145,6 +145,28 @@ enum NativeButtonAlignment {
 /// bezel styles.
 enum NativeButtonStyle { plain, tinted, filled }
 
+/// How a combo button's image is fitted to the content area.
+///
+/// AppKit's `NSImageScaling`, whose own default is `proportionallyDown`.
+enum NativeImageScaling {
+  proportionallyDown,
+  proportionallyUpOrDown,
+  axesIndependently,
+
+  /// Not `none`: on an optional enum `.none` binds to `Optional.none` in
+  /// Swift. See [NativeTextFieldChrome].
+  actualSize,
+}
+
+enum NativeComboButtonStyle {
+  /// The title area performs the primary action; a separate chevron segment
+  /// opens the menu. AppKit's own default.
+  split,
+
+  /// The whole button opens the menu, and the primary action never fires.
+  unified,
+}
+
 /// The nine `UIImage.SymbolWeight` steps.
 enum NativeSymbolWeight { ultraLight, thin, light, regular, medium, semibold, bold, heavy, black }
 
@@ -946,6 +968,84 @@ class ButtonProperties {
         _deepEquals(focusColor, other.focusColor) &&
         _deepEquals(cornerRadius, other.cornerRadius) &&
         _deepEquals(contentInsets, other.contentInsets);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class ComboButtonProperties {
+  ComboButtonProperties({
+    this.theme,
+    this.textDirection,
+    this.title,
+    this.symbol,
+    this.imageScaling,
+    this.style,
+    this.enabled,
+    this.items,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  String? title;
+
+  /// An SF Symbol name for the button's image.
+  String? symbol;
+
+  NativeImageScaling? imageScaling;
+
+  NativeComboButtonStyle? style;
+
+  bool? enabled;
+
+  /// The menu rows, in order. The same type the menu presenter already uses,
+  /// so a combo button's menu and a CupertinoMenuAnchor's menu are the same
+  /// thing described the same way.
+  List<NativeMenuItem>? items;
+
+  List<Object?> _toList() {
+    return <Object?>[theme, textDirection, title, symbol, imageScaling, style, enabled, items];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static ComboButtonProperties decode(Object result) {
+    result as List<Object?>;
+    return ComboButtonProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      title: result[2] as String?,
+      symbol: result[3] as String?,
+      imageScaling: result[4] as NativeImageScaling?,
+      style: result[5] as NativeComboButtonStyle?,
+      enabled: result[6] as bool?,
+      items: (result[7] as List<Object?>?)?.cast<NativeMenuItem>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ComboButtonProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(title, other.title) &&
+        _deepEquals(symbol, other.symbol) &&
+        _deepEquals(imageScaling, other.imageScaling) &&
+        _deepEquals(style, other.style) &&
+        _deepEquals(enabled, other.enabled) &&
+        _deepEquals(items, other.items);
   }
 
   @override
@@ -2091,113 +2191,122 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is NativeButtonStyle) {
       buffer.putUint8(133);
       writeValue(buffer, value.index);
-    } else if (value is NativeSymbolWeight) {
+    } else if (value is NativeImageScaling) {
       buffer.putUint8(134);
       writeValue(buffer, value.index);
-    } else if (value is NativeSymbolScale) {
+    } else if (value is NativeComboButtonStyle) {
       buffer.putUint8(135);
       writeValue(buffer, value.index);
-    } else if (value is NativeBarMaterial) {
+    } else if (value is NativeSymbolWeight) {
       buffer.putUint8(136);
       writeValue(buffer, value.index);
-    } else if (value is NativeDatePickerMode) {
+    } else if (value is NativeSymbolScale) {
       buffer.putUint8(137);
       writeValue(buffer, value.index);
-    } else if (value is NativeSegmentedStyle) {
+    } else if (value is NativeBarMaterial) {
       buffer.putUint8(138);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextFieldChrome) {
+    } else if (value is NativeDatePickerMode) {
       buffer.putUint8(139);
       writeValue(buffer, value.index);
-    } else if (value is NativeOverlayVisibilityMode) {
+    } else if (value is NativeSegmentedStyle) {
       buffer.putUint8(140);
       writeValue(buffer, value.index);
-    } else if (value is NativeKeyboardType) {
+    } else if (value is NativeTextFieldChrome) {
       buffer.putUint8(141);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextInputAction) {
+    } else if (value is NativeOverlayVisibilityMode) {
       buffer.putUint8(142);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextCapitalization) {
+    } else if (value is NativeKeyboardType) {
       buffer.putUint8(143);
       writeValue(buffer, value.index);
-    } else if (value is NativeTextAlign) {
+    } else if (value is NativeTextInputAction) {
       buffer.putUint8(144);
       writeValue(buffer, value.index);
-    } else if (value is NativeAutofillHint) {
+    } else if (value is NativeTextCapitalization) {
       buffer.putUint8(145);
       writeValue(buffer, value.index);
-    } else if (value is NativeAlertStyle) {
+    } else if (value is NativeTextAlign) {
       buffer.putUint8(146);
       writeValue(buffer, value.index);
-    } else if (value is NativeAlertActionStyle) {
+    } else if (value is NativeAutofillHint) {
       buffer.putUint8(147);
       writeValue(buffer, value.index);
-    } else if (value is NativeEdgeInsets) {
+    } else if (value is NativeAlertStyle) {
       buffer.putUint8(148);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeRect) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeAlertActionStyle) {
       buffer.putUint8(149);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeTheme) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeEdgeInsets) {
       buffer.putUint8(150);
       writeValue(buffer, value.encode());
-    } else if (value is SwitchProperties) {
+    } else if (value is NativeRect) {
       buffer.putUint8(151);
       writeValue(buffer, value.encode());
-    } else if (value is ToggleProperties) {
+    } else if (value is NativeTheme) {
       buffer.putUint8(152);
       writeValue(buffer, value.encode());
-    } else if (value is SliderProperties) {
+    } else if (value is SwitchProperties) {
       buffer.putUint8(153);
       writeValue(buffer, value.encode());
-    } else if (value is ActivityIndicatorProperties) {
+    } else if (value is ToggleProperties) {
       buffer.putUint8(154);
       writeValue(buffer, value.encode());
-    } else if (value is LinearActivityIndicatorProperties) {
+    } else if (value is SliderProperties) {
       buffer.putUint8(155);
       writeValue(buffer, value.encode());
-    } else if (value is ButtonProperties) {
+    } else if (value is ActivityIndicatorProperties) {
       buffer.putUint8(156);
       writeValue(buffer, value.encode());
-    } else if (value is IconProperties) {
+    } else if (value is LinearActivityIndicatorProperties) {
       buffer.putUint8(157);
       writeValue(buffer, value.encode());
-    } else if (value is BarMaterialProperties) {
+    } else if (value is ButtonProperties) {
       buffer.putUint8(158);
       writeValue(buffer, value.encode());
-    } else if (value is PickerProperties) {
+    } else if (value is ComboButtonProperties) {
       buffer.putUint8(159);
       writeValue(buffer, value.encode());
-    } else if (value is DatePickerProperties) {
+    } else if (value is IconProperties) {
       buffer.putUint8(160);
       writeValue(buffer, value.encode());
-    } else if (value is NativeSegment) {
+    } else if (value is BarMaterialProperties) {
       buffer.putUint8(161);
       writeValue(buffer, value.encode());
-    } else if (value is SegmentedControlProperties) {
+    } else if (value is PickerProperties) {
       buffer.putUint8(162);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTabBarItem) {
+    } else if (value is DatePickerProperties) {
       buffer.putUint8(163);
       writeValue(buffer, value.encode());
-    } else if (value is TabBarProperties) {
+    } else if (value is NativeSegment) {
       buffer.putUint8(164);
       writeValue(buffer, value.encode());
-    } else if (value is TextFieldProperties) {
+    } else if (value is SegmentedControlProperties) {
       buffer.putUint8(165);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertAction) {
+    } else if (value is NativeTabBarItem) {
       buffer.putUint8(166);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertRequest) {
+    } else if (value is TabBarProperties) {
       buffer.putUint8(167);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuItem) {
+    } else if (value is TextFieldProperties) {
       buffer.putUint8(168);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuRequest) {
+    } else if (value is NativeAlertAction) {
       buffer.putUint8(169);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeAlertRequest) {
+      buffer.putUint8(170);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeMenuItem) {
+      buffer.putUint8(171);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeMenuRequest) {
+      buffer.putUint8(172);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -2224,89 +2333,97 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : NativeButtonStyle.values[value];
       case 134:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeSymbolWeight.values[value];
+        return value == null ? null : NativeImageScaling.values[value];
       case 135:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeSymbolScale.values[value];
+        return value == null ? null : NativeComboButtonStyle.values[value];
       case 136:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeBarMaterial.values[value];
+        return value == null ? null : NativeSymbolWeight.values[value];
       case 137:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeDatePickerMode.values[value];
+        return value == null ? null : NativeSymbolScale.values[value];
       case 138:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeSegmentedStyle.values[value];
+        return value == null ? null : NativeBarMaterial.values[value];
       case 139:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextFieldChrome.values[value];
+        return value == null ? null : NativeDatePickerMode.values[value];
       case 140:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeOverlayVisibilityMode.values[value];
+        return value == null ? null : NativeSegmentedStyle.values[value];
       case 141:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeKeyboardType.values[value];
+        return value == null ? null : NativeTextFieldChrome.values[value];
       case 142:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextInputAction.values[value];
+        return value == null ? null : NativeOverlayVisibilityMode.values[value];
       case 143:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextCapitalization.values[value];
+        return value == null ? null : NativeKeyboardType.values[value];
       case 144:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeTextAlign.values[value];
+        return value == null ? null : NativeTextInputAction.values[value];
       case 145:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAutofillHint.values[value];
+        return value == null ? null : NativeTextCapitalization.values[value];
       case 146:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAlertStyle.values[value];
+        return value == null ? null : NativeTextAlign.values[value];
       case 147:
         final value = readValue(buffer) as int?;
-        return value == null ? null : NativeAlertActionStyle.values[value];
+        return value == null ? null : NativeAutofillHint.values[value];
       case 148:
-        return NativeEdgeInsets.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeAlertStyle.values[value];
       case 149:
-        return NativeRect.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeAlertActionStyle.values[value];
       case 150:
-        return NativeTheme.decode(readValue(buffer)!);
+        return NativeEdgeInsets.decode(readValue(buffer)!);
       case 151:
-        return SwitchProperties.decode(readValue(buffer)!);
+        return NativeRect.decode(readValue(buffer)!);
       case 152:
-        return ToggleProperties.decode(readValue(buffer)!);
+        return NativeTheme.decode(readValue(buffer)!);
       case 153:
-        return SliderProperties.decode(readValue(buffer)!);
+        return SwitchProperties.decode(readValue(buffer)!);
       case 154:
-        return ActivityIndicatorProperties.decode(readValue(buffer)!);
+        return ToggleProperties.decode(readValue(buffer)!);
       case 155:
-        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
+        return SliderProperties.decode(readValue(buffer)!);
       case 156:
-        return ButtonProperties.decode(readValue(buffer)!);
+        return ActivityIndicatorProperties.decode(readValue(buffer)!);
       case 157:
-        return IconProperties.decode(readValue(buffer)!);
+        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
       case 158:
-        return BarMaterialProperties.decode(readValue(buffer)!);
+        return ButtonProperties.decode(readValue(buffer)!);
       case 159:
-        return PickerProperties.decode(readValue(buffer)!);
+        return ComboButtonProperties.decode(readValue(buffer)!);
       case 160:
-        return DatePickerProperties.decode(readValue(buffer)!);
+        return IconProperties.decode(readValue(buffer)!);
       case 161:
-        return NativeSegment.decode(readValue(buffer)!);
+        return BarMaterialProperties.decode(readValue(buffer)!);
       case 162:
-        return SegmentedControlProperties.decode(readValue(buffer)!);
+        return PickerProperties.decode(readValue(buffer)!);
       case 163:
-        return NativeTabBarItem.decode(readValue(buffer)!);
+        return DatePickerProperties.decode(readValue(buffer)!);
       case 164:
-        return TabBarProperties.decode(readValue(buffer)!);
+        return NativeSegment.decode(readValue(buffer)!);
       case 165:
-        return TextFieldProperties.decode(readValue(buffer)!);
+        return SegmentedControlProperties.decode(readValue(buffer)!);
       case 166:
-        return NativeAlertAction.decode(readValue(buffer)!);
+        return NativeTabBarItem.decode(readValue(buffer)!);
       case 167:
-        return NativeAlertRequest.decode(readValue(buffer)!);
+        return TabBarProperties.decode(readValue(buffer)!);
       case 168:
-        return NativeMenuItem.decode(readValue(buffer)!);
+        return TextFieldProperties.decode(readValue(buffer)!);
       case 169:
+        return NativeAlertAction.decode(readValue(buffer)!);
+      case 170:
+        return NativeAlertRequest.decode(readValue(buffer)!);
+      case 171:
+        return NativeMenuItem.decode(readValue(buffer)!);
+      case 172:
         return NativeMenuRequest.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -2719,6 +2836,104 @@ abstract class ButtonEvents {
         pigeonVar_channel.setMessageHandler((Object? message) async {
           try {
             api.onLongPress();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class ComboButtonApi {
+  /// Constructor for [ComboButtonApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  ComboButtonApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(ComboButtonProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.ComboButtonApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class ComboButtonEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// The primary action. Never sent in the unified style, where AppKit gives
+  /// the whole button to the menu.
+  void onPressed();
+
+  /// A menu row was chosen, by its index in `items`. Separators are counted,
+  /// so the index addresses the list the Dart side sent.
+  void onItemSelected(int index);
+
+  static void setUp(
+    ComboButtonEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.ComboButtonEvents.onPressed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onPressed();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.ComboButtonEvents.onItemSelected$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final int arg_index = args[0]! as int;
+          try {
+            api.onItemSelected(arg_index);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
