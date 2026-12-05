@@ -271,6 +271,32 @@ enum CupertinoNativeControl {
     minimumIOS: CupertinoOSVersion(17),
   ),
 
+  /// [CupertinoComboBox] -> `NSComboBox`.
+  ///
+  /// macOS only. A text field that is also a list, and the user may type a
+  /// value the list does not hold. UIKit has no combo box at all: an iOS field
+  /// with suggestions is a search field over a table, which is a screen rather
+  /// than a control, so iOS composes one.
+  comboBox('cupertino_ui_alt/combo_box'),
+
+  /// [CupertinoTokenField] -> `NSTokenField`.
+  ///
+  /// macOS only. Typed text becomes discrete tokens on a delimiter, each one a
+  /// deletable object rather than a run of characters.
+  tokenField('cupertino_ui_alt/token_field'),
+
+  /// [CupertinoPathControl] -> `NSPathControl`.
+  ///
+  /// macOS only. A file-system path drawn as clickable components, with the
+  /// Finder's own icons and the system's truncation.
+  pathControl('cupertino_ui_alt/path_control'),
+
+  /// [CupertinoLevelIndicator] -> `NSLevelIndicator`.
+  ///
+  /// macOS only. Rating, capacity and relevancy in one control, with the
+  /// warning and critical thresholds AppKit colours for itself.
+  levelIndicator('cupertino_ui_alt/level_indicator'),
+
   /// The blur behind a bar, a sidebar or a sheet ->
   /// `UIVisualEffectView` / `NSVisualEffectView`.
   ///

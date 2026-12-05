@@ -918,6 +918,356 @@ abstract class SearchBarEvents {
   void onMeasured(double height);
 }
 
+/// `NSComboBox` -- a text field whose value may also be picked from a list.
+///
+/// AppKit only. UIKit has no combo box: an iOS text field with suggestions is
+/// a search field over a table, which is a screen rather than a control.
+class ComboBoxProperties {
+  ComboBoxProperties({
+    this.theme,
+    this.textDirection,
+    this.text,
+    this.placeholder,
+    this.items,
+    this.selectedIndex,
+    this.completes,
+    this.numberOfVisibleItems,
+    this.buttonBordered,
+    this.bordered,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// What the field holds. `NSComboBox` inherits `stringValue` from
+  /// `NSTextField`, so this is the typed value, which need not be in [items].
+  String? text;
+
+  /// The grey text in the empty field. `NSTextField.placeholderString`.
+  String? placeholder;
+
+  /// The rows of the list, in order. These go in through
+  /// `addItemsWithObjectValues:`, with `usesDataSource` left false -- a data
+  /// source would mean AppKit calling back for every row, where the whole list
+  /// already crossed the channel.
+  List<String>? items;
+
+  /// Which row is chosen, or -1 for none. `NSComboBox.indexOfSelectedItem`.
+  ///
+  /// A combo box whose text was typed rather than chosen has no selection, so
+  /// this and [text] are both reported and neither is derived from the other.
+  int? selectedIndex;
+
+  /// Whether the field completes what is typed from [items].
+  /// `NSComboBox.completes`, which is false by default.
+  bool? completes;
+
+  /// How many rows the list shows before it scrolls.
+  /// `NSComboBox.numberOfVisibleItems`.
+  int? numberOfVisibleItems;
+
+  /// Whether the disclosure button has a border.
+  /// `NSComboBox.isButtonBordered`, true by default.
+  bool? buttonBordered;
+
+  /// Whether the field itself is bordered. `NSTextField.isBordered`.
+  bool? bordered;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class ComboBoxApi {
+  void setProperties(ComboBoxProperties properties);
+}
+
+@FlutterApi()
+abstract class ComboBoxEvents {
+  /// The text changed, whether typed or completed.
+  /// `controlTextDidChange:`.
+  void onChanged(String text);
+
+  /// A row was chosen from the list, by its index in
+  /// [ComboBoxProperties.items]. `comboBoxSelectionDidChange:`.
+  ///
+  /// Separate from [onChanged] because choosing a row and typing its text are
+  /// different acts: only the first leaves the box with a selection.
+  void onSelected(int index);
+
+  /// Editing ended, by Return, Tab or the field losing focus.
+  /// `controlTextDidEndEditing:`.
+  void onSubmitted(String text);
+
+  /// The list opened or closed. `comboBoxWillPopUp:` and
+  /// `comboBoxWillDismiss:`.
+  void onPopUpChange(bool open);
+}
+
+/// `NSTokenStyle`.
+enum NativeTokenStyle {
+  /// `NSTokenStyleDefault`, which the header says is currently equivalent to
+  /// [rounded] and may change.
+  automatic,
+  none,
+  rounded,
+  squared,
+  plainSquared,
+}
+
+/// `NSTokenField` -- a text field whose text becomes discrete tokens.
+///
+/// AppKit only. The tokens are the point: each is one deletable object rather
+/// than a run of characters, which is the editing model a chip drawn in
+/// Flutter cannot have.
+class TokenFieldProperties {
+  TokenFieldProperties({
+    this.theme,
+    this.textDirection,
+    this.tokens,
+    this.placeholder,
+    this.tokenStyle,
+    this.tokenizingCharacters,
+    this.completions,
+    this.completionDelay,
+    this.bordered,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The tokens, in order. `NSTokenField.objectValue` takes an array, and a
+  /// token is its string.
+  List<String>? tokens;
+
+  /// The grey text in the empty field. `NSTextField.placeholderString`.
+  String? placeholder;
+
+  /// How a token is drawn. `NSTokenField.tokenStyle`.
+  NativeTokenStyle? tokenStyle;
+
+  /// The characters that end a token, as one string.
+  ///
+  /// `NSTokenField.tokenizingCharacterSet` is an `NSCharacterSet`, which has
+  /// no Pigeon type; the characters of this string make the set. Null means
+  /// `NSTokenField.defaultTokenizingCharacterSet` -- the class publishes the
+  /// default as a property rather than naming its contents, so that property
+  /// is what a null field is spelled as rather than a character picked here.
+  ///
+  /// An empty string is an empty set, which is not the same thing: nothing
+  /// tokenizes as it is typed and only Return commits.
+  String? tokenizingCharacters;
+
+  /// The completions offered as the user types, or null for none.
+  ///
+  /// AppKit asks for these through
+  /// `tokenField:completionsForSubstring:indexOfToken:indexOfSelectedItem:`,
+  /// a synchronous delegate call that cannot await Dart. So the whole list
+  /// crosses once and the native side filters it, which is why this is a list
+  /// rather than a callback.
+  List<String>? completions;
+
+  /// How long AppKit waits before offering completions, in seconds.
+  /// `NSTokenField.completionDelay`. Zero offers them immediately and a
+  /// negative value disables completion, both of which are the header's own
+  /// meanings. Null is `NSTokenField.defaultCompletionDelay`, for the reason
+  /// [tokenizingCharacters] gives.
+  double? completionDelay;
+
+  /// Whether the field is bordered. `NSTextField.isBordered`.
+  bool? bordered;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class TokenFieldApi {
+  void setProperties(TokenFieldProperties properties);
+}
+
+@FlutterApi()
+abstract class TokenFieldEvents {
+  /// The tokens changed -- one was added, edited or deleted.
+  ///
+  /// The whole list, not a delta: `NSTokenField` reports its `objectValue`,
+  /// and a delta would have to be worked out by diffing it against what Dart
+  /// last sent, which is the same answer with a chance of being wrong.
+  void onChanged(List<String> tokens);
+
+  /// Editing ended. `controlTextDidEndEditing:`.
+  void onSubmitted(List<String> tokens);
+}
+
+/// `NSPathStyle`.
+enum NativePathStyle { standard, popUp }
+
+/// `NSPathControl` -- a file-system path drawn as clickable components.
+///
+/// AppKit only, and genuinely unavailable elsewhere: the icons are the Finder's
+/// and the truncation is the system's.
+class PathControlProperties {
+  PathControlProperties({
+    this.theme,
+    this.textDirection,
+    this.path,
+    this.placeholder,
+    this.pathStyle,
+    this.backgroundColor,
+    this.editable,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The path shown, as a file-system path rather than a URL string.
+  /// `NSPathControl.url`, built with `URL(fileURLWithPath:)`.
+  ///
+  /// Null shows [placeholder]. A path that does not exist is still drawn --
+  /// AppKit asks the file system only for the icons.
+  String? path;
+
+  /// What is shown when there is no [path].
+  /// `NSPathControl.placeholderString`.
+  String? placeholder;
+
+  /// Whether the whole path is drawn or only its last component.
+  /// `NSPathControl.pathStyle`, which defaults to `NSPathStyleStandard`.
+  NativePathStyle? pathStyle;
+
+  /// The colour behind the components. `NSPathControl.backgroundColor`.
+  ///
+  /// Null is AppKit's own: a light blue under [NativePathStyle.standard] and
+  /// nothing under the other.
+  int? backgroundColor;
+
+  /// Whether the user may choose another path.
+  /// `NSPathControl.isEditable`.
+  ///
+  /// Under [NativePathStyle.popUp] this adds a "Choose..." row that opens an
+  /// `NSOpenPanel`. The chosen path arrives through
+  /// [PathControlEvents.onChanged] like any other.
+  bool? editable;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class PathControlApi {
+  void setProperties(PathControlProperties properties);
+}
+
+@FlutterApi()
+abstract class PathControlEvents {
+  /// A component was clicked, by its index from the root, and the path it
+  /// stands for.
+  ///
+  /// `NSPathControl.clickedPathItem`, read inside the control's action, which
+  /// is the only moment the header says it is valid.
+  void onClicked(int index, String path);
+
+  /// The control's own path changed, which happens when [editable] let the
+  /// user choose one.
+  void onChanged(String path);
+}
+
+/// `NSTickMarkPosition`.
+///
+/// The header gives four names for two values: `Leading` is `Above` and
+/// `Trailing` is `Below`. Only the two distinct ones are here, under the names
+/// that say where the marks are drawn on a horizontal control.
+enum NativeTickMarkPosition { below, above }
+
+/// `NSLevelIndicatorStyle`.
+enum NativeLevelIndicatorStyle {
+  relevancy,
+  continuousCapacity,
+  discreteCapacity,
+  rating,
+}
+
+/// `NSLevelIndicator` -- rating, capacity and relevancy in one control.
+///
+/// AppKit only. A rating indicator is the row of stars a Mac draws; a capacity
+/// one is the bar that turns yellow and then red as it fills, and the two
+/// thresholds are the control's own, not a colour a caller chose.
+class LevelIndicatorProperties {
+  LevelIndicatorProperties({
+    this.theme,
+    this.textDirection,
+    this.value,
+    this.minValue,
+    this.maxValue,
+    this.warningValue,
+    this.criticalValue,
+    this.style,
+    this.numberOfTickMarks,
+    this.numberOfMajorTickMarks,
+    this.tickMarkPosition,
+    this.editable,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The level shown. `NSLevelIndicator.doubleValue`.
+  double? value;
+
+  /// The ends of the scale. `NSLevelIndicator.minValue` and `maxValue`, whose
+  /// own defaults are 0 and 5 -- measured, not published: the header documents
+  /// neither. Five is coherent with the class's own default style, which is
+  /// `discreteCapacity`, and with `rating`: both of those read the range as a
+  /// count, so a scale that ran to 100 by default would start every indicator
+  /// as a hundred blocks or a hundred stars.
+  double? minValue;
+  double? maxValue;
+
+  /// Where the capacity styles turn yellow and then red.
+  /// `NSLevelIndicator.warningValue` and `criticalValue`.
+  ///
+  /// Only the capacity styles read these; relevancy and rating ignore them.
+  ///
+  /// And only while `drawsTieredCapacityLevels` is false, which is its own
+  /// default and the reason this schema does not carry it: set true, a capacity
+  /// bar keeps its normal fill at every value and these two thresholds stop
+  /// doing anything at all. Anyone adding that field should know it switches
+  /// off the behaviour these fields are here for.
+  double? warningValue;
+  double? criticalValue;
+
+  /// Which of the four indicators this is.
+  /// `NSLevelIndicator.levelIndicatorStyle`.
+  NativeLevelIndicatorStyle? style;
+
+  /// The tick marks along the control. `NSLevelIndicator.numberOfTickMarks`
+  /// and `numberOfMajorTickMarks`, both 0 by default.
+  int? numberOfTickMarks;
+  int? numberOfMajorTickMarks;
+
+  /// Which side the tick marks sit on. `NSLevelIndicator.tickMarkPosition`.
+  NativeTickMarkPosition? tickMarkPosition;
+
+  /// Whether the user may drag the level. `NSLevelIndicator.isEditable`,
+  /// false by default -- an indicator shows rather than asks.
+  bool? editable;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class LevelIndicatorApi {
+  void setProperties(LevelIndicatorProperties properties);
+}
+
+@FlutterApi()
+abstract class LevelIndicatorEvents {
+  /// The user dragged the level, which only [LevelIndicatorProperties.editable]
+  /// allows.
+  void onChanged(double value);
+}
+
 /// `UIPasteControl.DisplayMode`.
 enum NativePasteControlDisplayMode {
   iconAndLabel,

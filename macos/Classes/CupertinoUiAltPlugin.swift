@@ -66,6 +66,10 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeStepperView.self, as: "cupertino_ui_alt/stepper")
     register(NativeColorWellView.self, as: "cupertino_ui_alt/color_well")
     register(NativePopUpButtonView.self, as: "cupertino_ui_alt/pop_up_button")
+    register(NativeComboBoxView.self, as: "cupertino_ui_alt/combo_box")
+    register(NativeTokenFieldView.self, as: "cupertino_ui_alt/token_field")
+    register(NativePathControlView.self, as: "cupertino_ui_alt/path_control")
+    register(NativeLevelIndicatorView.self, as: "cupertino_ui_alt/level_indicator")
     // No page control here: AppKit has none. A Mac does not page through
     // content with dots, so CupertinoPageControl keeps its painted dots.
     // NSComboButton is macOS 13, and the factory list is built once at
