@@ -74,6 +74,21 @@ final class NativeControlContainerView: UIView {
     install(control, fill: fillsContainer ? .both : .intrinsic)
   }
 
+  /// Called after every layout pass, once the box Flutter gave the platform
+  /// view is known.
+  ///
+  /// Nothing uses this but `NativeSearchBarView`, and for one reason: a
+  /// `UISearchBar` is the only control here that has to tell Dart how tall it
+  /// needs to be, and `sizeThatFits` means nothing until there is a width to
+  /// fit into. Every other control either has an intrinsic size UIKit honours
+  /// or is content to fill whatever box it is handed.
+  var didLayout: (() -> Void)?
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    didLayout?()
+  }
+
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     if let hit = super.hitTest(point, with: event) {
       return hit

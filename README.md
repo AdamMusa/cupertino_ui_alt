@@ -111,6 +111,10 @@ Beyond what `cupertino_ui` defines:
 | `CupertinoColorWell` | `UIColorWell` | `NSColorWell` |
 | `CupertinoPopUpButton` | `UIButton` + `UIMenu` | `NSPopUpButton` |
 | `CupertinoComboButton` | — (composed) | `NSComboButton` (macOS 13+) |
+| `CupertinoToolbar` | `UIToolbar` | — |
+| `CupertinoSearchBar` | `UISearchBar` | — |
+| `CupertinoPasteButton` | `UIPasteControl` (iOS 16+) | — |
+| `CupertinoContentUnavailableView` | `UIContentUnavailableView` (iOS 17+) | — |
 
 The gaps are not missing work. **UIKit has no checkbox and no radio control** —
 iOS expresses both as a checkmark in a list row — so those widgets keep
@@ -140,11 +144,45 @@ action never fires. On iOS, and on macOS 11 and 12, the widget composes the
 two halves itself and says so, because a menu-only button would be the
 control's name without the control's behaviour.
 
-`NSComboButton` is the first control here that needs a system newer than the
-plugin's own floor. `CupertinoNativeControl` records that minimum, the FFI
+`CupertinoSearchBar` is the whole bar — the field, the cancel button, the
+prompt and the scope bar — where `CupertinoSearchTextField` is the field alone.
+AppKit has no equivalent of the bar; a Mac puts an `NSSearchField` in a
+toolbar, which is `CupertinoSearchTextField` and `NSToolbar`. `CupertinoToolbar`
+is iOS only for a related reason: a Mac's toolbar is `NSToolbar`, which belongs
+to a window rather than to a view and so cannot be embedded in one.
+
+The search bar is also the one control here whose box Flutter cannot work out
+on its own. Everywhere else the Flutter-painted widget is laid out and not
+painted, and the system control fills the box that produces — so swapping one
+for the other moves nothing. A `UISearchBar` does not fit that mould, because
+it does not shrink: given less height than its `sizeThatFits` asks for, it lays
+the scope bar out below its own full height anyway and leaves the segmented
+control inside it at zero alpha, so a bar measured a few points short loses its
+scope bar outright rather than drawing a smaller one. Those metrics are UIKit's
+and move between releases — 64 points for a plain bar and 111 with a scope bar
+on iOS 26 — so the bar measures itself and reports the height it needs, and the
+Dart side takes it as a floor. The composed bar still fixes the box; this only
+stops it being shorter than the system bar can live in.
+
+`CupertinoPasteButton` is the only way to read the pasteboard **without the
+system's "Allow Paste?" banner**: tapping a `UIPasteControl` is itself the
+user's consent. Nothing a package could draw has that property, so the fallback
+is an ordinary button that reads the clipboard and takes the banner. That is a
+behavioural difference rather than a cosmetic one, and the widget's
+documentation says so rather than burying it.
+
+`CupertinoContentUnavailableView` is the system's own empty, loading and
+no-results presentation, with UIKit's wording, metrics and symbol rather than
+this package's guess at them. The one thing the fallback cannot carry is the
+localised strings `UIContentUnavailableConfiguration.search()` holds inside
+UIKit, so pass your own `text` where the fallback matters.
+
+`NSComboButton` was the first control here that needed a system newer than the
+plugin's own floor, and `UIPasteControl` and `UIContentUnavailableView` are the
+first two on the iOS side. `CupertinoNativeControl` records that minimum, the FFI
 bridge reports the running version synchronously — the decision happens inside
 `build`, where a channel round trip cannot be awaited — and
-`CupertinoNativeBackend.supportedControls` filters the control out on a Mac
+`CupertinoNativeBackend.supportedControls` filters the control out on a machine
 that cannot run it. The widget then falls back exactly as any other
 unsupported configuration does.
 

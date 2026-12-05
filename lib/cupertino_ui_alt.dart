@@ -100,13 +100,25 @@ export 'src/thumb_painter.dart';
 // are the only additions to its API surface.
 export 'src/native/backends/native_material.dart' show CupertinoNativeMaterial;
 export 'src/native/cupertino_color_well.dart' show CupertinoColorWell;
+export 'src/native/cupertino_content_unavailable_view.dart'
+    show CupertinoContentUnavailableAlignment, CupertinoContentUnavailableView;
 export 'src/native/cupertino_combo_button.dart'
     show CupertinoComboButton, CupertinoComboButtonStyle;
 export 'src/native/cupertino_drawer.dart';
 export 'src/native/cupertino_page_control.dart'
     show CupertinoPageControl, CupertinoPageControlBackgroundStyle;
+export 'src/native/cupertino_paste_button.dart'
+    show CupertinoPasteButton, CupertinoPasteButtonDisplayMode;
 export 'src/native/cupertino_pop_up_button.dart' show CupertinoPopUpButton;
+export 'src/native/cupertino_search_bar.dart'
+    show CupertinoSearchBar, CupertinoSearchBarStyle;
 export 'src/native/cupertino_stepper.dart' show CupertinoStepper;
+export 'src/native/cupertino_toolbar.dart'
+    show
+        CupertinoToolbar,
+        CupertinoToolbarItem,
+        CupertinoToolbarItemKind,
+        CupertinoToolbarItemStyle;
 export 'src/native/cupertino_icon.dart';
 export 'src/native/native_backend.dart'
     show CupertinoNativeBackend, CupertinoNativeRendering, CupertinoNativeRenderingMode;

@@ -179,16 +179,19 @@ abstract final class CupertinoNativeBackend {
     } else {
       return const <CupertinoNativeControl>{};
     }
-    if (!Platform.isMacOS) {
-      return base;
-    }
     final CupertinoOSVersion? running = NativeBindings.osVersion;
     return Set<CupertinoNativeControl>.unmodifiable(
       base.where((CupertinoNativeControl control) {
-        final CupertinoOSVersion? minimum = control.minimumMacOS;
+        final CupertinoOSVersion? minimum = Platform.isMacOS
+            ? control.minimumMacOS
+            : control.minimumIOS;
         if (minimum == null) {
           return true;
         }
+        // A null reading is the FFI bridge not answering, and a control that
+        // needs a version it cannot confirm falls back rather than guesses: an
+        // embedded view of a class the running system has never heard of is a
+        // blank box, where the fallback is the widget working.
         return running != null && running >= minimum;
       }),
     );
@@ -214,6 +217,10 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.pageControl,
     CupertinoNativeControl.colorWell,
     CupertinoNativeControl.popUpButton,
+    CupertinoNativeControl.toolbar,
+    CupertinoNativeControl.searchBar,
+    CupertinoNativeControl.pasteControl,
+    CupertinoNativeControl.contentUnavailableView,
   };
 
   static const Set<CupertinoNativeControl> _macOSControls = <CupertinoNativeControl>{

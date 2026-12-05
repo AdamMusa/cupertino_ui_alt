@@ -231,6 +231,46 @@ enum CupertinoNativeControl {
   /// toolbar or a sidebar, so AppKit has no control to embed.
   tabBar('cupertino_ui_alt/tab_bar'),
 
+  /// [CupertinoToolbar] -> `UIToolbar`.
+  ///
+  /// iOS only. A Mac's toolbar is `NSToolbar`, which belongs to a window
+  /// rather than to a view and cannot be embedded in one, so it is a project
+  /// of its own (#28) rather than this control's macOS half.
+  toolbar('cupertino_ui_alt/toolbar'),
+
+  /// [CupertinoSearchBar] -> `UISearchBar`.
+  ///
+  /// iOS only, and not the same thing as [searchTextField]: a `UISearchBar` is
+  /// the whole bar — the field, the cancel button and the scope bar — where
+  /// `UISearchTextField` is the field alone. AppKit has no equivalent of the
+  /// bar; a Mac puts an `NSSearchField` in a toolbar, which is
+  /// [searchTextField] and `NSToolbar`.
+  searchBar('cupertino_ui_alt/search_bar'),
+
+  /// [CupertinoPasteButton] -> `UIPasteControl`.
+  ///
+  /// iOS 16 and later, and iOS only. The control is the whole point: tapping a
+  /// `UIPasteControl` is itself the user's consent, so the paste arrives
+  /// without the system's "Allow Paste?" banner. Nothing this package could
+  /// draw would have that property, which is why there is no painted
+  /// equivalent worth the name — the fallback is an ordinary button that
+  /// reads the pasteboard and takes the banner.
+  pasteControl(
+    'cupertino_ui_alt/paste_control',
+    minimumIOS: CupertinoOSVersion(16),
+  ),
+
+  /// [CupertinoContentUnavailableView] -> `UIContentUnavailableView`.
+  ///
+  /// iOS 17 and later, and iOS only. The system's own empty, loading and
+  /// no-results presentations, with the wording, metrics and symbol UIKit
+  /// gives them rather than this package's guess at them. AppKit has no
+  /// counterpart.
+  contentUnavailableView(
+    'cupertino_ui_alt/content_unavailable_view',
+    minimumIOS: CupertinoOSVersion(17),
+  ),
+
   /// The blur behind a bar, a sidebar or a sheet ->
   /// `UIVisualEffectView` / `NSVisualEffectView`.
   ///
@@ -238,7 +278,7 @@ enum CupertinoNativeControl {
   /// translucent bar, leaving the Flutter subtree above it untouched.
   barMaterial('cupertino_ui_alt/bar_material');
 
-  const CupertinoNativeControl(this.viewType, {this.minimumMacOS});
+  const CupertinoNativeControl(this.viewType, {this.minimumIOS, this.minimumMacOS});
 
   /// The platform-view type name this control is registered under on both the
   /// iOS and macOS side of the plugin.
@@ -254,8 +294,15 @@ enum CupertinoNativeControl {
   /// falls back, which is the same answer every other unsupported
   /// configuration gets.
   ///
-  /// There is no `minimumIOS` yet because no control here needs one: every
-  /// UIKit class this package embeds predates the iOS 15 floor. The first one
-  /// that does not adds the field beside this.
+  /// Its iOS counterpart, [minimumIOS], says the same thing about UIKit.
   final CupertinoOSVersion? minimumMacOS;
+
+  /// The iOS version this control's backend needs, or null when the plugin's
+  /// own deployment floor is enough.
+  ///
+  /// The same bargain [minimumMacOS] describes, in the other direction. Most
+  /// of the UIKit classes this package embeds predate the iOS 15 floor and
+  /// need nothing here; `UIPasteControl` (16) and `UIContentUnavailableView`
+  /// (17) are the two that do.
+  final CupertinoOSVersion? minimumIOS;
 }
