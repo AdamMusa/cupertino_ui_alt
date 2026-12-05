@@ -519,6 +519,219 @@ abstract class ComboButtonEvents {
 }
 
 // ---------------------------------------------------------------------------
+// CupertinoStepper -- UIStepper / NSStepper
+// ---------------------------------------------------------------------------
+
+class StepperProperties {
+  StepperProperties({
+    this.theme,
+    this.textDirection,
+    this.value,
+    this.minimumValue,
+    this.maximumValue,
+    this.stepValue,
+    this.wraps,
+    this.autorepeat,
+    this.continuous,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  double? value;
+  double? minimumValue;
+  double? maximumValue;
+
+  /// How far one press moves the value. `UIStepper.stepValue`,
+  /// `NSStepper.increment`.
+  double? stepValue;
+
+  /// Whether the value wraps around at the ends rather than stopping.
+  bool? wraps;
+
+  /// Whether holding a half down keeps changing the value.
+  bool? autorepeat;
+
+  /// Whether a held press reports every intermediate value, or only the one
+  /// it settles on. `UIStepper.isContinuous`; AppKit has no equivalent, and
+  /// an `NSStepper` is always continuous while held.
+  bool? continuous;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class StepperApi {
+  void setProperties(StepperProperties properties);
+}
+
+@FlutterApi()
+abstract class StepperEvents {
+  void onChanged(double value);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoPageControl -- UIPageControl. iOS only: AppKit has no page control.
+// ---------------------------------------------------------------------------
+
+/// `UIPageControl.BackgroundStyle`.
+enum NativePageControlBackgroundStyle {
+  /// The system decides, which is what an app gets by not asking.
+  automatic,
+
+  /// Always drawn on a capsule background.
+  prominent,
+
+  /// Never drawn on a background.
+  minimal,
+}
+
+class PageControlProperties {
+  PageControlProperties({
+    this.theme,
+    this.textDirection,
+    this.numberOfPages,
+    this.currentPage,
+    this.hidesForSinglePage,
+    this.allowsContinuousInteraction,
+    this.backgroundStyle,
+    this.pageIndicatorColor,
+    this.currentPageIndicatorColor,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  int? numberOfPages;
+  int? currentPage;
+
+  /// Whether a single-page control hides itself, as UIKit's own default does.
+  bool? hidesForSinglePage;
+
+  /// Whether dragging across the dots scrubs through pages.
+  bool? allowsContinuousInteraction;
+
+  NativePageControlBackgroundStyle? backgroundStyle;
+
+  /// The dots that are not the current page.
+  int? pageIndicatorColor;
+
+  /// The current page's dot.
+  int? currentPageIndicatorColor;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class PageControlApi {
+  void setProperties(PageControlProperties properties);
+}
+
+@FlutterApi()
+abstract class PageControlEvents {
+  void onPageChanged(int page);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoColorWell -- UIColorWell / NSColorWell
+// ---------------------------------------------------------------------------
+
+class ColorWellProperties {
+  ColorWellProperties({
+    this.theme,
+    this.textDirection,
+    this.color,
+    this.supportsAlpha,
+    this.title,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The chosen colour. Null leaves the control's own default alone rather
+  /// than forcing one, which is what "no value here" means everywhere in this
+  /// schema.
+  int? color;
+
+  /// Whether the picker offers an opacity slider.
+  bool? supportsAlpha;
+
+  /// The title of the picker the well opens. `UIColorWell.title`; AppKit
+  /// takes the same string through the shared `NSColorPanel`.
+  String? title;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class ColorWellApi {
+  void setProperties(ColorWellProperties properties);
+}
+
+@FlutterApi()
+abstract class ColorWellEvents {
+  /// The colour the user settled on, as 32-bit ARGB.
+  void onColorChanged(int color);
+}
+
+// ---------------------------------------------------------------------------
+// CupertinoPopUpButton -- NSPopUpButton, and a UIButton carrying a real UIMenu
+// ---------------------------------------------------------------------------
+
+class PopUpButtonProperties {
+  PopUpButtonProperties({
+    this.theme,
+    this.textDirection,
+    this.title,
+    this.symbol,
+    this.items,
+    this.selectedIndex,
+    this.pullsDown,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The label shown when the button pulls down rather than tracking a
+  /// selection. Ignored in the pop-up presentation, where the control shows
+  /// the chosen row.
+  String? title;
+
+  /// An SF Symbol for the button's image.
+  String? symbol;
+
+  /// The menu rows, in order. The same type the menu presenter uses.
+  List<NativeMenuItem>? items;
+
+  /// Which row is currently chosen, or -1 for none. Only meaningful when
+  /// [pullsDown] is false.
+  int? selectedIndex;
+
+  /// Whether the button pulls a menu down under a fixed title
+  /// (`NSPopUpButton.pullsDown`, and a UIKit menu with no selection state)
+  /// rather than showing and tracking the chosen row.
+  bool? pullsDown;
+
+  bool? enabled;
+}
+
+@HostApi()
+abstract class PopUpButtonApi {
+  void setProperties(PopUpButtonProperties properties);
+}
+
+@FlutterApi()
+abstract class PopUpButtonEvents {
+  /// A row was chosen, by its index in `items`. Separators are counted, so
+  /// the index addresses the list the Dart side sent.
+  void onItemSelected(int index);
+}
+
+// ---------------------------------------------------------------------------
 // CupertinoIcon — an SF Symbol image
 // ---------------------------------------------------------------------------
 

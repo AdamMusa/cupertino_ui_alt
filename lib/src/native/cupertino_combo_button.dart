@@ -205,7 +205,14 @@ class _ComposedComboButton extends StatelessWidget {
       children: <Widget>[
         if (icon != null) Icon(icon),
         if (icon != null && title != null) const SizedBox(width: 6),
-        if (title != null) Text(title!),
+        // One line, truncated rather than wrapped: NSComboButton's own label
+        // truncates in a narrow slot, and a split button whose title wraps to
+        // two lines is taller than the control it stands in for, which would
+        // move everything around it.
+        if (title != null)
+          Flexible(
+            child: Text(title!, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
       ],
     );
 

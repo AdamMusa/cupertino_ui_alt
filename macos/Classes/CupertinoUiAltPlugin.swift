@@ -63,6 +63,11 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeDatePickerView.self, as: "cupertino_ui_alt/date_picker")
     register(NativeTextFieldView.self, as: "cupertino_ui_alt/text_field")
     register(NativeTextFieldView.self, as: "cupertino_ui_alt/search_text_field")
+    register(NativeStepperView.self, as: "cupertino_ui_alt/stepper")
+    register(NativeColorWellView.self, as: "cupertino_ui_alt/color_well")
+    register(NativePopUpButtonView.self, as: "cupertino_ui_alt/pop_up_button")
+    // No page control here: AppKit has none. A Mac does not page through
+    // content with dots, so CupertinoPageControl keeps its painted dots.
     // NSComboButton is macOS 13, and the factory list is built once at
     // registration. Registering the view type only where the class exists is
     // what makes the Dart-side gate honest: below 13 there is no factory, and

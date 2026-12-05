@@ -106,6 +106,26 @@ The 0.1.0 surface had never compiled; `flutter analyze` reported 24 errors.
 
 ### Added
 
+- Four controls `cupertino_ui` has no widget for, each over the real system
+  class:
+
+  - `CupertinoStepper` — `UIStepper` / `NSStepper`. `continuous: false` has no
+    AppKit equivalent, so it is a fallback reason there rather than a silently
+    dropped property.
+  - `CupertinoPageControl` — `UIPageControl`, iOS only; AppKit has no page
+    control. Its dots default to white, as UIKit's do, which is called out in
+    the dartdoc because on a white background the control looks like it failed
+    to render.
+  - `CupertinoColorWell` — `UIColorWell` / `NSColorWell`. The well is the
+    control; the picker it opens is `UIColorPickerViewController` or the
+    shared `NSColorPanel` and this package never draws it. The painted
+    fallback is a swatch and opens nothing, which the dartdoc states.
+  - `CupertinoPopUpButton` — `NSPopUpButton`, and on iOS a `UIButton` carrying
+    a real `UIMenu`. **This is the first system menu this package puts on
+    screen on iOS.** UIKit will not pop a menu at a rectangle, which is why
+    `CupertinoMenuAnchor` stays painted there, but it will give one to a
+    control.
+
 - `CupertinoComboButton`, a button with a primary action *and* a menu, over a
   real `NSComboButton` on macOS 13 and later. There is no such widget in
   `cupertino_ui` and no such control in UIKit: a `UIButton` can hold a

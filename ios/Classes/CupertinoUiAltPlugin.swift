@@ -72,6 +72,10 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativePickerView.self, as: "cupertino_ui_alt/picker")
     register(NativeTextFieldView.self, as: "cupertino_ui_alt/text_field")
     register(NativeSearchTextFieldView.self, as: "cupertino_ui_alt/search_text_field")
+    register(NativeStepperView.self, as: "cupertino_ui_alt/stepper")
+    register(NativePageControlView.self, as: "cupertino_ui_alt/page_control")
+    register(NativeColorWellView.self, as: "cupertino_ui_alt/color_well")
+    register(NativePopUpButtonView.self, as: "cupertino_ui_alt/pop_up_button")
     // No checkbox or radio here: UIKit has neither control. See
     // CupertinoNativeBackend.supportedControls.
   }

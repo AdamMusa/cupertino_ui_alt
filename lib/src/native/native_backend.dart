@@ -210,6 +210,10 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.slidingSegmentedControl,
     CupertinoNativeControl.textField,
     CupertinoNativeControl.searchTextField,
+    CupertinoNativeControl.stepper,
+    CupertinoNativeControl.pageControl,
+    CupertinoNativeControl.colorWell,
+    CupertinoNativeControl.popUpButton,
   };
 
   static const Set<CupertinoNativeControl> _macOSControls = <CupertinoNativeControl>{
@@ -228,6 +232,9 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.textField,
     CupertinoNativeControl.searchTextField,
     CupertinoNativeControl.comboButton,
+    CupertinoNativeControl.stepper,
+    CupertinoNativeControl.colorWell,
+    CupertinoNativeControl.popUpButton,
   };
 
   /// Whether [control] should render natively at [context].

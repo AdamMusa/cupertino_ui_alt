@@ -255,6 +255,76 @@ void main() {
       );
     });
 
+    test('StepperProperties', () {
+      expectSurvives(
+        StepperProperties(
+          theme: NativeTheme(brightness: NativeBrightness.light, textScaleFactor: 1.0),
+          textDirection: NativeTextDirection.ltr,
+          value: 4.0,
+          minimumValue: 0.0,
+          maximumValue: 10.0,
+          stepValue: 1.0,
+          wraps: false,
+          autorepeat: true,
+          continuous: true,
+          enabled: true,
+        ),
+        fieldCount: 10,
+      );
+    });
+
+    test('PageControlProperties', () {
+      expectSurvives(
+        PageControlProperties(
+          theme: NativeTheme(brightness: NativeBrightness.dark, textScaleFactor: 1.0),
+          textDirection: NativeTextDirection.rtl,
+          numberOfPages: 5,
+          currentPage: 1,
+          hidesForSinglePage: false,
+          allowsContinuousInteraction: true,
+          backgroundStyle: NativePageControlBackgroundStyle.prominent,
+          pageIndicatorColor: 0x73FFFFFF,
+          currentPageIndicatorColor: 0xFFFFFFFF,
+          enabled: true,
+        ),
+        fieldCount: 10,
+      );
+    });
+
+    test('ColorWellProperties', () {
+      expectSurvives(
+        ColorWellProperties(
+          theme: NativeTheme(brightness: NativeBrightness.light, textScaleFactor: 1.0),
+          textDirection: NativeTextDirection.ltr,
+          color: 0xFF34C759,
+          supportsAlpha: true,
+          title: 'Accent',
+          enabled: true,
+        ),
+        fieldCount: 6,
+      );
+    });
+
+    test('PopUpButtonProperties', () {
+      expectSurvives(
+        PopUpButtonProperties(
+          theme: NativeTheme(brightness: NativeBrightness.light, textScaleFactor: 1.0),
+          textDirection: NativeTextDirection.ltr,
+          title: 'Sort',
+          symbol: 'arrow.up.arrow.down',
+          items: <NativeMenuItem>[
+            NativeMenuItem(title: 'Name', enabled: true),
+            NativeMenuItem(separator: true),
+            NativeMenuItem(title: 'Size', symbol: 'doc', enabled: true),
+          ],
+          selectedIndex: 0,
+          pullsDown: false,
+          enabled: true,
+        ),
+        fieldCount: 8,
+      );
+    });
+
     test('ComboButtonProperties', () {
       expectSurvives(
         ComboButtonProperties(
@@ -542,6 +612,10 @@ void main() {
       expectSurvives(ActivityIndicatorProperties(), fieldCount: 5);
       expectSurvives(LinearActivityIndicatorProperties(), fieldCount: 4);
       expectSurvives(ButtonProperties(), fieldCount: 19);
+      expectSurvives(StepperProperties(), fieldCount: 10);
+      expectSurvives(PageControlProperties(), fieldCount: 10);
+      expectSurvives(ColorWellProperties(), fieldCount: 6);
+      expectSurvives(PopUpButtonProperties(), fieldCount: 8);
       expectSurvives(ComboButtonProperties(), fieldCount: 8);
       expectSurvives(IconProperties(), fieldCount: 7);
       expectSurvives(BarMaterialProperties(), fieldCount: 3);
