@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-/// @docImport '../../date_picker.dart';
 library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../date_picker.dart';
 import '../generated/cupertino_native.g.dart';
 // The schema has a NativeDatePickerMode of its own, which is the wire form of
 // the enum declared below, and both names are needed in this file. The
@@ -103,8 +103,14 @@ class NativeCupertinoDatePicker extends StatefulWidget {
   /// caller who overrode the column order, the row height, the selection
   /// overlay or the clock format is asking for something it cannot do, and
   /// those pickers keep upstream's implementation.
+  ///
+  /// [mode] decides the first of the reasons below, rather than a boolean
+  /// derived from it at the call site: that boolean was `isMonthYear`, and
+  /// `mode` was a `required Object` nothing read, so the pair could be passed
+  /// disagreeing and `mode: monthYear, isMonthYear: false` came back
+  /// expressible (#64). The decision belongs in the function making it.
   static String? datePickerFallbackReason({
-    required Object mode,
+    required CupertinoDatePickerMode mode,
     required bool use24hFormat,
     required bool systemUses24hFormat,
     required Object? dateOrder,
@@ -115,12 +121,12 @@ class NativeCupertinoDatePicker extends StatefulWidget {
     required Object? selectionOverlayBuilder,
     required Object? selectableDayPredicate,
     required bool reportsOnScrollEnd,
-    required bool isMonthYear,
     required int minuteInterval,
   }) {
     return CupertinoNativeBackend.describeFallback(<String, bool>{
       // UIDatePicker has no month-and-year mode.
-      'the monthYear mode has no UIDatePicker equivalent': isMonthYear,
+      'the monthYear mode has no UIDatePicker equivalent':
+          mode == CupertinoDatePickerMode.monthYear,
       // UIDatePicker takes the clock format from the user's settings, and
       // upstream's default is 12-hour regardless of them.
       'use24hFormat disagrees with the system clock setting':

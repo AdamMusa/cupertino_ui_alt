@@ -5,8 +5,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../../menu_anchor.dart';
-import '../native_codec.dart';
 import '../native_menu.dart';
+import 'native_label.dart';
 
 /// Reads a [CupertinoMenuAnchor]'s children as the rows of an `NSMenu`.
 ///
@@ -36,7 +36,11 @@ abstract final class NativeMenuDescriber {
     if (child is! CupertinoMenuItem) {
       return null;
     }
-    final String? title = NativeCodec.titleOf(child.child);
+    // Read through [NativeLabel]'s wrappers since #66, in all three of the
+    // slots below: an `NSMenu` row insets and aligns its title, its second
+    // line and its image itself, so a [Padding] or a [Center] around any of
+    // them is the same intent said twice. This used to read through nothing.
+    final String? title = NativeLabel.titleOf(child.child);
     if (title == null) {
       return null;
     }
@@ -49,14 +53,14 @@ abstract final class NativeMenuDescriber {
     }
     String? symbol;
     if (glyph != null) {
-      symbol = NativeCodec.symbolOf(glyph);
+      symbol = NativeLabel.symbolOf(glyph);
       if (symbol == null) {
         return null;
       }
     }
     String? subtitle;
     if (child.subtitle case final Widget line) {
-      subtitle = NativeCodec.titleOf(line);
+      subtitle = NativeLabel.titleOf(line);
       if (subtitle == null) {
         return null;
       }

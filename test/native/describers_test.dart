@@ -48,6 +48,14 @@
 // split is by reachability: the two describers a caller can reach refuse, and
 // the two whose widgets assert a non-empty list keep their empty answers and
 // say in the test why they are unreachable.
+//
+// After #66 the wrapper half of that group is mostly agreement rather than
+// disagreement: all five label describers read through the same four wrappers
+// and refuse the same three, so what is left to pin is the two places a
+// describer is narrower on purpose — the tab bar, which reads through nothing
+// because its icon size comes from the theme, and the inside of a button row,
+// where a wrapper is geometry rather than decoration. Both now say so where
+// they do it, which is what #66 asked of a narrower set.
 
 import 'package:cupertino_ui_alt/cupertino_ui_alt.dart';
 import 'package:cupertino_ui_alt/src/native/backends/native_alert_dialog.dart';
@@ -215,16 +223,35 @@ void main() {
       );
     });
 
-    test('a segment is not read out of a Padding or a Center', () {
-      // Unlike the alert and the picker describers, which unwrap the one-child
-      // layout widgets a caller writes around a label. See the last group.
+    test('a segment is read out of a Padding or a Center', () {
+      // #66, and the reverse of what this test used to assert: this describer
+      // read through nothing, while the alert and the picker unwrapped the
+      // one-child layout widgets a caller writes around a label. A system
+      // segment centres and insets its own label, which is the alert's own
+      // argument applied to a segment. See the last group.
+      const NativeSegment day = NativeSegment(title: 'Day', enabled: true);
       expect(
         NativeSegment.describe(const Padding(padding: EdgeInsets.all(4), child: Text('Day')),
             enabled: true),
+        day,
+      );
+      expect(NativeSegment.describe(const Center(child: Text('Day')), enabled: true), day);
+      expect(NativeSegment.describe(const SizedBox(child: Text('Day')), enabled: true), day);
+      // The icon half of a segment too, since a segment is a title *or* a
+      // symbol and both go through the same set.
+      expect(
+        NativeSegment.describe(const Center(child: Icon(CupertinoIcons.home)), enabled: true),
+        const NativeSegment(symbol: kHouse, enabled: true),
+      );
+      // Not a DefaultTextStyle: the control is sent a font read above its
+      // children, so that style would be dropped rather than carried.
+      expect(
+        NativeSegment.describe(
+          const DefaultTextStyle(style: TextStyle(), child: Text('Day')),
+          enabled: true,
+        ),
         isNull,
       );
-      expect(NativeSegment.describe(const Center(child: Text('Day')), enabled: true), isNull);
-      expect(NativeSegment.describe(const SizedBox(child: Text('Day')), enabled: true), isNull);
     });
 
     test('an empty label is a label, and an absent one is not', () {
@@ -564,6 +591,45 @@ void main() {
       );
     });
 
+    testWidgets('a padded label is a native button, and a restyled one is not', (
+      WidgetTester tester,
+    ) async {
+      // #66's headline case, and the reverse of what this group used to
+      // assert: this describer read through nothing, so
+      // `CupertinoButton(child: Padding(child: Text('Save')))` kept the
+      // painter while the identical child in a dialog action went native. A
+      // UIButton pads and centres its own title, so the wrapper says nothing
+      // the control is not doing — and the box does not move either, because
+      // `layoutChild` keeps the caller's own subtree, Padding included.
+      expect(
+        NativeCupertinoButton.describe(
+          const Padding(padding: EdgeInsets.all(8), child: Text('Save')),
+        ),
+        const NativeButtonLabel.title('Save'),
+      );
+      expect(
+        NativeCupertinoButton.describe(const Center(child: CupertinoIcon(CupertinoIcons.share))),
+        const NativeButtonLabel.symbol(kShare),
+      );
+      // A DefaultTextStyle is the one wrapper that is not decoration, and the
+      // button is where that is most visible: the native button is sent
+      // `textStyle`, resolved from the theme and the size style above the
+      // child, while `layoutChild` *does* lay out the caller's own
+      // DefaultTextStyle. Reading through it would size the box for one font
+      // and draw another.
+      const Widget restyled = DefaultTextStyle(
+        style: TextStyle(fontSize: 30),
+        child: Text('Save'),
+      );
+      expect(NativeCupertinoButton.describe(restyled), isNull);
+      // And the painter honours it, so the refusal is what keeps the two
+      // paths agreeing.
+      await tester.pumpWidget(
+        CupertinoApp(home: Center(child: CupertinoButton(onPressed: () {}, child: restyled))),
+      );
+      expect(tester.widget<RichText>(find.byType(RichText)).text.style!.fontSize, 30);
+    });
+
     test('a child that is neither text nor an icon has no native form', () {
       expect(NativeCupertinoButton.describe(kNotNative), isNull);
       expect(NativeCupertinoButton.describe(Container(color: CupertinoColors.systemRed)), isNull);
@@ -611,13 +677,13 @@ void main() {
     test('a label is read out of the wrappers a caller writes around it', () {
       // A native button pads and centres itself, so a Padding or a Center
       // around the label says nothing the system control is not doing anyway.
+      // Since #66 this is `NativeLabel`'s set rather than this describer's
+      // own, and all five describers read through exactly these four.
       expect(labelOf(const Text('OK')), 'OK');
       expect(labelOf(const Center(child: Text('OK'))), 'OK');
       expect(labelOf(const Align(child: Text('OK'))), 'OK');
       expect(labelOf(const Padding(padding: EdgeInsets.all(8), child: Text('OK'))), 'OK');
       expect(labelOf(const SizedBox(width: 80, child: Text('OK'))), 'OK');
-      expect(labelOf(const Flexible(child: Text('OK'))), 'OK');
-      expect(labelOf(const DefaultTextStyle(style: TextStyle(), child: Text('OK'))), 'OK');
       // All the way down, which is the shape the brief asks about and the one
       // a caller actually writes when they have fought the layout once.
       expect(
@@ -626,14 +692,77 @@ void main() {
       );
     });
 
-    test('an Expanded label is read through, because an Expanded is a Flexible', () {
-      // Surprising but correct: Expanded extends Flexible, so the Flexible
-      // pattern matches it. Worth knowing because it means the native path
-      // describes a tree the *Flutter* path would assert on — an Expanded
-      // outside a Row or Column throws during layout. The two paths disagree
-      // about whether that dialog works at all, and the native one is the
-      // forgiving side.
-      expect(labelOf(const Expanded(child: Text('OK'))), 'OK');
+    test('a DefaultTextStyle around the label refuses the dialog', () {
+      // #66, and the reverse of what this file used to assert: this describer
+      // read through a DefaultTextStyle and was the only one of the five that
+      // did. It is not decoration — it is a property, and it is the one
+      // property a `UIAlertController` cannot be given, because it draws its
+      // buttons in the system font and offers nothing to change it. Reading
+      // the string out of it would send the label and silently drop the style
+      // the caller asked for; keeping the painter is what honours it.
+      //
+      // Upstream's own action wraps the child in a DefaultTextStyle of its
+      // own, *above* the caller's, so the caller's is the one that wins on the
+      // painted path — which is exactly why the two paths would have differed.
+      expect(labelOf(const DefaultTextStyle(style: TextStyle(), child: Text('OK'))), isNull);
+    });
+
+    testWidgets('a Flexible or an Expanded label refuses both, and the painted path '
+        'throws on it', (WidgetTester tester) async {
+      // #66, measured rather than argued, and the reverse of what this file
+      // used to assert. This describer's pattern matched Flexible, and
+      // `Expanded extends Flexible`, so both were read through — which meant
+      // the native path described a tree the *Flutter* path cannot build at
+      // all. Pumping one gives:
+      //
+      //   Incorrect use of ParentDataWidget.
+      //   The ParentDataWidget Flexible(flex: 1) wants to apply ParentData of
+      //   type FlexParentData to a RenderObject, which has been set up to
+      //   accept ParentData of incompatible type ParentData.
+      //   ... RichText ← Text ← Flexible ← DefaultTextStyle ← Semantics ←
+      //   ConstrainedBox ← FittedBox ← Center ← Padding ← ConstrainedBox ← ⋯
+      //
+      // Nothing in that chain is a Flex, and neither is anything above a
+      // sheet action, a dialog title, a dialog content or a sheet's cancel
+      // button: all seven throw. So there was no configuration in either
+      // widget where reading through one would have described something that
+      // renders — the two paths disagreed about whether the dialog worked.
+      Future<Object?> exceptionFrom(Widget child) async {
+        await tester.pumpWidget(CupertinoApp(home: Center(child: child)));
+        return tester.takeException();
+      }
+
+      for (final Widget label in <Widget>[
+        const Flexible(child: Text('OK')),
+        const Expanded(child: Text('OK')),
+      ]) {
+        expect(labelOf(label), isNull, reason: '$label was described');
+        expect(
+          NativeAlertDescriber.describeActionSheet(
+            CupertinoActionSheet(
+              actions: <Widget>[CupertinoActionSheetAction(onPressed: () {}, child: label)],
+            ),
+          ),
+          isNull,
+          reason: '$label was described as a sheet action',
+        );
+        expect(
+          await exceptionFrom(
+            CupertinoAlertDialog(
+              actions: <Widget>[CupertinoDialogAction(onPressed: () {}, child: label)],
+            ),
+          ),
+          isFlutterError,
+        );
+        expect(
+          await exceptionFrom(
+            CupertinoActionSheet(
+              actions: <Widget>[CupertinoActionSheetAction(onPressed: () {}, child: label)],
+            ),
+          ),
+          isFlutterError,
+        );
+      }
     });
 
     test('a wrapper with nothing in it is not a label', () {
@@ -1160,14 +1289,33 @@ void main() {
       expect(oneRow(<Widget>[menuItem(const Icon(CupertinoIcons.share))]), isNull);
       expect(oneRow(<Widget>[menuItem(const Text.rich(TextSpan(text: 'Export')))]), isNull);
       expect(oneRow(<Widget>[menuItem(kNotNative)]), isNull);
-      // And unlike an alert's button label, a menu row's label is not read out
-      // of a Padding. See the last group.
+      // A DefaultTextStyle is refused with them, and for the same reason an
+      // `NSMenu` row cannot be restyled at all: the string would arrive and
+      // the style would not. See the last group.
       expect(
         oneRow(<Widget>[
-          menuItem(const Padding(padding: EdgeInsets.all(4), child: Text('Export'))),
+          menuItem(const DefaultTextStyle(style: TextStyle(), child: Text('Export'))),
         ]),
         isNull,
       );
+    });
+
+    test('a row label, its subtitle and its image are each read out of a Padding', () {
+      // #66, and the reverse of what the test above used to assert: this
+      // describer read through nothing. An `NSMenu` row insets and aligns all
+      // three of these itself, so the wrappers say nothing it is not doing.
+      final CupertinoNativeMenuItem? row = oneRow(<Widget>[
+        CupertinoMenuItem(
+          onPressed: () {},
+          leading: const Center(child: Icon(CupertinoIcons.share)),
+          subtitle: const Padding(padding: EdgeInsets.all(2), child: Text('as PDF')),
+          child: const Padding(padding: EdgeInsets.all(4), child: Text('Export')),
+        ),
+      ]);
+      expect(row, isNotNull);
+      expect(row!.title, 'Export');
+      expect(row.subtitle, 'as PDF');
+      expect(row.symbol, kShare);
     });
 
     test('an empty label is a label here too', () {
@@ -1267,6 +1415,48 @@ void main() {
         ),
         <String>['a', 'b', 'c', 'd', 'e'],
       );
+    });
+
+    testWidgets('a DefaultTextStyle around a row refuses the wheel, and the painter '
+        'is why', (WidgetTester tester) async {
+      // #66 proposed widening this describer to read through a
+      // DefaultTextStyle, on the grounds that wrapping the rows is the
+      // ordinary way to set a wheel's font. It is — on the *painted* path, and
+      // nowhere else: `CupertinoPicker` sends the native wheel
+      // `CupertinoTheme.of(context).textTheme.pickerTextStyle`, resolved above
+      // the rows, so a style set inside a row reaches the painter and cannot
+      // reach `UIPickerView`. Reading through it would have described the
+      // label and dropped the font, which is the failure this whole tranche is
+      // about. So it is refused, and the wheel a caller restyled keeps the
+      // painter that honours it.
+      expect(
+        NativeCupertinoPicker.describeTitles(
+          ListWheelChildListDelegate(
+            children: const <Widget>[
+              DefaultTextStyle(style: TextStyle(fontSize: 30), child: Text('Apple')),
+            ],
+          ),
+        ),
+        isNull,
+      );
+      // And the painter really does honour it, which is what makes the refusal
+      // the right answer rather than a missed widening: the row's own
+      // DefaultTextStyle is below the picker's, so it wins.
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: SizedBox(
+            height: 200,
+            child: CupertinoPicker(
+              itemExtent: 32,
+              onSelectedItemChanged: (int _) {},
+              children: const <Widget>[
+                DefaultTextStyle(style: TextStyle(fontSize: 30), child: Text('Apple')),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(tester.widget<RichText>(find.byType(RichText)).text.style!.fontSize, 30);
     });
 
     test('a looping delegate is refused even though its rows can be listed', () {
@@ -1562,57 +1752,117 @@ void main() {
       };
     }
 
-    test('only the alert and the picker read a label out of a Padding', () {
-      // The alert and the picker both justify it the same way — a native
-      // button pads itself, a UIPickerView centres its rows — and that
-      // argument applies word for word to a segment title and a button title,
-      // which are the two that refuse. So this looks like an oversight rather
-      // than a decision: `CupertinoButton(child: Padding(child: Text('Save')))`
-      // keeps the painter while the same child in a dialog action does not.
-      expect(
-        readsThrough((Widget child) => Padding(padding: const EdgeInsets.all(4), child: child)),
-        <String, bool>{
-          'alert': true,
-          'picker': true,
-          'segment': false,
-          'button': false,
-          'menu': false,
-        },
-      );
-      // And the bare Text is accepted by all five, so the table above is
-      // about the wrapper and not about the describers disagreeing on text.
-      expect(readsThrough((Widget child) => child).values, everyElement(isTrue));
-    });
+    /// Whether the tab bar finds a symbol inside [wrapper] around an icon.
+    ///
+    /// Separate from [readsThrough] because the tab bar is the sixth describer
+    /// asking the same question and the only one whose answer is an SF Symbol
+    /// rather than a string, so it needs a different payload.
+    bool tabBarReadsThrough(Widget Function(Widget) wrapper) {
+      return NativeCupertinoTabBar.describe(<BottomNavigationBarItem>[
+            BottomNavigationBarItem(icon: wrapper(const Icon(CupertinoIcons.home))),
+          ]) !=
+          null;
+    }
 
-    test('the alert reads two wrappers the picker does not', () {
-      // The alert unwraps Center, Align, Padding, SizedBox, Flexible and
-      // DefaultTextStyle; the picker unwraps the first four only. A
-      // DefaultTextStyle around a picker row is a plausible thing to write —
-      // it is how a caller sets the row font — and it costs the wheel its
-      // native form.
-      expect(
-        readsThrough((Widget child) => DefaultTextStyle(style: const TextStyle(), child: child)),
-        containsPair('alert', true),
-      );
-      expect(
-        readsThrough((Widget child) => DefaultTextStyle(style: const TextStyle(), child: child)),
-        containsPair('picker', false),
-      );
-      Widget flexible(Widget child) => Flexible(child: child);
-      expect(readsThrough(flexible), containsPair('alert', true));
-      expect(readsThrough(flexible), containsPair('picker', false));
-      // The four they share, for the same input, so the two claims above are
-      // about those two wrappers and nothing else.
+    test('all five describers read a label out of the same four wrappers', () {
+      // #66. Before it, the alert read through six wrappers, the picker
+      // through four, and the segment, the button and the menu through none,
+      // so `CupertinoButton(child: Padding(child: Text('Save')))` kept the
+      // painter while the identical child in a dialog action went native. The
+      // justification was only ever written in the alert — a native button
+      // pads and centres its own label — and it applies word for word to the
+      // other four. One set now, in `NativeLabel`.
       for (final Widget Function(Widget) wrapper in <Widget Function(Widget)>[
         (Widget child) => Center(child: child),
         (Widget child) => Align(child: child),
         (Widget child) => Padding(padding: const EdgeInsets.all(4), child: child),
         (Widget child) => SizedBox(child: child),
+        // Nested, because a caller who has fought the layout once writes two.
+        (Widget child) => Center(child: Padding(padding: const EdgeInsets.all(4), child: child)),
       ]) {
-        final Map<String, bool> reads = readsThrough(wrapper);
-        expect(reads['alert'], isTrue);
-        expect(reads['picker'], isTrue);
+        expect(readsThrough(wrapper).values, everyElement(isTrue));
       }
+      // And the bare Text is accepted by all five, so the rows above are
+      // about the wrappers and not about the describers agreeing on nothing.
+      expect(readsThrough((Widget child) => child).values, everyElement(isTrue));
+    });
+
+    test('all five refuse the three wrappers that are not decoration', () {
+      // The other half of #66, and the half that is a behaviour change rather
+      // than a widening: the alert used to read through all three of these.
+      //
+      // A Flexible or an Expanded is participation in a parent Flex, and the
+      // painted path throws on one here — see 'a Flexible or an Expanded label
+      // refuses both' above, which pumps it. A DefaultTextStyle is a property
+      // rather than a geometry, and no backend in this package takes its font
+      // from the child: the button sends the style it resolved from the theme,
+      // the picker sends `pickerTextStyle`, the segmented controls send
+      // `DefaultTextStyle.of(context).style` read above the child, and an
+      // alert and a menu draw in the system font. Reading through it would
+      // send the label and drop the style.
+      for (final Widget Function(Widget) wrapper in <Widget Function(Widget)>[
+        (Widget child) => Flexible(child: child),
+        (Widget child) => Expanded(child: child),
+        (Widget child) => DefaultTextStyle(style: const TextStyle(), child: child),
+      ]) {
+        expect(readsThrough(wrapper).values, everyElement(isFalse));
+      }
+    });
+
+    test('the tab bar reads through none of them, and says why', () {
+      // The sixth describer, which #66's table left out. It keeps the narrow
+      // answer on purpose: the native bar is given an `iconSize` resolved from
+      // the theme and never from the icon's own box, so a SizedBox around a
+      // tab icon is a size the painter honours and `UITabBarItem` cannot be
+      // told. Widening this one would have *added* a silent drop rather than
+      // removed one, which is the opposite of what the tranche is for.
+      for (final Widget Function(Widget) wrapper in <Widget Function(Widget)>[
+        (Widget child) => Center(child: child),
+        (Widget child) => Padding(padding: const EdgeInsets.all(4), child: child),
+        (Widget child) => SizedBox(width: 40, height: 40, child: child),
+      ]) {
+        expect(tabBarReadsThrough(wrapper), isFalse);
+      }
+      // A bare icon is described, so the three above are about the wrappers.
+      expect(tabBarReadsThrough((Widget child) => child), isTrue);
+    });
+
+    test('the wrapper set stops at the edge of a button row', () {
+      // The other place a describer is deliberately narrower. A Padding
+      // *around* the row is decoration and comes off; a Padding around one of
+      // the row's two parts is horizontal geometry, and the only horizontal
+      // measurement a UIButton can be given is the one gap between its image
+      // and its title. So the padded part is refused rather than arriving as
+      // a gap the caller did not write — the same answer #67 gave the leading
+      // SizedBox.
+      const Widget row = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[Icon(CupertinoIcons.home), SizedBox(width: 8), Text('Home')],
+      );
+      expect(
+        NativeCupertinoButton.describe(
+          const Padding(padding: EdgeInsets.all(4), child: row),
+        ),
+        const NativeButtonLabel.symbolAndTitle(
+          symbol: kHouse,
+          title: 'Home',
+          symbolLeading: true,
+          spacing: 8,
+        ),
+      );
+      expect(
+        NativeCupertinoButton.describe(
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(CupertinoIcons.home),
+              SizedBox(width: 8),
+              Padding(padding: EdgeInsets.all(4), child: Text('Home')),
+            ],
+          ),
+        ),
+        isNull,
+      );
     });
 
     test('an empty child list is refused by the menu and the picker', () {

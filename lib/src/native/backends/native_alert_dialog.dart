@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../dialog.dart';
 import '../native_alert.dart';
-import '../native_codec.dart';
+import 'native_label.dart';
 
 /// Reads a [CupertinoAlertDialog] or [CupertinoActionSheet] as a system alert.
 ///
@@ -195,27 +195,21 @@ abstract final class NativeAlertDescriber {
     return CupertinoNativeAlertActionStyle.normal;
   }
 
-  /// The plain string [widget] shows, unwrapping the one-child layout widgets
-  /// a caller normally writes around it.
+  /// The plain string [widget] shows, through the wrappers a caller normally
+  /// writes around it.
   ///
   /// `Text('OK')` is the usual form; `Padding(child: Text('OK'))` says the same
-  /// thing, and a native button pads itself anyway.
+  /// thing, and a native button pads itself anyway. [NativeLabel] holds the
+  /// set, shared with the four sibling describers since #66; this used to
+  /// carry its own, which was the widest of the five, and the three entries it
+  /// has lost are [Flexible], [Expanded] and [DefaultTextStyle] — see
+  /// [NativeLabel.unwrap] for why each of them goes.
+  ///
+  /// The null here is the one thing [NativeLabel] does not do: a
+  /// [CupertinoAlertDialog]'s title and content are optional, and "there was
+  /// no widget" and "the widget had no native form" are told apart by the
+  /// callers above.
   static String? _textOf(Widget? widget) {
-    if (widget == null) {
-      return null;
-    }
-    if (NativeCodec.titleOf(widget) case final String title) {
-      return title;
-    }
-    final Widget? inner = switch (widget) {
-      Center(:final Widget? child) => child,
-      Align(:final Widget? child) => child,
-      Padding(:final Widget? child) => child,
-      SizedBox(:final Widget? child) => child,
-      Flexible(:final Widget child) => child,
-      DefaultTextStyle(:final Widget child) => child,
-      _ => null,
-    };
-    return inner == null ? null : _textOf(inner);
+    return widget == null ? null : NativeLabel.titleOf(widget);
   }
 }

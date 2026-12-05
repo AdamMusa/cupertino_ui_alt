@@ -196,7 +196,6 @@ class CupertinoTabBar extends StatelessWidget implements PreferredSizeWidget {
       CupertinoNativeControl.tabBar,
       fallback: NativeCupertinoTabBar.fallbackReason(
         items: items,
-        border: border,
         borderIsDefault: border == _kDefaultTabBarBorder,
       ),
     )) {
