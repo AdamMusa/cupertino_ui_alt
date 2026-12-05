@@ -11,6 +11,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'ffi/native_bindings.dart';
 import 'native_control.dart';
 
 /// How a Cupertino widget that has a native backend should render.
@@ -154,17 +155,43 @@ abstract final class CupertinoNativeBackend {
   /// there to be more faithful to. [CupertinoNativeControl.tabBar] is iOS-only
   /// for the same reason in the other direction: a Mac app puts that navigation
   /// in a toolbar or a sidebar, and AppKit has no bottom tab bar.
-  static Set<CupertinoNativeControl> get supportedControls {
+  /// Some entries also need a system newer than the plugin's own deployment
+  /// floor — `NSComboButton` is macOS 13 — and those are filtered out here on
+  /// a machine that cannot run them. The
+  /// version comes from [NativeBindings.osVersion], a synchronous FFI read,
+  /// because this is consulted inside `build`. When that read is unavailable
+  /// the version-gated controls are left out: an absent backend falls back to
+  /// the Flutter painter, while a promised one that is not there renders an
+  /// empty platform view.
+  static Set<CupertinoNativeControl> get supportedControls => _supportedControls;
+  static final Set<CupertinoNativeControl> _supportedControls =
+      _computeSupportedControls();
+
+  static Set<CupertinoNativeControl> _computeSupportedControls() {
     if (kIsWeb) {
       return const <CupertinoNativeControl>{};
     }
+    final Set<CupertinoNativeControl> base;
     if (Platform.isIOS) {
-      return _iosControls;
+      base = _iosControls;
+    } else if (Platform.isMacOS) {
+      base = _macOSControls;
+    } else {
+      return const <CupertinoNativeControl>{};
     }
-    if (Platform.isMacOS) {
-      return _macOSControls;
+    if (!Platform.isMacOS) {
+      return base;
     }
-    return const <CupertinoNativeControl>{};
+    final CupertinoOSVersion? running = NativeBindings.osVersion;
+    return Set<CupertinoNativeControl>.unmodifiable(
+      base.where((CupertinoNativeControl control) {
+        final CupertinoOSVersion? minimum = control.minimumMacOS;
+        if (minimum == null) {
+          return true;
+        }
+        return running != null && running >= minimum;
+      }),
+    );
   }
 
   static const Set<CupertinoNativeControl> _iosControls = <CupertinoNativeControl>{
@@ -200,6 +227,7 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.slidingSegmentedControl,
     CupertinoNativeControl.textField,
     CupertinoNativeControl.searchTextField,
+    CupertinoNativeControl.comboButton,
   };
 
   /// Whether [control] should render natively at [context].

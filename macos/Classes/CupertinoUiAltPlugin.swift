@@ -63,7 +63,15 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeDatePickerView.self, as: "cupertino_ui_alt/date_picker")
     register(NativeTextFieldView.self, as: "cupertino_ui_alt/text_field")
     register(NativeTextFieldView.self, as: "cupertino_ui_alt/search_text_field")
-    // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
+    // NSComboButton is macOS 13, and the factory list is built once at
+    // registration. Registering the view type only where the class exists is
+    // what makes the Dart-side gate honest: below 13 there is no factory, and
+    // CupertinoNativeBackend.supportedControls has already filtered the
+    // control out, so nothing ever asks for one.
+    if #available(macOS 13.0, *) {
+      register(NativeComboButtonView.self, as: "cupertino_ui_alt/combo_button")
+    }
+        // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
     // navigation in a toolbar or a sidebar, so CupertinoTabBar keeps its
     // Flutter-painted look. See CupertinoNativeBackend.supportedControls.
   }

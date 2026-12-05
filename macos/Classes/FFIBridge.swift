@@ -18,6 +18,25 @@ private func onMainThread<T>(default fallback: T, _ body: () -> T) -> T {
   return result
 }
 
+/// The running OS version, packed as `major * 10000 + minor * 100 + patch`.
+///
+/// `ProcessInfo` reports the version of the system the process is running on,
+/// not the SDK it was built against, which is the distinction that matters:
+/// a binary compiled with the iOS 26 SDK still has to decide at runtime
+/// whether the device it woke up on has `UIPasteControl`.
+///
+/// Packed rather than returned through a struct because the whole point of
+/// this bridge is that a Dart caller can read it inside `build()` without
+/// allocating. 17.4.1 is 170401; the ceiling is comfortably past any version
+/// Apple will ship.
+@_cdecl("cupertino_ui_alt_os_version")
+public func cupertinoUiAltOSVersion() -> Int32 {
+  let version = ProcessInfo.processInfo.operatingSystemVersion
+  let packed =
+    version.majorVersion * 10000 + version.minorVersion * 100 + version.patchVersion
+  return Int32(clamping: packed)
+}
+
 @_cdecl("cupertino_ui_alt_is_dark_mode")
 public func cupertinoUiAltIsDarkMode() -> Int32 {
   onMainThread(default: 0) {

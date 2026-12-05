@@ -99,11 +99,15 @@ export 'src/thumb_painter.dart';
 // The native backend. These have no counterpart in package:cupertino_ui; they
 // are the only additions to its API surface.
 export 'src/native/backends/native_material.dart' show CupertinoNativeMaterial;
+export 'src/native/cupertino_combo_button.dart'
+    show CupertinoComboButton, CupertinoComboButtonStyle;
 export 'src/native/cupertino_drawer.dart';
 export 'src/native/cupertino_icon.dart';
 export 'src/native/native_backend.dart'
     show CupertinoNativeBackend, CupertinoNativeRendering, CupertinoNativeRenderingMode;
-export 'src/native/native_control.dart' show CupertinoNativeControl;
+export 'src/native/native_control.dart'
+    show CupertinoNativeControl, CupertinoOSVersion;
+export 'src/native/native_menu.dart' show CupertinoNativeMenuItem;
 export 'src/native/native_system.dart' show CupertinoHapticStyle, CupertinoNativeSystem;
 export 'src/native/sf_symbols.dart'
     show

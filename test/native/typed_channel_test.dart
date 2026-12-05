@@ -255,6 +255,26 @@ void main() {
       );
     });
 
+    test('ComboButtonProperties', () {
+      expectSurvives(
+        ComboButtonProperties(
+          theme: NativeTheme(brightness: NativeBrightness.light, textScaleFactor: 1.0),
+          textDirection: NativeTextDirection.ltr,
+          title: 'Save',
+          symbol: 'square.and.arrow.down',
+          imageScaling: NativeImageScaling.proportionallyDown,
+          style: NativeComboButtonStyle.split,
+          enabled: true,
+          items: <NativeMenuItem>[
+            NativeMenuItem(title: 'Save As\u2026', enabled: true),
+            NativeMenuItem(separator: true),
+            NativeMenuItem(title: 'Export\u2026', symbol: 'arrow.up.doc', enabled: true),
+          ],
+        ),
+        fieldCount: 8,
+      );
+    });
+
     test('IconProperties', () {
       expectSurvives(
         IconProperties(
@@ -522,6 +542,7 @@ void main() {
       expectSurvives(ActivityIndicatorProperties(), fieldCount: 5);
       expectSurvives(LinearActivityIndicatorProperties(), fieldCount: 4);
       expectSurvives(ButtonProperties(), fieldCount: 19);
+      expectSurvives(ComboButtonProperties(), fieldCount: 8);
       expectSurvives(IconProperties(), fieldCount: 7);
       expectSurvives(BarMaterialProperties(), fieldCount: 3);
       expectSurvives(PickerProperties(), fieldCount: 9);

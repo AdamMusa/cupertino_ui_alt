@@ -18,6 +18,10 @@
 extern "C" {
 #endif
 
+// Returns the running OS version packed as
+// major * 10000 + minor * 100 + patch. 17.4.1 is 170401.
+int32_t cupertino_ui_alt_os_version(void);
+
 // Returns 1 when the system is in dark mode, 0 otherwise.
 int32_t cupertino_ui_alt_is_dark_mode(void);
 

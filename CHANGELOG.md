@@ -104,6 +104,28 @@ The 0.1.0 surface had never compiled; `flutter analyze` reported 24 errors.
   build stopped Flutter mid-frame with the opening tap still unresolved in the
   gesture arena; it is now popped from a post-frame callback.
 
+### Added
+
+- `CupertinoComboButton`, a button with a primary action *and* a menu, over a
+  real `NSComboButton` on macOS 13 and later. There is no such widget in
+  `cupertino_ui` and no such control in UIKit: a `UIButton` can hold a
+  `UIMenu`, but `showsMenuAsPrimaryAction` is all-or-nothing, so setting it
+  means the primary action never fires. On iOS, and on macOS 11 and 12, the
+  widget composes the two halves itself and documents that it is a
+  composition rather than presenting a menu-only button under the control's
+  name. Its menu rows are `CupertinoNativeMenuItem`, the same type
+  `CupertinoMenuAnchor` already uses, so a menu written for one works here
+  unchanged.
+
+- A control may now declare the system version its backend needs.
+  `CupertinoNativeControl.minimumMacOS` records it, the FFI bridge reports the
+  running version synchronously — the decision is made inside `build`, where a
+  channel round trip cannot be awaited and a one-frame-late answer is a
+  control that renders twice — and `supportedControls` filters out anything
+  the machine cannot run. `NSComboButton` is the first control that needs it.
+  The public `CupertinoOSVersion` comes with it, so an app can ask the same
+  question.
+
 ### Changed
 
 - **The deployment floor is now iOS 15 and macOS 11**, which is what the code

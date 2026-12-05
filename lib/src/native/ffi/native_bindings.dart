@@ -7,6 +7,8 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 
+import '../native_control.dart';
+
 /// The C ABI exported by the plugin's Swift sources, as declared in
 /// `ios/Classes/include/cupertino_ui_alt/cupertino_ui_alt.h`.
 ///
@@ -18,6 +20,7 @@ import 'package:flutter/foundation.dart';
 /// Rendering never goes through here; that is what the platform views in
 /// `native_view.dart` are for.
 typedef _BoolQuery = int Function();
+typedef _IntQuery = int Function();
 typedef _ColorQuery = int Function();
 typedef _DoubleQuery = double Function();
 typedef _HapticCall = void Function(int style);
@@ -40,6 +43,9 @@ abstract final class NativeBindings {
     try {
       final DynamicLibrary process = DynamicLibrary.process();
       return _Symbols(
+        osVersion: process.lookupFunction<Int32 Function(), _IntQuery>(
+          'cupertino_ui_alt_os_version',
+        ),
         isDarkMode: process.lookupFunction<Int32 Function(), _BoolQuery>(
           'cupertino_ui_alt_is_dark_mode',
         ),
@@ -70,6 +76,29 @@ abstract final class NativeBindings {
 
   /// Whether the synchronous native bridge is usable in this process.
   static bool get isAvailable => _symbols != null;
+
+  /// The version of the OS this process is running on.
+  ///
+  /// Null when the bridge is unavailable. This is the running system's
+  /// version, not the SDK the app was built against — which is the
+  /// distinction that decides whether a control introduced after this
+  /// plugin's deployment floor actually has a backend here. See
+  /// [CupertinoNativeControl.minimumIOS].
+  static CupertinoOSVersion? get osVersion {
+    final _Symbols? symbols = _symbols;
+    if (symbols == null) {
+      return null;
+    }
+    final int packed = symbols.osVersion();
+    if (packed <= 0) {
+      return null;
+    }
+    return CupertinoOSVersion(
+      packed ~/ 10000,
+      (packed ~/ 100) % 100,
+      packed % 100,
+    );
+  }
 
   /// Whether the *system* is in dark mode, regardless of what the Flutter app's
   /// theme says.
@@ -131,6 +160,7 @@ abstract final class NativeBindings {
 
 class _Symbols {
   _Symbols({
+    required this.osVersion,
     required this.isDarkMode,
     required this.accentColor,
     required this.textScaleFactor,
@@ -140,6 +170,7 @@ class _Symbols {
     required this.triggerHaptic,
   });
 
+  final _IntQuery osVersion;
   final _BoolQuery isDarkMode;
   final _ColorQuery accentColor;
   final _DoubleQuery textScaleFactor;

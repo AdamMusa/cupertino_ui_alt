@@ -198,6 +198,30 @@ class _GalleryPageState extends State<GalleryPage> {
   final TextEditingController _password = TextEditingController();
   final TextEditingController _search = TextEditingController();
   String _lastAnswer = 'none yet';
+  String _lastCombo = 'none yet';
+
+  /// The same rows for both combo buttons, so the two styles differ only in
+  /// how they present them.
+  late final List<CupertinoNativeMenuItem> _comboItems = <CupertinoNativeMenuItem>[
+    CupertinoNativeMenuItem(
+      title: 'Save As\u2026',
+      symbol: 'square.and.arrow.down',
+      onPressed: () => setState(() => _lastCombo = 'Save As'),
+    ),
+    CupertinoNativeMenuItem(
+      title: 'Export\u2026',
+      subtitle: 'PDF, PNG or SVG',
+      symbol: 'arrow.up.doc',
+      onPressed: () => setState(() => _lastCombo = 'Export'),
+    ),
+    const CupertinoNativeMenuItem.separator(),
+    CupertinoNativeMenuItem(
+      title: 'Discard Changes',
+      symbol: 'trash',
+      destructive: true,
+      onPressed: () => setState(() => _lastCombo = 'Discard'),
+    ),
+  ];
   final MenuController _menu = MenuController();
 
   @override
@@ -531,6 +555,40 @@ class _GalleryPageState extends State<GalleryPage> {
                   wide: true,
                   build: (BuildContext context) =>
                       CupertinoSearchTextField(controller: _search),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Combo button',
+              footer:
+                  'A real NSComboButton on macOS 13 and later: AppKit draws '
+                  'the divider, the chevron segment and the pressed state of '
+                  'each half, and runs its own menu. There is no UIKit split '
+                  'button at all — a UIButton can hold a UIMenu, but '
+                  'showsMenuAsPrimaryAction is all-or-nothing, so setting it '
+                  'means the primary action never fires. On iOS, and on macOS '
+                  '11 and 12, CupertinoComboButton composes the two halves '
+                  'itself and says so in its doc comment rather than quietly '
+                  'presenting a menu-only button.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Split',
+                  note: 'Last choice: $_lastCombo',
+                  build: (BuildContext context) => CupertinoComboButton(
+                    title: 'Save',
+                    icon: CupertinoIcons.cloud_download,
+                    onPressed: () => setState(() => _lastCombo = 'Save'),
+                    items: _comboItems,
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Unified',
+                  note: 'The whole button opens the menu.',
+                  build: (BuildContext context) => CupertinoComboButton(
+                    title: 'Actions',
+                    style: CupertinoComboButtonStyle.unified,
+                    items: _comboItems,
+                  ),
                 ),
               ],
             ),
