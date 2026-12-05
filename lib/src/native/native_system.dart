@@ -46,19 +46,31 @@ enum CupertinoSystemBar {
 
   /// `UITabBar` at its standard height, as the bar reports it.
   ///
-  /// Read this one with care: a `UITabBar` includes the bottom safe-area inset
-  /// in its own intrinsic height. Measured on an iPhone 17e running iOS 27,
-  /// whose bottom inset is 34 points, it reports 83 — not a bar height to add
-  /// an inset to. [CupertinoTabBar] does not lay out against this; its
-  /// `height` is upstream's API and adds the inset itself.
+  /// Read this one with care, because what it includes changed. Through iOS 18
+  /// it reported 49 on iPhone and 50 on iPad, and a `UITabBarController` added
+  /// the bottom safe-area inset on iPhone but not on iPad. From iOS 26 it is a
+  /// flat 83 on iPhone and 64 on iPad, and it does **not** track the inset:
+  /// measured with the bar in a controller whose view stops short of the
+  /// window bottom, so `safeAreaInsets.bottom` is 0, it still reports 83.
+  ///
+  /// So this is not a bar height to add an inset to on iOS 26 and later, and
+  /// it is on iPhone before that. [CupertinoTabBar] does not lay out against
+  /// it either way; its `height` is upstream's API with a `const` default, and
+  /// reconciling the two is #82.
   tabBar,
 
   /// `UINavigationBar` at its standard height, with no large title.
   ///
-  /// 44 points through iOS 18 and 54 from iOS 26. This package paints its own
-  /// navigation bar rather than embedding `UINavigationBar`, so nothing here
-  /// lays out against this one; it is exposed because an app that puts its own
-  /// chrome beside a system bar needs the real number.
+  /// 44 points through iOS 18 and 54 from iOS 26, on both idioms; a large
+  /// title takes the installed bar to 96 and 106 respectively. This package
+  /// paints its own navigation bar rather than embedding `UINavigationBar`, so
+  /// nothing here lays out against this one. It is exposed because an app that
+  /// puts its own chrome beside a system bar needs the real number.
+  ///
+  /// One trap, if you ever measure this yourself: on iOS 26 and later a bare
+  /// `UINavigationBar` reports 54 while plain and **44 once `items` is
+  /// assigned**, so the legacy number can still be coaxed out of iOS 27 by
+  /// configuring the bar before reading it. This asks a plain one.
   navigationBar,
 }
 
@@ -126,8 +138,12 @@ abstract final class CupertinoNativeSystem {
   /// 54. A package that pins one of them paints a box of the wrong size around
   /// a real system control, which is the bug this was added to fix.
   ///
-  /// Read on every call, not cached, because the answer can change under the
-  /// app — see the note on caching in the bridge.
+  /// Cheap to call: the native side measures a bar once per Dynamic Type size
+  /// and keeps the answer. None of these three was measured to move with
+  /// Dynamic Type — `UIToolbar` held 48, `UITabBar` 83 and `UINavigationBar`
+  /// 54 from `.small` to `.accessibilityExtraExtraExtraLarge`, across iOS 17.4
+  /// to 27.0 on both idioms. `UISearchBar` does move, which is why it is not
+  /// here; see the note in the bridge.
   static double? systemBarHeight(CupertinoSystemBar bar) =>
       NativeBindings.systemBarHeight(bar.index);
 

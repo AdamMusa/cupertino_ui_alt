@@ -109,12 +109,23 @@ private enum SystemBar: Int32 {
 /// Measured heights, keyed by bar and by the Dynamic Type size they were
 /// measured at.
 ///
-/// Keyed by the content size category because a bar's height tracks it, so one
-/// cached number would go stale the moment the user moved the Dynamic Type
-/// slider. Keyed rather than recomputed because this is read from `build()`:
+/// Cached rather than recomputed because this is read from `build()`:
 /// allocating a `UIToolbar` to ask it its height, on every build of every
 /// toolbar in an app, is not a cost worth paying for a number that changes
 /// about never.
+///
+/// The content size category is in the key even though **none of these three
+/// bars was measured to track Dynamic Type**. Swept across iOS 17.4, 18.0,
+/// 18.5, 26.0, 26.2, 26.5 and 27.0, on iPhone and iPad, detached and
+/// installed-and-laid-out: with `traitOverrides.preferredContentSizeCategory`
+/// at `.accessibilityExtraExtraExtraLarge` against `.small`, `UIToolbar` held
+/// 48, `UITabBar` held 83 and `UINavigationBar` held 54, unchanged. #80 said
+/// the opposite here, and said it without measuring it.
+///
+/// The key stays because it costs nothing and is the right shape if one of
+/// them ever starts tracking the trait. `UISearchBar` is the measured
+/// exception -- 64 to 144 on iOS 26 and later -- but it is not one of these
+/// bars, and it only moves once it is in a window, which is #83.
 private var measuredBarHeights: [Int32: [UIContentSizeCategory: Double]] = [:]
 
 /// The height the system gives one of its standard bars, in points.
