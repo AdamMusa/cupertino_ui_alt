@@ -106,6 +106,20 @@ The 0.1.0 surface had never compiled; `flutter analyze` reported 24 errors.
 
 ### Changed
 
+- **The deployment floor is now iOS 15 and macOS 11**, which is what the code
+  has always needed. The podspecs claimed iOS 13 and macOS 10.15: a build at
+  either of those could not compile. `UIApplication`'s key window is only
+  reachable through `UIWindowScene` from iOS 15, and that read is how the FFI
+  bridge answers for the system accent colour; SF Symbols are macOS 11, and
+  every `CupertinoIcon` resolves through them. Raising the floor to the truth
+  also retired two branches that could never run — the pre-`UIButton.Configuration`
+  path in the button backend, and an `#available(iOS 13.0, *)` around
+  `selectedSegmentTintColor`.
+
+- `tool/swift_typecheck.sh` resolves every type in `ios/Classes` and
+  `macos/Classes` against the engine frameworks, at the targets read from the
+  podspecs, in a few seconds. It is what found the two above.
+
 - The platform channel is now typed end to end. One Pigeon schema,
   `pigeons/cupertino_native.dart`, generates both sides: a properties struct
   per control, real enums in place of strings like `"actionSheet"` and

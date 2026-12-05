@@ -12,8 +12,10 @@ small dart:ffi bridge for synchronous trait reads.
   s.source           = { :path => '.' }
   s.source_files     = 'Classes/**/*.swift'
   s.dependency 'FlutterMacOS'
-  # NSSwitch is macOS 10.15+.
-  s.platform         = :osx, '10.15'
+  # NSSwitch is macOS 10.15, but SF Symbols are macOS 11, and this package
+  # resolves every CupertinoIcon through them. A build at 10.15 cannot
+  # compile the icon or menu backends at all, so 10.15 was never real.
+  s.platform         = :osx, '11.0'
   s.swift_version    = '5.0'
 
   s.pod_target_xcconfig = {

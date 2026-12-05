@@ -60,12 +60,7 @@ final class NativeSegmentedControlView:
     if let proportional = properties.proportionalWidth {
       control.apportionsSegmentWidthsByContent = proportional
     }
-    // The thumb is `selectedSegmentTintColor` on iOS 13 and later; before
-    // that the whole control took a single tintColor and there was no
-    // separate thumb to colour.
-    if #available(iOS 13.0, *) {
-      control.selectedSegmentTintColor = ColorCodec.color(properties.thumbColor)
-    }
+    control.selectedSegmentTintColor = ColorCodec.color(properties.thumbColor)
     control.backgroundColor = ColorCodec.color(properties.backgroundColor)
     container.overrideUserInterfaceStyle = BrightnessCodec.userInterfaceStyle(
       properties.theme?.brightness)
