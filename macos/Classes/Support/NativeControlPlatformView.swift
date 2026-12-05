@@ -15,6 +15,14 @@ import FlutterMacOS
 final class NativeControlContainerView: NSView {
   private(set) var control: NSView?
 
+  /// Whether this container refuses clicks outright.
+  ///
+  /// True for the visual-effect backdrop, which stands in for a
+  /// `BackdropFilter`: an inert layer must not take a click meant for the
+  /// Flutter content drawn over it. AppKit has no `isUserInteractionEnabled`,
+  /// so the refusal has to happen in `hitTest`.
+  var isInert: Bool = false
+
   override var isFlipped: Bool { true }
 
   func install(_ control: NSView, fillsContainer: Bool = false) {
@@ -38,6 +46,9 @@ final class NativeControlContainerView: NSView {
   }
 
   override func hitTest(_ point: NSPoint) -> NSView? {
+    if isInert {
+      return nil
+    }
     if let hit = super.hitTest(point) {
       return hit
     }

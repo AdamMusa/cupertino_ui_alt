@@ -121,6 +121,16 @@ abstract final class CupertinoNativeBackend {
     return !isFlutterTest;
   }
 
+  /// Whether a native control here would be an AppKit one.
+  ///
+  /// A few fallback reasons are platform-specific in a way
+  /// [supportedControls] cannot express, because they depend on the widget's
+  /// configuration as well as on the platform: `NSDatePicker` has no minute
+  /// granularity, so a picker that asked for one keeps the painter on macOS
+  /// and renders natively on iOS.
+  static bool get isAppKit => _isAppKit;
+  static final bool _isAppKit = !kIsWeb && Platform.isMacOS;
+
   /// Whether the process is a `flutter test` run.
   ///
   /// `flutter test` sets `FLUTTER_TEST=true` in the child environment. This is
@@ -141,7 +151,9 @@ abstract final class CupertinoNativeBackend {
   /// so [CupertinoNativeControl.checkbox] and [CupertinoNativeControl.radio]
   /// are macOS-only, and those widgets keep their Flutter-painted look on iOS.
   /// That is the right answer rather than a gap: there is no system control
-  /// there to be more faithful to.
+  /// there to be more faithful to. [CupertinoNativeControl.tabBar] is iOS-only
+  /// for the same reason in the other direction: a Mac app puts that navigation
+  /// in a toolbar or a sidebar, and AppKit has no bottom tab bar.
   static Set<CupertinoNativeControl> get supportedControls {
     if (kIsWeb) {
       return const <CupertinoNativeControl>{};
@@ -160,14 +172,12 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.slider,
     CupertinoNativeControl.activityIndicator,
     CupertinoNativeControl.linearActivityIndicator,
-    CupertinoNativeControl.segmentedControl,
-    CupertinoNativeControl.slidingSegmentedControl,
     CupertinoNativeControl.button,
-    CupertinoNativeControl.textField,
-    CupertinoNativeControl.searchTextField,
+    CupertinoNativeControl.icon,
+    CupertinoNativeControl.tabBar,
+    CupertinoNativeControl.barMaterial,
     CupertinoNativeControl.datePicker,
     CupertinoNativeControl.timerPicker,
-    CupertinoNativeControl.picker,
   };
 
   static const Set<CupertinoNativeControl> _macOSControls = <CupertinoNativeControl>{
@@ -177,11 +187,9 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.slider,
     CupertinoNativeControl.activityIndicator,
     CupertinoNativeControl.linearActivityIndicator,
-    CupertinoNativeControl.segmentedControl,
-    CupertinoNativeControl.slidingSegmentedControl,
     CupertinoNativeControl.button,
-    CupertinoNativeControl.textField,
-    CupertinoNativeControl.searchTextField,
+    CupertinoNativeControl.icon,
+    CupertinoNativeControl.barMaterial,
     CupertinoNativeControl.datePicker,
   };
 

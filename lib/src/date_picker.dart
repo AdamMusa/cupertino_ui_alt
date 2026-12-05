@@ -13,6 +13,10 @@ import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
 import 'localizations.dart';
+// cupertino_ui_alt: the native backend. Upstream has no lib/src/native/.
+import 'native/backends/native_date_picker.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'picker.dart';
 import 'theme.dart';
 
@@ -551,6 +555,70 @@ class CupertinoDatePicker extends StatefulWidget {
       CupertinoDatePickerMode.date => _CupertinoDatePickerDateState(dateOrder: dateOrder),
       CupertinoDatePickerMode.monthYear => _CupertinoDatePickerMonthYearState(dateOrder: dateOrder),
     };
+  }
+
+  // cupertino_ui_alt: the native decision, shared by the date and dateAndTime
+  // states. Both call this from the top of their build.
+  //
+  // Everything it checks is a knob on Flutter's wheel rather than on
+  // UIDatePicker, which lays its columns out from the locale. A caller who
+  // overrode the column order, the row height, the selection overlay or the
+  // clock format asked for something the system control cannot do, and keeps
+  // upstream's implementation.
+  Widget? _buildNativePicker(BuildContext context) {
+    final String? fallback = NativeCupertinoDatePicker.datePickerFallbackReason(
+      mode: mode,
+      isMonthYear: mode == CupertinoDatePickerMode.monthYear,
+      use24hFormat: use24hFormat,
+      systemUses24hFormat: MediaQuery.of(context).alwaysUse24HourFormat,
+      dateOrder: dateOrder,
+      showDayOfWeek: showDayOfWeek,
+      showTimeSeparator: showTimeSeparator,
+      itemExtent: itemExtent,
+      defaultItemExtent: _kItemExtent,
+      selectionOverlayBuilder: selectionOverlayBuilder,
+      selectableDayPredicate: selectableDayPredicate,
+      reportsOnScrollEnd: changeReportingBehavior == ChangeReportingBehavior.onScrollEnd,
+      minuteInterval: minuteInterval,
+    );
+    if (!CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.datePicker,
+      fallback: fallback,
+    )) {
+      return null;
+    }
+    // minimumYear and maximumYear bound the year column rather than the date,
+    // and UIDatePicker has only a date range, so they fold into it. Taking the
+    // later of the two lower bounds and the earlier of the two upper bounds is
+    // what upstream's columns end up enforcing between them.
+    DateTime? minimum = minimumDate;
+    DateTime? maximum = maximumDate;
+    if (mode == CupertinoDatePickerMode.date) {
+      final DateTime yearFloor = DateTime(minimumYear);
+      minimum = minimum == null || minimum.isBefore(yearFloor) ? yearFloor : minimum;
+      if (maximumYear case final int year) {
+        final DateTime yearCeiling = DateTime(year, 12, 31, 23, 59, 59);
+        maximum = maximum == null || maximum.isAfter(yearCeiling) ? yearCeiling : maximum;
+      }
+    }
+    return NativeCupertinoDatePicker(
+      mode: switch (mode) {
+        CupertinoDatePickerMode.time => NativeDatePickerMode.time,
+        CupertinoDatePickerMode.date => NativeDatePickerMode.date,
+        CupertinoDatePickerMode.dateAndTime => NativeDatePickerMode.dateAndTime,
+        // Unreachable: the fallback above sends monthYear to the painter.
+        CupertinoDatePickerMode.monthYear => NativeDatePickerMode.date,
+      },
+      initialMilliseconds: initialDateTime.millisecondsSinceEpoch,
+      minimumDate: minimum,
+      maximumDate: maximum,
+      minuteInterval: minuteInterval,
+      backgroundColor: backgroundColor,
+      onMillisecondsChanged: (int millis) {
+        onDateTimeChanged(DateTime.fromMillisecondsSinceEpoch(millis));
+      },
+    );
   }
 
   // Estimate the minimum width that each column needs to layout its content.
@@ -1219,6 +1287,11 @@ class _CupertinoDatePickerDateTimeState extends State<CupertinoDatePicker> {
 
   @override
   Widget build(BuildContext context) {
+    // cupertino_ui_alt: a real UIDatePicker where one can express this picker.
+    if (widget._buildNativePicker(context) case final Widget native) {
+      return native;
+    }
+
     // Widths of the columns in this picker, ordered from left to right.
     final columnWidths = <double>[
       _getEstimatedColumnWidth(_PickerColumnType.hour),
@@ -1677,6 +1750,11 @@ class _CupertinoDatePickerDateState extends State<CupertinoDatePicker> {
 
   @override
   Widget build(BuildContext context) {
+    // cupertino_ui_alt: a real UIDatePicker where one can express this picker.
+    if (widget._buildNativePicker(context) case final Widget native) {
+      return native;
+    }
+
     var pickerBuilders = <_ColumnBuilder>[];
     var columnWidths = <double>[];
 
@@ -2763,6 +2841,36 @@ class _CupertinoTimerPickerState extends State<CupertinoTimerPicker> {
 
   @override
   Widget build(BuildContext context) {
+    // cupertino_ui_alt: a real UIDatePicker in countdown mode. UIDatePicker's
+    // countdown has an hour wheel and a minute wheel and no seconds wheel, so
+    // only the hm mode has anything to map onto; hms and ms keep upstream's
+    // columns. AppKit has no countdown picker at all, which is why macOS is
+    // absent from CupertinoNativeBackend.supportedControls for this one.
+    if (CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.timerPicker,
+      fallback: NativeCupertinoDatePicker.timerPickerFallbackReason(
+        isHoursAndMinutes: widget.mode == CupertinoTimerPickerMode.hm,
+        secondInterval: widget.secondInterval,
+        isCentred: widget.alignment == Alignment.center,
+        itemExtent: widget.itemExtent,
+        defaultItemExtent: _kItemExtent,
+        selectionOverlayBuilder: widget.selectionOverlayBuilder,
+        reportsOnScrollEnd:
+            widget.changeReportingBehavior == ChangeReportingBehavior.onScrollEnd,
+      ),
+    )) {
+      return NativeCupertinoDatePicker(
+        mode: NativeDatePickerMode.countDownTimer,
+        initialMilliseconds: widget.initialTimerDuration.inMilliseconds,
+        minuteInterval: widget.minuteInterval,
+        backgroundColor: widget.backgroundColor,
+        onMillisecondsChanged: (int millis) {
+          widget.onTimerDurationChanged(Duration(milliseconds: millis));
+        },
+      );
+    }
+
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         // The timer picker can be divided into columns corresponding to hour,

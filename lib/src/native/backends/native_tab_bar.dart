@@ -1,0 +1,211 @@
+// Copyright 2026 The cupertino_ui_alt Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+/// @docImport '../../bottom_tab_bar.dart';
+/// @docImport '../../tab_scaffold.dart';
+/// @docImport '../cupertino_icon.dart';
+library;
+
+import 'package:flutter/widgets.dart';
+
+import '../native_backend.dart';
+import '../native_codec.dart';
+import '../native_control.dart';
+import '../native_view.dart';
+
+/// One tab, reduced to what a `UITabBarItem` holds.
+@immutable
+class NativeTabBarItem {
+  /// Creates the description of one native tab.
+  const NativeTabBarItem({required this.symbol, this.selectedSymbol, this.label, this.tooltip});
+
+  /// The SF Symbol for the tab's icon.
+  final String symbol;
+
+  /// The SF Symbol for the icon shown while the tab is selected, if the item
+  /// gave a different one.
+  final String? selectedSymbol;
+
+  /// The tab's title.
+  final String? label;
+
+  /// The tab's accessibility hint.
+  final String? tooltip;
+
+  /// This item as the map the native side reads.
+  Map<String, Object?> toMap() {
+    return <String, Object?>{
+      'symbol': symbol,
+      'selectedSymbol': selectedSymbol,
+      'label': label,
+      'tooltip': tooltip,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is NativeTabBarItem &&
+        other.symbol == symbol &&
+        other.selectedSymbol == selectedSymbol &&
+        other.label == label &&
+        other.tooltip == tooltip;
+  }
+
+  @override
+  int get hashCode => Object.hash(symbol, selectedSymbol, label, tooltip);
+}
+
+/// Renders a [CupertinoTabBar] as a real `UITabBar`.
+///
+/// iOS only. AppKit has no bottom tab bar: a Mac app puts the same navigation
+/// in a toolbar or a sidebar, so there is no control to embed and
+/// [CupertinoTabBar] keeps its Flutter-painted look on macOS. See
+/// [CupertinoNativeBackend.supportedControls].
+///
+/// ## What this gets that painting cannot
+///
+/// `UITabBar` is the control iOS redesigns most often, and it is the one a user
+/// recognises fastest. Embedding the real thing means the current selection
+/// indicator, the real icon-to-label spacing, the system's own press and
+/// selection animations, and — on iOS 26 — the floating bar and its glass
+/// material, none of which exists as a Flutter painter.
+///
+/// Flutter keeps ownership of which tab is selected. The native bar reports a
+/// tap and the Dart side decides, exactly as [CupertinoTabBar.onTap] promises:
+/// the selection only moves once a rebuild pushes a new
+/// [CupertinoTabBar.currentIndex] back down. That is what lets a
+/// [CupertinoTabScaffold] keep driving the tabs.
+class NativeCupertinoTabBar extends StatelessWidget {
+  /// Creates the native backing for a [CupertinoTabBar].
+  const NativeCupertinoTabBar({
+    super.key,
+    required this.items,
+    required this.currentIndex,
+    required this.onTap,
+    required this.height,
+    required this.iconSize,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.backgroundColor,
+    required this.translucent,
+  });
+
+  /// The tabs, in order.
+  final List<NativeTabBarItem> items;
+
+  /// Which tab is selected.
+  final int currentIndex;
+
+  /// Called with the index of the tab the user tapped.
+  final ValueChanged<int>? onTap;
+
+  /// The box the bar must occupy, safe-area padding included.
+  final double height;
+
+  /// The point size to draw the tab symbols at.
+  final double iconSize;
+
+  /// The selected tab's colour. Maps to `UITabBar.tintColor`.
+  final Color activeColor;
+
+  /// The unselected tabs' colour. Maps to
+  /// `UITabBar.unselectedItemTintColor`.
+  final Color inactiveColor;
+
+  /// The bar's background colour.
+  final Color backgroundColor;
+
+  /// Whether the bar should blur what is behind it.
+  ///
+  /// True when upstream would have run a [BackdropFilter], which is when the
+  /// background colour is not fully opaque. The native bar uses the system
+  /// material instead of a blur with a colour over it, which is how a UIKit app
+  /// gets the bar's translucency.
+  final bool translucent;
+
+  /// What [items] reduce to for a native tab bar, or null if any of them does
+  /// not reduce to a symbol.
+  ///
+  /// A `UITabBarItem` holds an image and a title. An item whose icon is a
+  /// [CupertinoIcon], or an [Icon] whose glyph has an SF Symbol, has a native
+  /// form; an icon built from anything else — a [Stack] with a badge, an
+  /// [Image], a custom painter — does not, and the whole bar keeps upstream's
+  /// implementation rather than losing that icon.
+  static List<NativeTabBarItem>? describe(List<BottomNavigationBarItem> items) {
+    final List<NativeTabBarItem> described = <NativeTabBarItem>[];
+    for (final BottomNavigationBarItem item in items) {
+      final String? symbol = NativeCodec.symbolOf(item.icon);
+      if (symbol == null) {
+        return null;
+      }
+      // activeIcon defaults to icon, so an unset one describes as null rather
+      // than repeating the same symbol.
+      final String? selected = identical(item.activeIcon, item.icon)
+          ? null
+          : NativeCodec.symbolOf(item.activeIcon);
+      if (selected == null && !identical(item.activeIcon, item.icon)) {
+        return null;
+      }
+      described.add(
+        NativeTabBarItem(
+          symbol: symbol,
+          selectedSymbol: selected,
+          label: item.label,
+          tooltip: item.tooltip,
+        ),
+      );
+    }
+    return described;
+  }
+
+  /// Why this configuration cannot be rendered by a system tab bar, or null if
+  /// it can.
+  static String? fallbackReason({
+    required List<BottomNavigationBarItem> items,
+    required Border? border,
+    required bool borderIsDefault,
+  }) {
+    return CupertinoNativeBackend.describeFallback(<String, bool>{
+      'a tab icon is not an icon with an SF Symbol': describe(items) == null,
+      // UITabBar draws its own hairline separator and offers no way to replace
+      // it, so a caller who asked for a particular border gets the painter.
+      'border is not the default': !borderIsDefault,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, Object?> properties = <String, Object?>{
+      ...NativeCodec.themeProperties(context),
+      'items': items.map((NativeTabBarItem item) => item.toMap()).toList(),
+      'currentIndex': currentIndex,
+      'iconSize': iconSize,
+      'enabled': onTap != null,
+      'activeColor': NativeCodec.encodeColor(activeColor, context),
+      'inactiveColor': NativeCodec.encodeColor(inactiveColor, context),
+      'backgroundColor': NativeCodec.encodeColor(backgroundColor, context),
+      'translucent': translucent,
+      'textDirection': NativeCodec.encodeTextDirection(Directionality.of(context)),
+    };
+
+    return SizedBox(
+      height: height,
+      child: NativeControlView(
+        control: CupertinoNativeControl.tabBar,
+        properties: properties,
+        onEvent: (String event, Object? arguments) {
+          if (event != 'onTap') {
+            return;
+          }
+          // The native bar reports the tap and leaves the selection alone;
+          // CupertinoTabBar's contract is that onTap's listener decides, and
+          // the rebuild pushes the authoritative index back down.
+          if (arguments case final int index) {
+            onTap?.call(index);
+          }
+        },
+      ),
+    );
+  }
+}

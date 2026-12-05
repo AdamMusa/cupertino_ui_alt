@@ -29,5 +29,12 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     )
     register(NativeCheckboxView.self, as: "cupertino_ui_alt/checkbox")
     register(NativeRadioView.self, as: "cupertino_ui_alt/radio")
+    register(NativeButtonView.self, as: "cupertino_ui_alt/button")
+    register(NativeIconView.self, as: "cupertino_ui_alt/icon")
+    register(NativeMaterialView.self, as: "cupertino_ui_alt/bar_material")
+    register(NativeDatePickerView.self, as: "cupertino_ui_alt/date_picker")
+    // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
+    // navigation in a toolbar or a sidebar, so CupertinoTabBar keeps its
+    // Flutter-painted look. See CupertinoNativeBackend.supportedControls.
   }
 }

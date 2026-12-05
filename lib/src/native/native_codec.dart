@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../colors.dart';
 import '../theme.dart';
+import 'sf_symbols.dart';
 
 /// Encoding helpers shared by every native backend.
 ///
@@ -50,6 +51,33 @@ abstract final class NativeCodec {
       'primaryColor': encodeColor(theme.primaryColor, context),
       'textScaleFactor': MediaQuery.textScalerOf(context).scale(1.0),
     };
+  }
+
+  /// The plain string [child] shows, or null if it is not plain text.
+  ///
+  /// A native control holds a string, not a widget tree. A [Text] with a
+  /// `data` string has a native form; a `Text.rich` does not, because
+  /// flattening its spans would lose the per-span styling the caller asked
+  /// for, and neither does anything else.
+  static String? titleOf(Widget child) {
+    if (child is! Text) {
+      return null;
+    }
+    return child.textSpan == null ? child.data : null;
+  }
+
+  /// The SF Symbol [child] draws, or null if it draws something else.
+  ///
+  /// Covers both [CupertinoIcon], which knows its own symbol, and [Icon], whose
+  /// glyph is looked up in [CupertinoSfSymbols].
+  static String? symbolOf(Widget child) {
+    if (child case final CupertinoIconLabel label) {
+      return label.symbolName;
+    }
+    if (child is Icon) {
+      return CupertinoSfSymbols.nameFor(child.icon);
+    }
+    return null;
   }
 
   /// Encodes [brightness] as the string the native side switches on.
