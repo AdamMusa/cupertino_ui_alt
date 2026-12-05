@@ -358,7 +358,11 @@ class _CupertinoRadioState<T> extends State<CupertinoRadio<T>> {
           ),
         )) {
           return NativeCupertinoRadio(
-            selected: widget.value == widget.groupValue,
+            // Selection comes from the toggleable state, the same place the
+            // painter below reads it. widget.groupValue is the deprecated API
+            // and is null for a radio inside a RadioGroup, which is every
+            // radio written against the current one.
+            selected: state.value ?? false,
             enabled: _enabled,
             focused: _effectiveFocusNode.hasFocus,
             size: _size,
