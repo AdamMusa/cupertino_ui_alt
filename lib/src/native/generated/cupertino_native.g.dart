@@ -383,6 +383,36 @@ enum NativeAlertActionStyle { normal, cancel, destructive }
 /// `NSSavePanel`.
 enum NativeFilePickerMode { openFile, openDirectory, save }
 
+/// How a `CupertinoWebView` was asked to load.
+///
+/// Two cases rather than one nullable field: `loadHTMLString(_:baseURL:)` and
+/// `load(URLRequest)` are different calls with different security models --
+/// an HTML string has whatever origin its base URL gives it, and no base URL
+/// means it can reach nothing.
+enum NativeWebContentKind { url, html }
+
+/// `MKMapType`, less the three that are not on both platforms.
+///
+/// `mutedStandard` is 11.0 on both and could be here; it is left out because
+/// it exists to put a developer's own overlays on top of a quietened map, and
+/// overlays are explicitly not in this widget's scope. The satellite- and
+/// hybrid-flyover types are left out for the same kind of reason: they are a
+/// camera mode more than a map type, and this widget has no camera.
+enum NativeMapType { standard, satellite, hybrid }
+
+/// What a photo picker is allowed to return.
+///
+/// Three cases rather than the fuller set `PHPickerFilter` has, and two
+/// measured traps behind them. `PHPickerFilter.any(of: [])` does not answer an
+/// empty filter -- it calls `abort()` inside PhotoFoundation, which is not a
+/// catchable exception -- so "no filter" has to reach the configuration as nil
+/// rather than as an empty combination. And on the macOS panel branch, where
+/// these become `UTType`s, `videos` must map through `public.movie` and not
+/// `public.video`: `public.mpeg-4` conforms to the first and not the second,
+/// so filtering on `UTType.video` would hide every `.mp4` and `.mov` the user
+/// owns.
+enum NativePhotoFilter { images, videos, livePhotos }
+
 /// Insets in logical pixels.
 ///
 /// A struct rather than the four-element `List<double>` the untyped layer
@@ -4096,6 +4126,480 @@ class NativeFilePickerRequest {
   int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
 }
 
+class WebViewProperties {
+  WebViewProperties({
+    this.theme,
+    this.textDirection,
+    this.contentKind,
+    this.content,
+    this.baseUrl,
+    this.allowsBackForwardGestures,
+    this.scrollEnabled,
+    this.opaque,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  /// Which of the two load calls [content] is for.
+  NativeWebContentKind? contentKind;
+
+  /// The URL to load, or the HTML to render, as [contentKind] says.
+  ///
+  /// A push whose content equals what the view is already showing does not
+  /// reload: a reload would throw away the user's scroll position and any form
+  /// they had half filled in, and a rebuild that changed some other property
+  /// must not do that. `CupertinoWebView.reload` is how a caller asks for one
+  /// on purpose.
+  String? content;
+
+  /// The origin an HTML string is loaded against, for
+  /// `loadHTMLString(_:baseURL:)`.
+  ///
+  /// Null means no base URL, which is not a neutral default -- it is the
+  /// restrictive one. HTML loaded with no base URL cannot fetch a stylesheet,
+  /// an image or a script from anywhere, so a caller who wants their own
+  /// assets has to name an origin and know what they are doing. Unread when
+  /// [contentKind] is `url`.
+  String? baseUrl;
+
+  /// Whether a swipe from the edge goes back in history.
+  /// `WKWebView.allowsBackForwardNavigationGestures`, which is false by
+  /// default on both platforms.
+  ///
+  /// Worth leaving off inside a Flutter route: an edge swipe is also how a
+  /// `CupertinoPageRoute` is popped, and a web view that claims the gesture
+  /// takes it away from the navigator.
+  bool? allowsBackForwardGestures;
+
+  /// Whether the page scrolls.
+  ///
+  /// iOS only, and it is `scrollView.isScrollEnabled` on the underlying
+  /// `UIScrollView`. A Mac's `WKWebView` has no scroll view to reach, so the
+  /// macOS side ignores this -- the page scrolls, and a caller who wants
+  /// otherwise has to say so in CSS.
+  bool? scrollEnabled;
+
+  /// Whether the view draws its own background.
+  ///
+  /// False lets a page with a transparent body show Flutter through it, which
+  /// is the only way to put a web view on a themed surface without a white
+  /// flash on every load. iOS is `isOpaque` on the view; macOS is
+  /// `setValue(false, forKey: "drawsBackground")`, which is the long-standing
+  /// private-ish route and the native side says as much.
+  bool? opaque;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      theme,
+      textDirection,
+      contentKind,
+      content,
+      baseUrl,
+      allowsBackForwardGestures,
+      scrollEnabled,
+      opaque,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static WebViewProperties decode(Object result) {
+    result as List<Object?>;
+    return WebViewProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      contentKind: result[2] as NativeWebContentKind?,
+      content: result[3] as String?,
+      baseUrl: result[4] as String?,
+      allowsBackForwardGestures: result[5] as bool?,
+      scrollEnabled: result[6] as bool?,
+      opaque: result[7] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! WebViewProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(contentKind, other.contentKind) &&
+        _deepEquals(content, other.content) &&
+        _deepEquals(baseUrl, other.baseUrl) &&
+        _deepEquals(allowsBackForwardGestures, other.allowsBackForwardGestures) &&
+        _deepEquals(scrollEnabled, other.scrollEnabled) &&
+        _deepEquals(opaque, other.opaque);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// A point on the map.
+class NativeCoordinate {
+  NativeCoordinate({this.latitude, this.longitude});
+
+  double? latitude;
+
+  double? longitude;
+
+  List<Object?> _toList() {
+    return <Object?>[latitude, longitude];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeCoordinate decode(Object result) {
+    result as List<Object?>;
+    return NativeCoordinate(latitude: result[0] as double?, longitude: result[1] as double?);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeCoordinate || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(latitude, other.latitude) && _deepEquals(longitude, other.longitude);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// What the map is looking at: a centre, and how much of the world is in view.
+///
+/// A span in degrees rather than a zoom level, because that is what
+/// `MKCoordinateRegion` is. A zoom level is a tile-server idea; MapKit has
+/// never had one, and inventing a conversion here would be arithmetic this
+/// package made up pretending to be a system metric.
+/// Out of range is fatal here, not merely wrong, which is why both sides
+/// validate before anything reaches MapKit. Measured on macOS 26 and iOS 27:
+/// `-[MKMapView setRegion:animated:]` raises `NSInvalidArgumentException` --
+/// "Invalid Region" -- and kills the process, uncatchably from Swift, for a
+/// latitude past 90, for a NaN in any field, and for a negative span. By
+/// bisection the span ceiling is exactly 180 by 360: 181 by 360 and 180 by 361
+/// both raise.
+///
+/// A span of zero is the one degenerate case MapKit is happy with: it reads it
+/// as "as close as possible" and clamps to the view's closest zoom, which
+/// measured identically on both platforms at 0.000213 by 0.000268 in a 400 by
+/// 400 box. The clamp is a function of the box rather than of the number, so a
+/// span of 1e-7 lands on the same place.
+class NativeMapRegion {
+  NativeMapRegion({this.center, this.latitudeSpan, this.longitudeSpan});
+
+  NativeCoordinate? center;
+
+  double? latitudeSpan;
+
+  double? longitudeSpan;
+
+  List<Object?> _toList() {
+    return <Object?>[center, latitudeSpan, longitudeSpan];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeMapRegion decode(Object result) {
+    result as List<Object?>;
+    return NativeMapRegion(
+      center: result[0] as NativeCoordinate?,
+      latitudeSpan: result[1] as double?,
+      longitudeSpan: result[2] as double?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeMapRegion || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(center, other.center) &&
+        _deepEquals(latitudeSpan, other.latitudeSpan) &&
+        _deepEquals(longitudeSpan, other.longitudeSpan);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class NativeMapAnnotation {
+  NativeMapAnnotation({this.id, this.coordinate, this.title, this.subtitle});
+
+  /// The caller's own identifier, which comes back in
+  /// [MapViewEvents.onAnnotationTapped]. Not an index: a caller that adds and
+  /// removes pins would have to track index shifts, and the tap would land on
+  /// the wrong pin for exactly one frame.
+  String? id;
+
+  NativeCoordinate? coordinate;
+
+  String? title;
+
+  String? subtitle;
+
+  List<Object?> _toList() {
+    return <Object?>[id, coordinate, title, subtitle];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeMapAnnotation decode(Object result) {
+    result as List<Object?>;
+    return NativeMapAnnotation(
+      id: result[0] as String?,
+      coordinate: result[1] as NativeCoordinate?,
+      title: result[2] as String?,
+      subtitle: result[3] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeMapAnnotation || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(coordinate, other.coordinate) &&
+        _deepEquals(title, other.title) &&
+        _deepEquals(subtitle, other.subtitle);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class MapViewProperties {
+  MapViewProperties({
+    this.theme,
+    this.textDirection,
+    this.region,
+    this.mapType,
+    this.annotations,
+    this.showsUserLocation,
+    this.scrollEnabled,
+    this.zoomEnabled,
+    this.rotateEnabled,
+    this.showsCompass,
+    this.showsScale,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  /// Where to look. A push whose region equals the one the map is already
+  /// showing does not move it -- see [WebViewProperties.content] for why a
+  /// no-op push has to stay a no-op.
+  ///
+  /// With one wrinkle worth knowing, which is MapKit's rather than this
+  /// package's: the map widens one span to its own aspect ratio, so the region
+  /// it reports back is never quite the one it was given -- measured, a 0.05 by
+  /// 0.05 request in a 400 by 400 box reads back as 0.05 by 0.06288. A caller
+  /// that stores [MapViewEvents.onRegionChanged] and feeds it back as `region`
+  /// is therefore pushing a different struct from the one it first sent, so
+  /// that push is a real move. It costs one extra `setRegion`, which fires
+  /// nothing further because the second one genuinely is a no-op, and then it
+  /// is stable. The comparison on the native side is against the struct Dart
+  /// sent and not against `map.region`, for the same reason: comparing against
+  /// the map would make every push look like a move.
+  NativeMapRegion? region;
+
+  NativeMapType? mapType;
+
+  /// The pins, by [NativeMapAnnotation.id]. A push diffs against what the map
+  /// holds rather than clearing and re-adding: re-adding makes every pin drop
+  /// again, which is an animation the user did not ask for.
+  List<NativeMapAnnotation>? annotations;
+
+  /// Whether to show where the user is.
+  ///
+  /// Setting this is what makes MapKit ask for location permission, so it is
+  /// false unless a caller says otherwise, and the widget's documentation says
+  /// the app needs the usage description in its Info.plist. This package does
+  /// not request authorisation itself and does not report it: a caller who
+  /// needs to know has `CLLocationManager` through a location plugin, and a
+  /// half-answer here would be worse than none.
+  bool? showsUserLocation;
+
+  bool? scrollEnabled;
+
+  bool? zoomEnabled;
+
+  bool? rotateEnabled;
+
+  /// `showsCompass` and `showsScale`, both of which exist on iOS and macOS --
+  /// but with different defaults, which is the part a caller needs. Measured:
+  /// `showsCompass` starts **true on iOS and false on macOS**, while
+  /// `showsScale` is false on both. So null here has to mean "leave MapKit's
+  /// own", rather than being filled in with a default that would quietly turn
+  /// the iOS compass off.
+  bool? showsCompass;
+
+  bool? showsScale;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      theme,
+      textDirection,
+      region,
+      mapType,
+      annotations,
+      showsUserLocation,
+      scrollEnabled,
+      zoomEnabled,
+      rotateEnabled,
+      showsCompass,
+      showsScale,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static MapViewProperties decode(Object result) {
+    result as List<Object?>;
+    return MapViewProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      region: result[2] as NativeMapRegion?,
+      mapType: result[3] as NativeMapType?,
+      annotations: (result[4] as List<Object?>?)?.cast<NativeMapAnnotation>(),
+      showsUserLocation: result[5] as bool?,
+      scrollEnabled: result[6] as bool?,
+      zoomEnabled: result[7] as bool?,
+      rotateEnabled: result[8] as bool?,
+      showsCompass: result[9] as bool?,
+      showsScale: result[10] as bool?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! MapViewProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(region, other.region) &&
+        _deepEquals(mapType, other.mapType) &&
+        _deepEquals(annotations, other.annotations) &&
+        _deepEquals(showsUserLocation, other.showsUserLocation) &&
+        _deepEquals(scrollEnabled, other.scrollEnabled) &&
+        _deepEquals(zoomEnabled, other.zoomEnabled) &&
+        _deepEquals(rotateEnabled, other.rotateEnabled) &&
+        _deepEquals(showsCompass, other.showsCompass) &&
+        _deepEquals(showsScale, other.showsScale);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+class NativePhotoPickerRequest {
+  NativePhotoPickerRequest({
+    this.id,
+    this.selectionLimit,
+    this.filters,
+    this.anchor,
+    this.brightness,
+  });
+
+  /// Identifies this picker for [PhotoPickerApi.dismiss].
+  int? id;
+
+  /// How many assets may be chosen. `PHPickerConfiguration.selectionLimit`,
+  /// where 0 means no limit and 1 is the default.
+  int? selectionLimit;
+
+  /// What may be chosen. Null or empty means everything the picker offers.
+  List<NativePhotoFilter>? filters;
+
+  /// Where the picker comes from. See [NativeFilePickerRequest.anchor]: this
+  /// one is a sheet too, so the anchor is dead in the normal path.
+  NativeRect? anchor;
+
+  /// The appearance to pin the picker to, or null to follow the system. See
+  /// [NativeAlertRequest.brightness].
+  NativeBrightness? brightness;
+
+  List<Object?> _toList() {
+    return <Object?>[id, selectionLimit, filters, anchor, brightness];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativePhotoPickerRequest decode(Object result) {
+    result as List<Object?>;
+    return NativePhotoPickerRequest(
+      id: result[0] as int?,
+      selectionLimit: result[1] as int?,
+      filters: (result[2] as List<Object?>?)?.cast<NativePhotoFilter>(),
+      anchor: result[3] as NativeRect?,
+      brightness: result[4] as NativeBrightness?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativePhotoPickerRequest || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(id, other.id) &&
+        _deepEquals(selectionLimit, other.selectionLimit) &&
+        _deepEquals(filters, other.filters) &&
+        _deepEquals(anchor, other.anchor) &&
+        _deepEquals(brightness, other.brightness);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -4202,134 +4706,161 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is NativeFilePickerMode) {
       buffer.putUint8(161);
       writeValue(buffer, value.index);
-    } else if (value is NativeEdgeInsets) {
+    } else if (value is NativeWebContentKind) {
       buffer.putUint8(162);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeRect) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeMapType) {
       buffer.putUint8(163);
-      writeValue(buffer, value.encode());
-    } else if (value is NativeTheme) {
+      writeValue(buffer, value.index);
+    } else if (value is NativePhotoFilter) {
       buffer.putUint8(164);
-      writeValue(buffer, value.encode());
-    } else if (value is SwitchProperties) {
+      writeValue(buffer, value.index);
+    } else if (value is NativeEdgeInsets) {
       buffer.putUint8(165);
       writeValue(buffer, value.encode());
-    } else if (value is ToggleProperties) {
+    } else if (value is NativeRect) {
       buffer.putUint8(166);
       writeValue(buffer, value.encode());
-    } else if (value is SliderProperties) {
+    } else if (value is NativeTheme) {
       buffer.putUint8(167);
       writeValue(buffer, value.encode());
-    } else if (value is ActivityIndicatorProperties) {
+    } else if (value is SwitchProperties) {
       buffer.putUint8(168);
       writeValue(buffer, value.encode());
-    } else if (value is LinearActivityIndicatorProperties) {
+    } else if (value is ToggleProperties) {
       buffer.putUint8(169);
       writeValue(buffer, value.encode());
-    } else if (value is ButtonProperties) {
+    } else if (value is SliderProperties) {
       buffer.putUint8(170);
       writeValue(buffer, value.encode());
-    } else if (value is ComboButtonProperties) {
+    } else if (value is ActivityIndicatorProperties) {
       buffer.putUint8(171);
       writeValue(buffer, value.encode());
-    } else if (value is StepperProperties) {
+    } else if (value is LinearActivityIndicatorProperties) {
       buffer.putUint8(172);
       writeValue(buffer, value.encode());
-    } else if (value is PageControlProperties) {
+    } else if (value is ButtonProperties) {
       buffer.putUint8(173);
       writeValue(buffer, value.encode());
-    } else if (value is ColorWellProperties) {
+    } else if (value is ComboButtonProperties) {
       buffer.putUint8(174);
       writeValue(buffer, value.encode());
-    } else if (value is PopUpButtonProperties) {
+    } else if (value is StepperProperties) {
       buffer.putUint8(175);
       writeValue(buffer, value.encode());
-    } else if (value is NativeToolbarItem) {
+    } else if (value is PageControlProperties) {
       buffer.putUint8(176);
       writeValue(buffer, value.encode());
-    } else if (value is ToolbarProperties) {
+    } else if (value is ColorWellProperties) {
       buffer.putUint8(177);
       writeValue(buffer, value.encode());
-    } else if (value is SearchBarProperties) {
+    } else if (value is PopUpButtonProperties) {
       buffer.putUint8(178);
       writeValue(buffer, value.encode());
-    } else if (value is ComboBoxProperties) {
+    } else if (value is NativeToolbarItem) {
       buffer.putUint8(179);
       writeValue(buffer, value.encode());
-    } else if (value is TokenFieldProperties) {
+    } else if (value is ToolbarProperties) {
       buffer.putUint8(180);
       writeValue(buffer, value.encode());
-    } else if (value is PathControlProperties) {
+    } else if (value is SearchBarProperties) {
       buffer.putUint8(181);
       writeValue(buffer, value.encode());
-    } else if (value is LevelIndicatorProperties) {
+    } else if (value is ComboBoxProperties) {
       buffer.putUint8(182);
       writeValue(buffer, value.encode());
-    } else if (value is PasteControlProperties) {
+    } else if (value is TokenFieldProperties) {
       buffer.putUint8(183);
       writeValue(buffer, value.encode());
-    } else if (value is ContentUnavailableProperties) {
+    } else if (value is PathControlProperties) {
       buffer.putUint8(184);
       writeValue(buffer, value.encode());
-    } else if (value is IconProperties) {
+    } else if (value is LevelIndicatorProperties) {
       buffer.putUint8(185);
       writeValue(buffer, value.encode());
-    } else if (value is BarMaterialProperties) {
+    } else if (value is PasteControlProperties) {
       buffer.putUint8(186);
       writeValue(buffer, value.encode());
-    } else if (value is PickerProperties) {
+    } else if (value is ContentUnavailableProperties) {
       buffer.putUint8(187);
       writeValue(buffer, value.encode());
-    } else if (value is DatePickerProperties) {
+    } else if (value is IconProperties) {
       buffer.putUint8(188);
       writeValue(buffer, value.encode());
-    } else if (value is NativeSegment) {
+    } else if (value is BarMaterialProperties) {
       buffer.putUint8(189);
       writeValue(buffer, value.encode());
-    } else if (value is SegmentedControlProperties) {
+    } else if (value is PickerProperties) {
       buffer.putUint8(190);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTabBarItem) {
+    } else if (value is DatePickerProperties) {
       buffer.putUint8(191);
       writeValue(buffer, value.encode());
-    } else if (value is TabBarProperties) {
+    } else if (value is NativeSegment) {
       buffer.putUint8(192);
       writeValue(buffer, value.encode());
-    } else if (value is TextFieldProperties) {
+    } else if (value is SegmentedControlProperties) {
       buffer.putUint8(193);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertAction) {
+    } else if (value is NativeTabBarItem) {
       buffer.putUint8(194);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertRequest) {
+    } else if (value is TabBarProperties) {
       buffer.putUint8(195);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuItem) {
+    } else if (value is TextFieldProperties) {
       buffer.putUint8(196);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuRequest) {
+    } else if (value is NativeAlertAction) {
       buffer.putUint8(197);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareItem) {
+    } else if (value is NativeAlertRequest) {
       buffer.putUint8(198);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareRequest) {
+    } else if (value is NativeMenuItem) {
       buffer.putUint8(199);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareResult) {
+    } else if (value is NativeMenuRequest) {
       buffer.putUint8(200);
       writeValue(buffer, value.encode());
-    } else if (value is NativeColorPickerRequest) {
+    } else if (value is NativeShareItem) {
       buffer.putUint8(201);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFontSelection) {
+    } else if (value is NativeShareRequest) {
       buffer.putUint8(202);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFontPickerRequest) {
+    } else if (value is NativeShareResult) {
       buffer.putUint8(203);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFilePickerRequest) {
+    } else if (value is NativeColorPickerRequest) {
       buffer.putUint8(204);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeFontSelection) {
+      buffer.putUint8(205);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeFontPickerRequest) {
+      buffer.putUint8(206);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeFilePickerRequest) {
+      buffer.putUint8(207);
+      writeValue(buffer, value.encode());
+    } else if (value is WebViewProperties) {
+      buffer.putUint8(208);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeCoordinate) {
+      buffer.putUint8(209);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeMapRegion) {
+      buffer.putUint8(210);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeMapAnnotation) {
+      buffer.putUint8(211);
+      writeValue(buffer, value.encode());
+    } else if (value is MapViewProperties) {
+      buffer.putUint8(212);
+      writeValue(buffer, value.encode());
+    } else if (value is NativePhotoPickerRequest) {
+      buffer.putUint8(213);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -4439,91 +4970,112 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : NativeFilePickerMode.values[value];
       case 162:
-        return NativeEdgeInsets.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeWebContentKind.values[value];
       case 163:
-        return NativeRect.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativeMapType.values[value];
       case 164:
-        return NativeTheme.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : NativePhotoFilter.values[value];
       case 165:
-        return SwitchProperties.decode(readValue(buffer)!);
+        return NativeEdgeInsets.decode(readValue(buffer)!);
       case 166:
-        return ToggleProperties.decode(readValue(buffer)!);
+        return NativeRect.decode(readValue(buffer)!);
       case 167:
-        return SliderProperties.decode(readValue(buffer)!);
+        return NativeTheme.decode(readValue(buffer)!);
       case 168:
-        return ActivityIndicatorProperties.decode(readValue(buffer)!);
+        return SwitchProperties.decode(readValue(buffer)!);
       case 169:
-        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
+        return ToggleProperties.decode(readValue(buffer)!);
       case 170:
-        return ButtonProperties.decode(readValue(buffer)!);
+        return SliderProperties.decode(readValue(buffer)!);
       case 171:
-        return ComboButtonProperties.decode(readValue(buffer)!);
+        return ActivityIndicatorProperties.decode(readValue(buffer)!);
       case 172:
-        return StepperProperties.decode(readValue(buffer)!);
+        return LinearActivityIndicatorProperties.decode(readValue(buffer)!);
       case 173:
-        return PageControlProperties.decode(readValue(buffer)!);
+        return ButtonProperties.decode(readValue(buffer)!);
       case 174:
-        return ColorWellProperties.decode(readValue(buffer)!);
+        return ComboButtonProperties.decode(readValue(buffer)!);
       case 175:
-        return PopUpButtonProperties.decode(readValue(buffer)!);
+        return StepperProperties.decode(readValue(buffer)!);
       case 176:
-        return NativeToolbarItem.decode(readValue(buffer)!);
+        return PageControlProperties.decode(readValue(buffer)!);
       case 177:
-        return ToolbarProperties.decode(readValue(buffer)!);
+        return ColorWellProperties.decode(readValue(buffer)!);
       case 178:
-        return SearchBarProperties.decode(readValue(buffer)!);
+        return PopUpButtonProperties.decode(readValue(buffer)!);
       case 179:
-        return ComboBoxProperties.decode(readValue(buffer)!);
+        return NativeToolbarItem.decode(readValue(buffer)!);
       case 180:
-        return TokenFieldProperties.decode(readValue(buffer)!);
+        return ToolbarProperties.decode(readValue(buffer)!);
       case 181:
-        return PathControlProperties.decode(readValue(buffer)!);
+        return SearchBarProperties.decode(readValue(buffer)!);
       case 182:
-        return LevelIndicatorProperties.decode(readValue(buffer)!);
+        return ComboBoxProperties.decode(readValue(buffer)!);
       case 183:
-        return PasteControlProperties.decode(readValue(buffer)!);
+        return TokenFieldProperties.decode(readValue(buffer)!);
       case 184:
-        return ContentUnavailableProperties.decode(readValue(buffer)!);
+        return PathControlProperties.decode(readValue(buffer)!);
       case 185:
-        return IconProperties.decode(readValue(buffer)!);
+        return LevelIndicatorProperties.decode(readValue(buffer)!);
       case 186:
-        return BarMaterialProperties.decode(readValue(buffer)!);
+        return PasteControlProperties.decode(readValue(buffer)!);
       case 187:
-        return PickerProperties.decode(readValue(buffer)!);
+        return ContentUnavailableProperties.decode(readValue(buffer)!);
       case 188:
-        return DatePickerProperties.decode(readValue(buffer)!);
+        return IconProperties.decode(readValue(buffer)!);
       case 189:
-        return NativeSegment.decode(readValue(buffer)!);
+        return BarMaterialProperties.decode(readValue(buffer)!);
       case 190:
-        return SegmentedControlProperties.decode(readValue(buffer)!);
+        return PickerProperties.decode(readValue(buffer)!);
       case 191:
-        return NativeTabBarItem.decode(readValue(buffer)!);
+        return DatePickerProperties.decode(readValue(buffer)!);
       case 192:
-        return TabBarProperties.decode(readValue(buffer)!);
+        return NativeSegment.decode(readValue(buffer)!);
       case 193:
-        return TextFieldProperties.decode(readValue(buffer)!);
+        return SegmentedControlProperties.decode(readValue(buffer)!);
       case 194:
-        return NativeAlertAction.decode(readValue(buffer)!);
+        return NativeTabBarItem.decode(readValue(buffer)!);
       case 195:
-        return NativeAlertRequest.decode(readValue(buffer)!);
+        return TabBarProperties.decode(readValue(buffer)!);
       case 196:
-        return NativeMenuItem.decode(readValue(buffer)!);
+        return TextFieldProperties.decode(readValue(buffer)!);
       case 197:
-        return NativeMenuRequest.decode(readValue(buffer)!);
+        return NativeAlertAction.decode(readValue(buffer)!);
       case 198:
-        return NativeShareItem.decode(readValue(buffer)!);
+        return NativeAlertRequest.decode(readValue(buffer)!);
       case 199:
-        return NativeShareRequest.decode(readValue(buffer)!);
+        return NativeMenuItem.decode(readValue(buffer)!);
       case 200:
-        return NativeShareResult.decode(readValue(buffer)!);
+        return NativeMenuRequest.decode(readValue(buffer)!);
       case 201:
-        return NativeColorPickerRequest.decode(readValue(buffer)!);
+        return NativeShareItem.decode(readValue(buffer)!);
       case 202:
-        return NativeFontSelection.decode(readValue(buffer)!);
+        return NativeShareRequest.decode(readValue(buffer)!);
       case 203:
-        return NativeFontPickerRequest.decode(readValue(buffer)!);
+        return NativeShareResult.decode(readValue(buffer)!);
       case 204:
+        return NativeColorPickerRequest.decode(readValue(buffer)!);
+      case 205:
+        return NativeFontSelection.decode(readValue(buffer)!);
+      case 206:
+        return NativeFontPickerRequest.decode(readValue(buffer)!);
+      case 207:
         return NativeFilePickerRequest.decode(readValue(buffer)!);
+      case 208:
+        return WebViewProperties.decode(readValue(buffer)!);
+      case 209:
+        return NativeCoordinate.decode(readValue(buffer)!);
+      case 210:
+        return NativeMapRegion.decode(readValue(buffer)!);
+      case 211:
+        return NativeMapAnnotation.decode(readValue(buffer)!);
+      case 212:
+        return MapViewProperties.decode(readValue(buffer)!);
+      case 213:
+        return NativePhotoPickerRequest.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -7265,6 +7817,541 @@ class FilePickerApi {
   Future<void> dismiss(int id) async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.cupertino_ui_alt.FilePickerApi.dismiss$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[id]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+class WebViewApi {
+  /// Constructor for [WebViewApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  WebViewApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(WebViewProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// Runs [javaScript] in the page and completes with its result as a string.
+  ///
+  /// A string rather than a typed value because `evaluateJavaScript` answers
+  /// `Any?` -- a number, a string, a boolean, a dictionary, an array or an
+  /// `NSNull` -- and Pigeon has no union to land that in. The conversions were
+  /// measured rather than assumed, and two of them are not what the obvious
+  /// code would produce:
+  ///
+  ///  * A boolean arrives as `__NSCFBoolean`, whose `stringValue` is **"1"**
+  ///    for true -- indistinguishable from the number 1. It is identified by
+  ///    `CFGetTypeID` instead and sent as "true" or "false".
+  ///  * A dictionary or an array is run through `JSONSerialization` where it
+  ///    will go, because the alternative is an Objective-C `description` in
+  ///    property-list syntax that no Dart caller can parse. A caller who means
+  ///    to parse the result should still have the script `JSON.stringify` it,
+  ///    since that is the only form guaranteed to come back.
+  ///
+  /// Null covers more than "evaluated to nothing": JavaScript `null`,
+  /// `undefined`, `void 0` and a statement with no value all arrive as null,
+  /// the first as an `NSNull` and the rest as a literal nil. `JSON.stringify`
+  /// is how a caller tells them apart -- "null" against nothing at all.
+  ///
+  /// A script that throws is an error rather than a null result. Measured: it
+  /// is `WKErrorDomain` 4 for every such script and its `localizedDescription`
+  /// is the generic "A JavaScript exception occurred" in all cases, with the
+  /// real message in `userInfo["WKJavaScriptExceptionMessage"]`, which
+  /// `WKError.h` does not publish as a constant. The native side digs that out
+  /// so the error says what actually went wrong.
+  Future<String?> evaluateJavaScript(String javaScript) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.evaluateJavaScript$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[javaScript]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as String?;
+  }
+
+  /// Goes back or forward in history, if there is anywhere to go.
+  ///
+  /// Answers whether it moved, so a caller does not have to track
+  /// [WebViewEvents.onHistoryChanged] to know.
+  Future<bool> goBack() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.goBack$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  Future<bool> goForward() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.goForward$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as bool;
+  }
+
+  /// Loads the current content again.
+  ///
+  /// Not always `WKWebView.reload()`, and that is measured rather than
+  /// fastidious: a page put up with `loadHTMLString` sits at `about:blank`, so
+  /// `reload()` reloads `about:blank` and the page comes back **empty** --
+  /// `reloadFromOrigin()` too. The one call a caller would make to refresh the
+  /// page is the one that wipes it. So for [NativeWebContentKind.html] the
+  /// native side re-runs `loadHTMLString` with the content it holds, and only
+  /// a URL is reloaded through `reload()`.
+  Future<void> reload() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.reload$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// Stops whatever is loading now.
+  ///
+  /// This produces a navigation failure on the native side, not a quiet stop:
+  /// see [WebViewEvents.onNavigationFailed] for why it is not reported as one.
+  Future<void> stopLoading() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewApi.stopLoading$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class WebViewEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// A navigation has started, with the URL it is going to.
+  void onNavigationStarted(String url);
+
+  /// A navigation has finished. [title] is the page's own, which is often
+  /// empty at this point for a page that sets it from script.
+  void onNavigationFinished(String url, String? title);
+
+  /// A navigation failed. [description] is the system's own message, in the
+  /// user's language, which is the only honest thing to show them.
+  ///
+  /// Two delegate methods produce this -- `didFail` and
+  /// `didFailProvisionalNavigation` -- and **a cancellation is not reported at
+  /// all**. That is `NSURLErrorDomain` -999, and it is excluded on two measured
+  /// grounds rather than one. Its description is "The operation couldn't be
+  /// completed. (NSURLErrorDomain error -999.)", which is not a message to show
+  /// anyone and so fails this event's own standard; and starting a load while
+  /// another is in flight cancels the first with that same -999, so passing it
+  /// on would report a failure every time the user navigated somewhere else.
+  ///
+  /// [url] comes from `userInfo[NSURLErrorFailingURLErrorKey]` and not from
+  /// `webView.url`, which by then is already the page being navigated *to*:
+  /// measured, at the moment a load of `/a` failed, `webView.url` was `/b`.
+  /// (`NSURLErrorFailingURLStringErrorKey` was nil in the same error, so it is
+  /// the URL key or nothing.)
+  void onNavigationFailed(String url, String description);
+
+  /// How far along the current load is, from 0 to 1.
+  /// `WKWebView.estimatedProgress`, observed through KVO because there is no
+  /// delegate call for it.
+  ///
+  /// Reaching 1 is not the same as finishing, in two measured ways. It arrives
+  /// about a millisecond *before* `didFinish`, with `isLoading` still true --
+  /// so a caller hiding a spinner on 1 hides it marginally early rather than
+  /// late. And it reaches 1 for a load that was **stopped**, so it says nothing
+  /// about success: [onNavigationFinished] and [onNavigationFailed] are what
+  /// say how it ended.
+  void onProgress(double progress);
+
+  /// Whether going back or forward would do anything now.
+  void onHistoryChanged(bool canGoBack, bool canGoForward);
+
+  static void setUp(
+    WebViewEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onNavigationStarted$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_url = args[0]! as String;
+          try {
+            api.onNavigationStarted(arg_url);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onNavigationFinished$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_url = args[0]! as String;
+          final String? arg_title = args[1] as String?;
+          try {
+            api.onNavigationFinished(arg_url, arg_title);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onNavigationFailed$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_url = args[0]! as String;
+          final String arg_description = args[1]! as String;
+          try {
+            api.onNavigationFailed(arg_url, arg_description);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onProgress$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final double arg_progress = args[0]! as double;
+          try {
+            api.onProgress(arg_progress);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.WebViewEvents.onHistoryChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final bool arg_canGoBack = args[0]! as bool;
+          final bool arg_canGoForward = args[1]! as bool;
+          try {
+            api.onHistoryChanged(arg_canGoBack, arg_canGoForward);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class MapViewApi {
+  /// Constructor for [MapViewApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  MapViewApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(MapViewProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.MapViewApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class MapViewEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// The visible region has settled, after a pan or a zoom.
+  ///
+  /// Sent when the move finishes rather than throughout it:
+  /// `regionDidChangeAnimated:` is the delegate call, and a region sent on
+  /// every frame of a pan would be a channel message per frame.
+  ///
+  /// Not sent for this package's own [MapViewProperties.region] push, which is
+  /// the one cause a reader might expect and the one cause excluded: Dart
+  /// already knows where it asked the map to look, and reporting it back is the
+  /// first half of a loop. Measured, so the guard can be exact rather than a
+  /// timer: `setRegion(animated: false)` on a laid-out map fires
+  /// `regionWillChange` and `regionDidChange` synchronously, inside the call,
+  /// once each; the same call on a map with empty bounds -- which is every
+  /// creation-parameter push, before Flutter has sized the view -- fires
+  /// nothing then and one `regionDidChange` at the first real layout.
+  ///
+  /// It *is* sent when a relayout changes the region, because that is a change
+  /// the map made and Dart has no other way to learn: measured, every resize
+  /// fires it, and a 300 by 600 box reporting a 0.0249 by 0.0200 span becomes
+  /// 0.01245 by 0.0400 at 600 by 300. That cannot loop, because pushing the
+  /// reported region back calls `setRegion` with what the map already shows.
+  void onRegionChanged(NativeMapRegion region);
+
+  /// A pin was selected, by the [NativeMapAnnotation.id] the caller gave it.
+  void onAnnotationTapped(String id);
+
+  static void setUp(
+    MapViewEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.MapViewEvents.onRegionChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final NativeMapRegion arg_region = args[0]! as NativeMapRegion;
+          try {
+            api.onRegionChanged(arg_region);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.MapViewEvents.onAnnotationTapped$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_id = args[0]! as String;
+          try {
+            api.onAnnotationTapped(arg_id);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class PhotoPickerApi {
+  /// Constructor for [PhotoPickerApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  PhotoPickerApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  /// Puts the picker up and completes with paths to the chosen assets, empty
+  /// if the user cancelled.
+  ///
+  /// Paths to *copies*, in the app's own temporary directory, for the reason
+  /// [FilePickerApi.present] gives at greater length: a `PHPickerResult`
+  /// carries an `NSItemProvider` for an asset that may be hundreds of
+  /// megabytes and may not be on the device yet, and bytes in a channel
+  /// message would be the wrong shape at that size. The caller owns each copy
+  /// from the moment the path arrives.
+  ///
+  /// No photo-library authorisation is asked for, and none is needed:
+  /// `PHPickerViewController` runs out of process and hands back only what the
+  /// user picked, which is the whole reason it replaced
+  /// `UIImagePickerController`. An app using this needs no
+  /// `NSPhotoLibraryUsageDescription` at all.
+  ///
+  /// macOS has `PHPickerViewController` too, from **macOS 13** -- measured,
+  /// because this schema first claimed it did not: the class fails to
+  /// typecheck at `-target arm64-apple-macos11.0` with "only available in
+  /// macOS 13 or newer" and compiles at 13.0. The plugin's floor is 11, so the
+  /// macOS side runs the real picker where the system has it and falls back to
+  /// an `NSOpenPanel` filtered to the matching types below that -- the same
+  /// shape `NSComboButton` is handled in. The panel is a substitution rather
+  /// than an equivalent, since it browses the file system instead of the photo
+  /// library, and the Dart side states that against the version range it
+  /// applies to rather than against macOS as a whole.
+  Future<List<String>> present(NativePhotoPickerRequest request) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.PhotoPickerApi.present$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[request]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
+  }
+
+  /// Takes the picker down, if it is still up.
+  Future<void> dismiss(int id) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.PhotoPickerApi.dismiss$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,

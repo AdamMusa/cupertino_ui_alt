@@ -297,6 +297,21 @@ enum CupertinoNativeControl {
   /// warning and critical thresholds AppKit colours for itself.
   levelIndicator('cupertino_ui_alt/level_indicator'),
 
+  /// A web page -> `WKWebView`.
+  ///
+  /// On both platforms, and the one control here with no composed form at all:
+  /// a web view is a rendering engine, not a drawing. Where there is no native
+  /// backend the widget says so rather than showing an empty box. Its API is
+  /// deliberately small; see [CupertinoWebView] for what is out of scope and
+  /// which plugin to reach for instead.
+  webView('cupertino_ui_alt/web_view'),
+
+  /// A map -> `MKMapView`.
+  ///
+  /// On both platforms, and like [webView] it has no composed form: a map is
+  /// Apple's tile data and a package cannot draw it.
+  mapView('cupertino_ui_alt/map_view'),
+
   /// The blur behind a bar, a sidebar or a sheet ->
   /// `UIVisualEffectView` / `NSVisualEffectView`.
   ///
