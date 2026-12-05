@@ -4,9 +4,25 @@
 
 import AppKit
 
+/// An `NSSlider` that leaves the scroll wheel to whatever is scrolling behind
+/// it.
+///
+/// AppKit sliders change their value on a scroll wheel or a trackpad swipe.
+/// That is right for a slider sitting in a window, and wrong for one embedded
+/// in a Flutter scroll view: two fingers over the slider would silently change
+/// the value instead of scrolling the page, and the page could not be scrolled
+/// past the slider at all. Handing the event to the next responder sends it up
+/// to the `FlutterView`, so the scroll reaches Flutter and the slider only
+/// responds to a drag -- which is what the same slider does on iOS.
+private final class NativeScrollPassthroughSlider: NSSlider {
+  override func scrollWheel(with event: NSEvent) {
+    nextResponder?.scrollWheel(with: event)
+  }
+}
+
 /// Backs `CupertinoSlider` with a real `NSSlider`.
 final class NativeSliderView: NativeControlPlatformView {
-  private let slider = NSSlider()
+  private let slider = NativeScrollPassthroughSlider()
   private var isDragging = false
 
   override func build() {
