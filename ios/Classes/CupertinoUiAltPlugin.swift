@@ -105,6 +105,15 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     // WebKit and MapKit -- and both are on iOS and macOS.
     register(NativeWebViewView.self, as: "cupertino_ui_alt/web_view")
     register(NativeMapViewView.self, as: "cupertino_ui_alt/map_view")
+    // The multiline half of CupertinoTextField. A text field and a text view
+    // are two controls serving one upstream API; which one is built depends on
+    // the caller's maxLines, decided on the Dart side.
+    register(NativeTextViewView.self, as: "cupertino_ui_alt/text_view")
+    // UICalendarView is iOS 16, so the factory is registered only where the
+    // class exists -- the same arrangement as UIPasteControl above.
+    if #available(iOS 16.0, *) {
+      register(NativeCalendarViewView.self, as: "cupertino_ui_alt/calendar_view")
+    }
     // No checkbox or radio here: UIKit has neither control. See
     // CupertinoNativeBackend.supportedControls.
   }

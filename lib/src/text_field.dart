@@ -23,6 +23,7 @@ import 'icons.dart';
 import 'localizations.dart';
 import 'magnifier.dart';
 import 'native/backends/native_text_field.dart';
+import 'native/backends/native_text_view.dart';
 import 'native/native_backend.dart';
 import 'native/native_control.dart';
 import 'spell_check_suggestions_toolbar.dart';
@@ -1547,7 +1548,14 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
     required Brightness keyboardAppearance,
     required bool enabled,
   }) {
+    // A field with more than one line is a UITextView or an NSTextView, which
+    // is a different system control behind the same upstream API. Which one is
+    // built is a detail of how many lines the caller asked for, so it is
+    // decided here rather than exposed as a second widget.
+    final bool multiline = widget.maxLines != 1;
     final String? fallback = NativeCupertinoTextField.fallbackReason(
+      multiline: multiline,
+      searchStyle: nativeSearchStyle,
       inputFormatters: widget.inputFormatters,
       maxLines: widget.maxLines,
       minLines: widget.minLines,
@@ -1574,9 +1582,11 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
     );
     if (!CupertinoNativeBackend.shouldRenderNatively(
       context,
-      nativeSearchStyle
-          ? CupertinoNativeControl.searchTextField
-          : CupertinoNativeControl.textField,
+      switch ((multiline, nativeSearchStyle)) {
+        (true, _) => CupertinoNativeControl.textView,
+        (false, true) => CupertinoNativeControl.searchTextField,
+        (false, false) => CupertinoNativeControl.textField,
+      },
       fallback: fallback,
     )) {
       return null;
@@ -1590,6 +1600,88 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
       final BorderRadius value => value,
       _ => null,
     };
+
+    // The box the native control occupies is the box upstream's own tree would
+    // have occupied: the same decoration, the same padding, and the same text
+    // in the same style. Laid out, never painted. See NativeMeasuredView.
+    //
+    // For a multi-line field that box depends on what has been typed, and
+    // CupertinoTextField does not rebuild on a keystroke -- it listens to the
+    // focus node, not the controller. So the sizing tree listens for itself
+    // rather than being captured once per rebuild of this widget, which is the
+    // difference between a field that grows as the user types and one that
+    // stays the height it was built at.
+    Widget sizedBy({required Widget child}) {
+      return Container(
+        decoration: decoration,
+        color: !enabled && decoration == null ? disabledColor : null,
+        child: Padding(padding: widget.padding, child: child),
+      );
+    }
+
+    if (multiline) {
+      return NativeCupertinoTextView(
+        controller: _effectiveController,
+        focusNode: _effectiveFocusNode,
+        enabled: enabled,
+        readOnly: widget.readOnly,
+        autofocus: widget.autofocus,
+        keyboardType: widget.keyboardType,
+        textInputAction: widget.textInputAction,
+        textCapitalization: widget.textCapitalization,
+        textAlign: widget.textAlign,
+        autocorrect: widget.autocorrect ?? true,
+        enableSuggestions: widget.enableSuggestions,
+        smartDashes: widget.smartDashesType == SmartDashesType.enabled,
+        smartQuotes: widget.smartQuotesType == SmartQuotesType.enabled,
+        chrome: NativeTextFieldChrome.of(
+          decoration: widget.decoration,
+          isDefault: widget.decoration == _kDefaultRoundedBorderDecoration,
+        ),
+        maxLines: widget.maxLines,
+        minLines: widget.minLines,
+        expands: widget.expands,
+        // Nothing to scroll where the box grows with the text, and a live
+        // scroller there would claim a drag meant for the page around it.
+        scrollEnabled: widget.maxLines != null || widget.expands,
+        placeholder: widget.placeholder,
+        placeholderStyle: placeholderStyle,
+        style: textStyle,
+        cursorColor: cursorColor,
+        backgroundColor: decoration?.color,
+        borderColor: side == null || side == BorderSide.none ? null : side.color,
+        borderWidth: side == null || side == BorderSide.none ? null : side.width,
+        borderRadius: radius?.topLeft.x,
+        padding: widget.padding.resolve(Directionality.of(context)),
+        maxLength: widget.maxLength,
+        maxLengthEnforced: _effectiveMaxLengthEnforcement != MaxLengthEnforcement.none,
+        keyboardAppearance: keyboardAppearance,
+        onChanged: widget.onChanged,
+        onSubmitted: widget.onSubmitted,
+        onEditingComplete: widget.onEditingComplete,
+        onTap: widget.onTap,
+        sizedBy: sizedBy(
+          child: widget.expands
+              // expands means "take the whole box the parent gave", and
+              // upstream asserts it is only set with maxLines and minLines
+              // both null, so there is no line count to measure instead.
+              ? const SizedBox.expand()
+              : ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _effectiveController,
+                  builder: (BuildContext context, TextEditingValue value, Widget? child) {
+                    return SizedBox(
+                      width: double.infinity,
+                      child: Text(
+                        _multilineSizingText(value.text),
+                        style: textStyle,
+                        maxLines: widget.maxLines,
+                      ),
+                    );
+                  },
+                ),
+        ),
+      );
+    }
 
     return NativeCupertinoTextField(
       controller: _effectiveController,
@@ -1627,23 +1719,36 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
       onSubmitted: widget.onSubmitted,
       onEditingComplete: widget.onEditingComplete,
       onTap: widget.onTap,
-      // The box the native field occupies is the box upstream's own tree would
-      // have occupied: the same decoration, the same padding, and one line of
-      // the same text style. Laid out, never painted. See NativeMeasuredView.
-      sizedBy: Container(
-        decoration: decoration,
-        color: !enabled && decoration == null ? disabledColor : null,
-        child: Padding(
-          padding: widget.padding,
-          child: SizedBox(
-            width: double.infinity,
-            // A zero-width space, so the height is one line of this style
-            // whatever the field happens to contain.
-            child: Text('\u200b', style: textStyle, maxLines: 1),
-          ),
+      sizedBy: sizedBy(
+        child: SizedBox(
+          width: double.infinity,
+          // A zero-width space, so the height is one line of this style
+          // whatever the field happens to contain.
+          child: Text('\u200b', style: textStyle, maxLines: 1),
         ),
       ),
     );
+  }
+
+  /// The text a multi-line field's sizing tree measures.
+  ///
+  /// Two adjustments to what the user typed, both about lines that [Text]
+  /// would otherwise not count:
+  ///
+  ///  * a zero-width space is appended, so a trailing newline is a line. Text
+  ///    ending in "\n" measures the same as the same text without it, which
+  ///    would leave the native caret sitting one line below the box;
+  ///  * the result is padded out to `minLines` lines, since that is the
+  ///    shortest the field is allowed to be drawn and upstream's own tree
+  ///    reserves it whatever the content.
+  String _multilineSizingText(String text) {
+    final String ending = '$text\u200b';
+    final int minimum = widget.minLines ?? 1;
+    final int lines = '\n'.allMatches(ending).length + 1;
+    if (lines >= minimum) {
+      return ending;
+    }
+    return ending + ('\n\u200b' * (minimum - lines));
   }
 
   /// Whether this field should be backed by the system's *search* field.

@@ -4600,6 +4600,493 @@ class NativePhotoPickerRequest {
   int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
 }
 
+/// A multiline `CupertinoTextField`, behind `UITextView` or `NSTextView`.
+///
+/// Separate from [TextFieldProperties] rather than a flag on it, because the
+/// two controls are genuinely different and sharing one struct would mean a
+/// pile of fields that are `nil` for one of them. A text field has a clear
+/// button, a search style and a secure-entry mode; a text view has a line
+/// count, its own scrolling and a container inset. The handful they share --
+/// the text, the selection, the typography -- is cheap to repeat and clearer
+/// than one struct that is half-empty whichever control reads it.
+///
+/// `isRichText` is turned off on the macOS side rather than exposed here.
+/// There is no property for a caller to set, because there is no configuration
+/// in which it should be on: a text view that accepts pasted fonts and colours
+/// is not a `CupertinoTextField`, whatever its `maxLines` says.
+///
+/// Which default it is turned off *from* depends on how the view was made, and
+/// the distinction is worth recording because this schema first got it wrong.
+/// Measured on macOS 27.0.1: `NSTextView(frame:)` has `isRichText`,
+/// `usesFontPanel` and `usesRuler` all **true**, while the text view that
+/// `NSTextView.scrollableTextView()` hands back has all three **false**. So
+/// the claim "rich text is on by default" is true of the class and false of
+/// the factory. The macOS side assembles the scroll view and text view by hand
+/// rather than using that factory, and sets all three explicitly, so it does
+/// not depend on either default.
+class TextViewProperties {
+  TextViewProperties({
+    this.theme,
+    this.textDirection,
+    this.text,
+    this.selectionStart,
+    this.selectionEnd,
+    this.placeholder,
+    this.chrome,
+    this.enabled,
+    this.readOnly,
+    this.keyboardType,
+    this.textInputAction,
+    this.textCapitalization,
+    this.textAlign,
+    this.autocorrect,
+    this.enableSuggestions,
+    this.smartDashes,
+    this.smartQuotes,
+    this.maxLength,
+    this.keyboardAppearance,
+    this.maxLines,
+    this.minLines,
+    this.expands,
+    this.scrollEnabled,
+    this.fontSize,
+    this.fontWeight,
+    this.letterSpacing,
+    this.lineHeight,
+    this.foregroundColor,
+    this.placeholderColor,
+    this.placeholderFontSize,
+    this.cursorColor,
+    this.backgroundColor,
+    this.borderColor,
+    this.borderWidth,
+    this.borderRadius,
+    this.contentInsets,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  String? text;
+
+  int? selectionStart;
+
+  int? selectionEnd;
+
+  /// The prompt shown while the view is empty.
+  ///
+  /// Drawn by this package rather than by the system, and it is the one part
+  /// of this control that is. Measured, because it decides the whole design:
+  /// `UITextView` has no placeholder at all -- `tv.placeholder` does not
+  /// compile against the iOS SDK -- and `NSTextView` *responds* to
+  /// `placeholderString` and `setPlaceholderString:` at runtime while the
+  /// compiler rejects both, so that route is private API and not a public one.
+  ///
+  /// So each platform adds a label subview, pinned to the text container's
+  /// own origin so it sits exactly where the first glyph will, hidden as soon
+  /// as there is text. The control under it is a real `UITextView`; what is
+  /// supplied is a label the class omits, not an imitation of the editor.
+  ///
+  /// Falling back to [EditableText] whenever a placeholder is set was the
+  /// alternative, and it was rejected: a multiline field nearly always has one
+  /// ("Write a comment..."), so it would have left the common case unnative
+  /// and the control barely worth having.
+  String? placeholder;
+
+  NativeTextFieldChrome? chrome;
+
+  bool? enabled;
+
+  bool? readOnly;
+
+  NativeKeyboardType? keyboardType;
+
+  NativeTextInputAction? textInputAction;
+
+  NativeTextCapitalization? textCapitalization;
+
+  NativeTextAlign? textAlign;
+
+  bool? autocorrect;
+
+  bool? enableSuggestions;
+
+  /// Whether the system turns "..." into an ellipsis and "--" into a dash, and
+  /// straight quotes into curly ones.
+  ///
+  /// Carried rather than decided here, because upstream decides it:
+  /// `CupertinoTextField.smartDashesType` and `smartQuotesType` default to
+  /// **enabled** unless `obscureText` is on. A text view that turned them off
+  /// because plain text "ought" to be straight would quietly disagree with the
+  /// same widget at `maxLines: 1`, and with the caller's own default.
+  bool? smartDashes;
+
+  bool? smartQuotes;
+
+  int? maxLength;
+
+  NativeBrightness? keyboardAppearance;
+
+  /// The tallest the view grows before it starts scrolling, or null for no
+  /// limit.
+  ///
+  /// Null is `CupertinoTextField.maxLines: null`, which upstream reads as "as
+  /// tall as the text". It is not a scrolling view with no limit: the box still
+  /// comes from the parent, and the composed form laid out underneath by
+  /// `NativeMeasuredView` is what decides the height, exactly as it does for
+  /// every other control here. The native side does not compute a height from
+  /// this at all -- it is carried so the view knows whether to let its content
+  /// scroll, which is the one behaviour that cannot be read off the box.
+  int? maxLines;
+
+  /// The shortest the view is drawn, in lines, or null for one line's worth.
+  int? minLines;
+
+  /// Whether the view takes the whole height it is given rather than the
+  /// height of its text.
+  bool? expands;
+
+  /// Whether the view scrolls its own content.
+  ///
+  /// False is a view that shows what fits and no more, which is what
+  /// `maxLines: null` inside a scrolling parent wants -- two scrollers nested
+  /// in each other is the bug this exists to avoid.
+  bool? scrollEnabled;
+
+  double? fontSize;
+
+  NativeFontWeight? fontWeight;
+
+  double? letterSpacing;
+
+  /// The line height as a multiple of the font size, from
+  /// `TextStyle.height`, or null to leave the font's own leading alone.
+  ///
+  /// A text field has one line and no use for this; a text view has many, and
+  /// a caller who set `height: 1.5` on a multiline field means it.
+  double? lineHeight;
+
+  int? foregroundColor;
+
+  int? placeholderColor;
+
+  /// The placeholder label's size, or null to use the text's own.
+  ///
+  /// Carried separately from [fontSize] for the same reason
+  /// [TextFieldProperties.placeholderFontSize] is: the placeholder is drawn by
+  /// this package rather than by the system, so nothing else would give it a
+  /// size, and a caller who set one on `placeholderStyle` means it.
+  double? placeholderFontSize;
+
+  int? cursorColor;
+
+  int? backgroundColor;
+
+  int? borderColor;
+
+  double? borderWidth;
+
+  double? borderRadius;
+
+  NativeEdgeInsets? contentInsets;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      theme,
+      textDirection,
+      text,
+      selectionStart,
+      selectionEnd,
+      placeholder,
+      chrome,
+      enabled,
+      readOnly,
+      keyboardType,
+      textInputAction,
+      textCapitalization,
+      textAlign,
+      autocorrect,
+      enableSuggestions,
+      smartDashes,
+      smartQuotes,
+      maxLength,
+      keyboardAppearance,
+      maxLines,
+      minLines,
+      expands,
+      scrollEnabled,
+      fontSize,
+      fontWeight,
+      letterSpacing,
+      lineHeight,
+      foregroundColor,
+      placeholderColor,
+      placeholderFontSize,
+      cursorColor,
+      backgroundColor,
+      borderColor,
+      borderWidth,
+      borderRadius,
+      contentInsets,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static TextViewProperties decode(Object result) {
+    result as List<Object?>;
+    return TextViewProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      text: result[2] as String?,
+      selectionStart: result[3] as int?,
+      selectionEnd: result[4] as int?,
+      placeholder: result[5] as String?,
+      chrome: result[6] as NativeTextFieldChrome?,
+      enabled: result[7] as bool?,
+      readOnly: result[8] as bool?,
+      keyboardType: result[9] as NativeKeyboardType?,
+      textInputAction: result[10] as NativeTextInputAction?,
+      textCapitalization: result[11] as NativeTextCapitalization?,
+      textAlign: result[12] as NativeTextAlign?,
+      autocorrect: result[13] as bool?,
+      enableSuggestions: result[14] as bool?,
+      smartDashes: result[15] as bool?,
+      smartQuotes: result[16] as bool?,
+      maxLength: result[17] as int?,
+      keyboardAppearance: result[18] as NativeBrightness?,
+      maxLines: result[19] as int?,
+      minLines: result[20] as int?,
+      expands: result[21] as bool?,
+      scrollEnabled: result[22] as bool?,
+      fontSize: result[23] as double?,
+      fontWeight: result[24] as NativeFontWeight?,
+      letterSpacing: result[25] as double?,
+      lineHeight: result[26] as double?,
+      foregroundColor: result[27] as int?,
+      placeholderColor: result[28] as int?,
+      placeholderFontSize: result[29] as double?,
+      cursorColor: result[30] as int?,
+      backgroundColor: result[31] as int?,
+      borderColor: result[32] as int?,
+      borderWidth: result[33] as double?,
+      borderRadius: result[34] as double?,
+      contentInsets: result[35] as NativeEdgeInsets?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! TextViewProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(text, other.text) &&
+        _deepEquals(selectionStart, other.selectionStart) &&
+        _deepEquals(selectionEnd, other.selectionEnd) &&
+        _deepEquals(placeholder, other.placeholder) &&
+        _deepEquals(chrome, other.chrome) &&
+        _deepEquals(enabled, other.enabled) &&
+        _deepEquals(readOnly, other.readOnly) &&
+        _deepEquals(keyboardType, other.keyboardType) &&
+        _deepEquals(textInputAction, other.textInputAction) &&
+        _deepEquals(textCapitalization, other.textCapitalization) &&
+        _deepEquals(textAlign, other.textAlign) &&
+        _deepEquals(autocorrect, other.autocorrect) &&
+        _deepEquals(enableSuggestions, other.enableSuggestions) &&
+        _deepEquals(smartDashes, other.smartDashes) &&
+        _deepEquals(smartQuotes, other.smartQuotes) &&
+        _deepEquals(maxLength, other.maxLength) &&
+        _deepEquals(keyboardAppearance, other.keyboardAppearance) &&
+        _deepEquals(maxLines, other.maxLines) &&
+        _deepEquals(minLines, other.minLines) &&
+        _deepEquals(expands, other.expands) &&
+        _deepEquals(scrollEnabled, other.scrollEnabled) &&
+        _deepEquals(fontSize, other.fontSize) &&
+        _deepEquals(fontWeight, other.fontWeight) &&
+        _deepEquals(letterSpacing, other.letterSpacing) &&
+        _deepEquals(lineHeight, other.lineHeight) &&
+        _deepEquals(foregroundColor, other.foregroundColor) &&
+        _deepEquals(placeholderColor, other.placeholderColor) &&
+        _deepEquals(placeholderFontSize, other.placeholderFontSize) &&
+        _deepEquals(cursorColor, other.cursorColor) &&
+        _deepEquals(backgroundColor, other.backgroundColor) &&
+        _deepEquals(borderColor, other.borderColor) &&
+        _deepEquals(borderWidth, other.borderWidth) &&
+        _deepEquals(borderRadius, other.borderRadius) &&
+        _deepEquals(contentInsets, other.contentInsets);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// How a calendar view reports and takes a date.
+///
+/// Days since the Unix epoch rather than a timestamp, and that is deliberate:
+/// a calendar selects a *day*, not an instant, and a timestamp forces every
+/// hop across the channel to pick a time of day and a zone to express it in.
+/// Two devices in different zones would then disagree about which square is
+/// selected. A day number is the same number everywhere.
+class NativeCalendarDate {
+  NativeCalendarDate({this.daysSinceEpoch});
+
+  int? daysSinceEpoch;
+
+  List<Object?> _toList() {
+    return <Object?>[daysSinceEpoch];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static NativeCalendarDate decode(Object result) {
+    result as List<Object?>;
+    return NativeCalendarDate(daysSinceEpoch: result[0] as int?);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! NativeCalendarDate || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(daysSinceEpoch, other.daysSinceEpoch);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
+/// `UICalendarView` on iOS 16+, `NSDatePicker` in its calendar style on macOS.
+class CalendarViewProperties {
+  CalendarViewProperties({
+    this.theme,
+    this.textDirection,
+    this.selected,
+    this.minimum,
+    this.maximum,
+    this.visibleMonth,
+    this.enabled,
+    this.tintColor,
+  });
+
+  NativeTheme? theme;
+
+  NativeTextDirection? textDirection;
+
+  /// The chosen day, or null for a calendar with nothing selected.
+  ///
+  /// Null is a real state on **iOS only**, and this schema first claimed it
+  /// was a real state on both. `UICalendarSelectionSingleDate.selectedDate` is
+  /// optional and clears properly. `NSDatePicker.dateValue` is a non-optional
+  /// `Date`, and setting `objectValue` to nil on either the picker or its cell
+  /// is silently ignored -- measured, the value reads back unchanged. Nor is
+  /// "leave it alone" an option: a fresh `NSDatePicker` sits on **2001-01-01**,
+  /// the Cocoa reference date, so a calendar given no selection would open on
+  /// a month twenty-five years ago.
+  ///
+  /// So the macOS side shows **today** for a null selection, without reporting
+  /// a selection it was not given, and the Dart doc says so. The difference is
+  /// the control's, not this package's: AppKit has no way to express a
+  /// date picker with no date.
+  NativeCalendarDate? selected;
+
+  NativeCalendarDate? minimum;
+
+  NativeCalendarDate? maximum;
+
+  /// The month to show, or null to let the view choose.
+  ///
+  /// `UICalendarView.visibleDateComponents`. Ignored on macOS, where
+  /// `NSDatePicker` has no equivalent -- the visible month follows the
+  /// selection and there is no way to scroll it from code.
+  NativeCalendarDate? visibleMonth;
+
+  bool? enabled;
+
+  /// The colour of the selection and the today marker.
+  ///
+  /// iOS only, and inert on macOS rather than approximated. Measured:
+  /// `NSDatePicker` does not respond to `setTintColor:`, `tintColor` or
+  /// `setContentTintColor:`, and it is not KVC-compliant for the key --
+  /// `setValue(_:forKey: "tintColor")` raises `NSUnknownKeyException`. Its
+  /// `textColor` *is* settable and changes nothing in this style: the same
+  /// picker rendered untouched and with `textColor = .systemPink` differs in
+  /// **0 pixels**. The field is carried for uniformity and the macOS side
+  /// ignores it, which is the honest option where the control has no such
+  /// setting at all.
+  int? tintColor;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      theme,
+      textDirection,
+      selected,
+      minimum,
+      maximum,
+      visibleMonth,
+      enabled,
+      tintColor,
+    ];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static CalendarViewProperties decode(Object result) {
+    result as List<Object?>;
+    return CalendarViewProperties(
+      theme: result[0] as NativeTheme?,
+      textDirection: result[1] as NativeTextDirection?,
+      selected: result[2] as NativeCalendarDate?,
+      minimum: result[3] as NativeCalendarDate?,
+      maximum: result[4] as NativeCalendarDate?,
+      visibleMonth: result[5] as NativeCalendarDate?,
+      enabled: result[6] as bool?,
+      tintColor: result[7] as int?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! CalendarViewProperties || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(theme, other.theme) &&
+        _deepEquals(textDirection, other.textDirection) &&
+        _deepEquals(selected, other.selected) &&
+        _deepEquals(minimum, other.minimum) &&
+        _deepEquals(maximum, other.maximum) &&
+        _deepEquals(visibleMonth, other.visibleMonth) &&
+        _deepEquals(enabled, other.enabled) &&
+        _deepEquals(tintColor, other.tintColor);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+}
+
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -4862,6 +5349,15 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is NativePhotoPickerRequest) {
       buffer.putUint8(213);
       writeValue(buffer, value.encode());
+    } else if (value is TextViewProperties) {
+      buffer.putUint8(214);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeCalendarDate) {
+      buffer.putUint8(215);
+      writeValue(buffer, value.encode());
+    } else if (value is CalendarViewProperties) {
+      buffer.putUint8(216);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -5076,6 +5572,12 @@ class _PigeonCodec extends StandardMessageCodec {
         return MapViewProperties.decode(readValue(buffer)!);
       case 213:
         return NativePhotoPickerRequest.decode(readValue(buffer)!);
+      case 214:
+        return TextViewProperties.decode(readValue(buffer)!);
+      case 215:
+        return NativeCalendarDate.decode(readValue(buffer)!);
+      case 216:
+        return CalendarViewProperties.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -8361,5 +8863,331 @@ class PhotoPickerApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+class TextViewApi {
+  /// Constructor for [TextViewApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  TextViewApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(TextViewProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  /// Makes the native view first responder.
+  Future<void> focus() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewApi.focus$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+
+  Future<void> unfocus() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewApi.unfocus$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class TextViewEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  void onChanged(String text, int selectionStart, int selectionEnd);
+
+  /// The action key was pressed.
+  ///
+  /// Only ever sent where a newline is not what the key means. A text view's
+  /// Return inserts a line break, which is the whole point of a multiline
+  /// field, so this fires only when [TextViewProperties.textInputAction] names
+  /// something else -- `done`, `send`, `search` -- and the native side then
+  /// swallows the newline rather than inserting it and reporting both.
+  void onSubmitted(String text);
+
+  void onTap();
+
+  void onFocusChange(bool focused);
+
+  /// The view's content height changed, in points.
+  ///
+  /// A text field never needs this: it is one line and its height is its
+  /// font's. A text view's content grows as the user types, and a caller whose
+  /// field is `maxLines: null` has a box that should grow with it. Flutter
+  /// cannot measure the native layout, so the native side reports it.
+  ///
+  /// Sent only when the value actually changes, because it is computed on
+  /// every edit and an unchanged height is a rebuild for nothing.
+  void onContentHeightChanged(double height);
+
+  static void setUp(
+    TextViewEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_text = args[0]! as String;
+          final int arg_selectionStart = args[1]! as int;
+          final int arg_selectionEnd = args[2]! as int;
+          try {
+            api.onChanged(arg_text, arg_selectionStart, arg_selectionEnd);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onSubmitted$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final String arg_text = args[0]! as String;
+          try {
+            api.onSubmitted(arg_text);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onTap$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          try {
+            api.onTap();
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onFocusChange$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final bool arg_focused = args[0]! as bool;
+          try {
+            api.onFocusChange(arg_focused);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.TextViewEvents.onContentHeightChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final double arg_height = args[0]! as double;
+          try {
+            api.onContentHeightChanged(arg_height);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+  }
+}
+
+class CalendarViewApi {
+  /// Constructor for [CalendarViewApi].  The [binaryMessenger] named argument is
+  /// available for dependency injection.  If it is left null, the default
+  /// BinaryMessenger will be used which routes to the host platform.
+  CalendarViewApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
+    : pigeonVar_binaryMessenger = binaryMessenger,
+      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
+          ? '.$messageChannelSuffix'
+          : '';
+  final BinaryMessenger? pigeonVar_binaryMessenger;
+
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  final String pigeonVar_messageChannelSuffix;
+
+  Future<void> setProperties(CalendarViewProperties properties) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.cupertino_ui_alt.CalendarViewApi.setProperties$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
+  }
+}
+
+abstract class CalendarViewEvents {
+  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
+
+  /// The user picked a day, or cleared the selection.
+  ///
+  /// Not sent for a day pushed down from Dart: a programmatic selection is
+  /// something the caller already knows about, and echoing it back is how a
+  /// value control ends up in a loop.
+  void onSelected(NativeCalendarDate date);
+
+  /// The visible month changed, because the user paged the calendar.
+  ///
+  /// iOS only. `NSDatePicker` publishes nothing for this.
+  void onVisibleMonthChanged(NativeCalendarDate month);
+
+  static void setUp(
+    CalendarViewEvents? api, {
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  }) {
+    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.CalendarViewEvents.onSelected$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final NativeCalendarDate arg_date = args[0]! as NativeCalendarDate;
+          try {
+            api.onSelected(arg_date);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.cupertino_ui_alt.CalendarViewEvents.onVisibleMonthChanged$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final NativeCalendarDate arg_month = args[0]! as NativeCalendarDate;
+          try {
+            api.onVisibleMonthChanged(arg_month);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
   }
 }

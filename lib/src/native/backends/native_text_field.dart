@@ -245,6 +245,12 @@ class NativeCupertinoTextField extends StatefulWidget {
   /// configured with any of them keeps upstream's [EditableText] and behaves
   /// exactly as it does upstream, rather than quietly losing the property.
   ///
+  /// [multiline] says the caller is routing to [NativeCupertinoTextView]
+  /// rather than to a system text field, which is what `maxLines != 1` means
+  /// now that there is a `UITextView` behind it. The three line-count entries
+  /// below stop being reasons in that case; every other entry still is,
+  /// because a text view can express no more of them than a text field can.
+  ///
   /// `inputFormatters` is the important one. A formatter is a Dart function
   /// that may rewrite the text on every keystroke, and `UITextField` decides
   /// whether to accept an edit synchronously, inside
@@ -254,6 +260,8 @@ class NativeCupertinoTextField extends StatefulWidget {
   /// stays on the Flutter path. [CupertinoTextField.maxLength] is exempt: it
   /// becomes a native character limit rather than a formatter.
   static String? fallbackReason({
+    required bool multiline,
+    required bool searchStyle,
     required Object? inputFormatters,
     required int? maxLines,
     required int? minLines,
@@ -282,10 +290,18 @@ class NativeCupertinoTextField extends StatefulWidget {
       'inputFormatters run in Dart, and UITextField accepts or rejects an edit '
           'synchronously': inputFormatters != null,
       // A multi-line field is a UITextView, which is a different control with
-      // a different contract; it does not belong behind this one.
-      'maxLines is not 1; a system text field is single-line': maxLines != 1,
-      'minLines is set': minLines != null,
-      'expands is set': expands,
+      // a different contract, so it does not belong behind this one -- but it
+      // is no longer a reason to stay on the Flutter path either. When
+      // [multiline] is true the caller has already decided to route to
+      // NativeCupertinoTextView, and these three are that control's to honour.
+      'maxLines is not 1; a system text field is single-line':
+          !multiline && maxLines != 1,
+      'minLines is set': !multiline && minLines != null,
+      'expands is set': !multiline && expands,
+      // A search field is single-line on both platforms: UISearchTextField
+      // and NSSearchField are both text fields, and neither has a multi-line
+      // form to route to.
+      'a search field cannot be multi-line': multiline && searchStyle,
       'prefix is a widget, and leftView cannot hold one': prefix != null,
       'suffix is a widget, and rightView cannot hold one': suffix != null,
       'strutStyle is set; the system field has one line metric': strutStyle != null,

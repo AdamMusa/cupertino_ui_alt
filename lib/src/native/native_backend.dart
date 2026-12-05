@@ -223,6 +223,8 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.contentUnavailableView,
     CupertinoNativeControl.webView,
     CupertinoNativeControl.mapView,
+    CupertinoNativeControl.textView,
+    CupertinoNativeControl.calendarView,
   };
 
   static const Set<CupertinoNativeControl> _macOSControls = <CupertinoNativeControl>{
@@ -250,6 +252,8 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.popUpButton,
     CupertinoNativeControl.webView,
     CupertinoNativeControl.mapView,
+    CupertinoNativeControl.textView,
+    CupertinoNativeControl.calendarView,
   };
 
   /// Whether [control] should render natively at [context].
