@@ -546,6 +546,11 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
           onSuffixTap: widget.onSuffixTap,
           prefixIcon: widget.prefixIcon,
           suffixIcon: widget.suffixIcon,
+          backgroundColor: widget.backgroundColor,
+          borderRadius: widget.borderRadius,
+          decoration: widget.decoration,
+          itemColor: widget.itemColor,
+          itemSize: widget.itemSize,
         ) ??
         NativeCupertinoTextField.fallbackReason(
           // A search field is a UISearchTextField or an NSSearchField, both
@@ -609,9 +614,13 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
       smartDashes: (widget.smartDashesType ?? SmartDashesType.enabled) == SmartDashesType.enabled,
       smartQuotes: (widget.smartQuotesType ?? SmartQuotesType.enabled) == SmartQuotesType.enabled,
       searchStyle: true,
-      // A search field's box is the system's own, whatever decoration the
-      // caller handed the widget: UISearchTextField and NSSearchField draw
-      // theirs and have no way to be told otherwise.
+      // A search field's box is the system's own: UISearchTextField and
+      // NSSearchField draw theirs and have no way to be told otherwise, and
+      // both platform views return before reading any of the decoration when
+      // the field is a search field. A caller who named a box of their own is
+      // refused above rather than ignored, so what is sent below is always
+      // upstream's own default approximation -- sent anyway, because one
+      // struct serves both kinds of field, and read by neither.
       chrome: NativeTextFieldChrome.system,
       placeholder: placeholder,
       placeholderStyle: placeholderStyle,

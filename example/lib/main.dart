@@ -197,6 +197,7 @@ class _GalleryPageState extends State<GalleryPage> {
   final TextEditingController _text = TextEditingController(text: 'Native field');
   final TextEditingController _password = TextEditingController();
   final TextEditingController _search = TextEditingController();
+  final TextEditingController _tintedSearch = TextEditingController();
   String _lastAnswer = 'none yet';
   String _lastCombo = 'none yet';
   double _stepper = 4;
@@ -284,6 +285,7 @@ class _GalleryPageState extends State<GalleryPage> {
     _text.dispose();
     _password.dispose();
     _search.dispose();
+    _tintedSearch.dispose();
     _searchBar.dispose();
     _comboBox.dispose();
     _notes.dispose();
@@ -623,6 +625,17 @@ class _GalleryPageState extends State<GalleryPage> {
                   wide: true,
                   build: (BuildContext context) =>
                       CupertinoSearchTextField(controller: _search),
+                ),
+                _ShowcaseRow(
+                  label: 'Search, tinted',
+                  note: 'Painted. A system search field draws its own box and '
+                      'reads no colour of yours, so a backgroundColor keeps '
+                      'the Flutter painter rather than being dropped.',
+                  wide: true,
+                  build: (BuildContext context) => CupertinoSearchTextField(
+                    controller: _tintedSearch,
+                    backgroundColor: CupertinoColors.systemYellow.withValues(alpha: 0.35),
+                  ),
                 ),
               ],
             ),

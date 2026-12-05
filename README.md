@@ -587,6 +587,18 @@ text field can, and a field configured with any of them keeps upstream's
 `UISearchTextField` and `NSSearchField` are both text fields and there is no
 multiline form to route to.
 
+**A search field's box is the system's, and so is the colour of its glyphs.**
+`UISearchTextField` and `NSSearchField` draw their own background, and both
+platform views return before reading any of the decoration when the field is a
+search field. `itemColor` and `itemSize` fail a step earlier still: they reach
+the icons through an `IconTheme` the painted path installs, and are not on the
+wire at all. So all five are `fallbackReason`s on `CupertinoSearchTextField`: a
+tinted search field keeps upstream's painter and looks exactly as it does in
+`cupertino_ui`. That costs an ordinary argument its native control, which is a
+real cost — but until #70 the colour was simply gone, with nothing on the
+screen saying so. A plain search field, which is nearly all of them, still
+renders natively.
+
 **The placeholder is the one part this package draws.** Neither class has one,
 and that is measured rather than assumed: `UITextView` has no placeholder at
 all, and `NSTextView` *responds* to `placeholderString` and

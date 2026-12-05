@@ -123,6 +123,43 @@ String? reasonFor({
   );
 }
 
+/// [NativeCupertinoTextField.searchFallbackReason] with every argument at the
+/// value [CupertinoSearchTextField] gives it when the caller names nothing, so
+/// each test names only the property it is about.
+///
+/// Every default is read off a default-constructed widget rather than restated
+/// here, so a change to one of them reaches these tests instead of going
+/// around them. That is why the parameters are nullable where the function's
+/// own are not: `itemColor` and `itemSize` have no null to mean "default", and
+/// `plain.itemColor` is not a constant expression.
+///
+/// The function itself keeps all eight required, deliberately: a property
+/// added to the search field has to be answered at the call site in
+/// `lib/src/search_field.dart` rather than defaulting to "expressible", which
+/// is the whole failure #70 is about.
+String? searchReasonFor({
+  Object? onSuffixTap,
+  Widget? prefixIcon,
+  Widget? suffixIcon,
+  Color? backgroundColor,
+  Object? borderRadius,
+  Object? decoration,
+  Color? itemColor,
+  double? itemSize,
+}) {
+  const CupertinoSearchTextField plain = CupertinoSearchTextField();
+  return NativeCupertinoTextField.searchFallbackReason(
+    onSuffixTap: onSuffixTap,
+    prefixIcon: prefixIcon ?? plain.prefixIcon,
+    suffixIcon: suffixIcon ?? plain.suffixIcon,
+    backgroundColor: backgroundColor,
+    borderRadius: borderRadius,
+    decoration: decoration,
+    itemColor: itemColor ?? plain.itemColor,
+    itemSize: itemSize ?? plain.itemSize,
+  );
+}
+
 /// One plainly configured field per property a system field cannot honour,
 /// each with that one property set and nothing else.
 ///
@@ -456,25 +493,14 @@ void main() {
       // it was read, with no reason given.
       //
       //  * a circle is drawn as a rectangle with square corners;
-      //  * a uniform BorderDirectional is uniform, so it passed the border
-      //    entry, and then lost its border entirely;
       //  * a BorderRadiusDirectional lost its rounding, unless its corners all
-      //    agree — which the test below this one is about, because that one is
-      //    resolved now rather than refused.
+      //    agree — which is resolved now rather than refused.
+      //
+      // The uniform `BorderDirectional` that used to be the third item here
+      // is no longer refused either: #70 fixed the cast that made one throw,
+      // both border classes render, and the call sites read `top` off a
+      // uniform one of either. See the group at the end of this file.
       expect(reasonFor(decoration: const BoxDecoration(shape: BoxShape.circle)), isNotNull);
-      expect(
-        reasonFor(
-          decoration: const BoxDecoration(
-            border: BorderDirectional(
-              top: BorderSide(width: 2.0),
-              bottom: BorderSide(width: 2.0),
-              start: BorderSide(width: 2.0),
-              end: BorderSide(width: 2.0),
-            ),
-          ),
-        ),
-        isNotNull,
-      );
       expect(
         reasonFor(
           decoration: const BoxDecoration(
@@ -485,21 +511,15 @@ void main() {
       );
     });
 
-    test('a uniform BorderDirectional is refused for being directional, not for '
-        'being uneven', () {
-      // The distinction the fix turns on, and the one a single catch-all
-      // reason would have hidden. A uniform BorderDirectional *is* uniform, so
-      // it is not the non-uniform-border reason that fires for it; it is the
-      // one about the border's type. Asserted as two different strings rather
-      // than as isNotNull twice, which both of these were already.
+    test('an uneven border is refused whichever class it is', () {
+      // This test used to assert that a *uniform* BorderDirectional was
+      // refused for being directional, with its own reason, distinct from the
+      // uneven-border one. #70 removed that: the only thing left refused is
+      // unevenness, and `isUniform` is declared on `BoxBorder`, so the one
+      // entry answers for both classes. That is what is pinned now.
       final String? directional = reasonFor(
         decoration: const BoxDecoration(
-          border: BorderDirectional(
-            top: BorderSide(width: 2.0),
-            bottom: BorderSide(width: 2.0),
-            start: BorderSide(width: 2.0),
-            end: BorderSide(width: 2.0),
-          ),
+          border: BorderDirectional(top: BorderSide(width: 2.0), start: BorderSide(width: 1.0)),
         ),
       );
       final String? uneven = reasonFor(
@@ -509,25 +529,22 @@ void main() {
       );
       expect(directional, isNotNull);
       expect(uneven, isNotNull);
-      expect(directional, isNot(uneven));
-      // And a BorderDirectional that is uneven as well says both, in map
-      // order: the unevenness first, the type second.
-      expect(
-        reasonFor(
-          decoration: const BoxDecoration(
-            border: BorderDirectional(top: BorderSide(width: 2.0), start: BorderSide(width: 1.0)),
-          ),
-        ),
-        '$uneven, $directional',
-      );
+      // One reason, not two: the same sentence for the same fault.
+      expect(directional, uneven);
+      // And an uneven directional border says it once rather than twice. The
+      // assertion this replaces expected `'$uneven, $directional'`, from when
+      // unevenness and directionality were two entries that could both fire.
+      expect(directional, isNot(contains('$uneven, ')));
     });
 
     test('a directional radius whose corners all agree is resolved, not refused', () {
-      // The other half of the judgement in #60. A BorderDirectional is refused
-      // outright, because CupertinoTextField's own build method reads
-      // `widget.decoration?.border as Border?` before any of this is reached
-      // and throws on one — so there is no painted rendering for a native one
-      // to match. A radius has no such cast anywhere, and the wire carries one
+      // The other half of the judgement in #60, and the half that survived it.
+      // A BorderDirectional was refused outright at the time, because
+      // CupertinoTextField's own build method read
+      // `widget.decoration?.border as Border?` before any of this was reached
+      // and threw on one — so there was no painted rendering for a native one
+      // to match. #70 moved that cast, so the border is resolved now too, by
+      // the same argument this test makes for the radius. The wire carries one
       // radius, so a directional radius whose four corners agree is a radius
       // the system field can draw and the call sites resolve it.
       expect(
@@ -643,17 +660,11 @@ void main() {
             borderRadius: BorderRadius.all(Radius.elliptical(10.0, 4.0)),
           ),
         ),
-        reasonFor(
-          decoration: const BoxDecoration(
-            border: BorderDirectional(
-              top: BorderSide(width: 2.0),
-              bottom: BorderSide(width: 2.0),
-              start: BorderSide(width: 2.0),
-              end: BorderSide(width: 2.0),
-            ),
-          ),
-        ),
+        reasonFor(decoration: const BoxDecoration(border: _OddBorder())),
       };
+      // Five entries were added for #60 and one of them — the directional
+      // border — was withdrawn by #70, so the fifth member here is the
+      // BoxBorder subclass that replaced it.
       expect(reasons, hasLength(5));
       expect(reasons, everyElement(isNotNull));
     });
@@ -749,7 +760,7 @@ void main() {
     });
   });
 
-  group('the search field, which has three questions of its own', () {
+  group('the search field, which has eight questions of its own', () {
     // `NativeCupertinoTextField.searchFallbackReason`. Until #61 this was a
     // map literal inlined in `CupertinoSearchTextField._buildNative`, fed
     // straight to `shouldRenderNatively` and never named — so nothing in the
@@ -764,7 +775,7 @@ void main() {
       // draw each of them twice.
       const CupertinoSearchTextField plain = CupertinoSearchTextField();
       expect(
-        NativeCupertinoTextField.searchFallbackReason(
+        searchReasonFor(
           onSuffixTap: null,
           prefixIcon: plain.prefixIcon,
           suffixIcon: plain.suffixIcon,
@@ -775,12 +786,12 @@ void main() {
 
     test('either icon replaced is a reason, and not the same reason', () {
       const CupertinoSearchTextField plain = CupertinoSearchTextField();
-      final String? prefix = NativeCupertinoTextField.searchFallbackReason(
+      final String? prefix = searchReasonFor(
         onSuffixTap: null,
         prefixIcon: const Icon(CupertinoIcons.person),
         suffixIcon: plain.suffixIcon,
       );
-      final String? suffix = NativeCupertinoTextField.searchFallbackReason(
+      final String? suffix = searchReasonFor(
         onSuffixTap: null,
         prefixIcon: plain.prefixIcon,
         suffixIcon: const Icon(CupertinoIcons.clear_thick),
@@ -791,7 +802,7 @@ void main() {
       // And both at once, in map order, which is the order the constructor
       // declares them in.
       expect(
-        NativeCupertinoTextField.searchFallbackReason(
+        searchReasonFor(
           onSuffixTap: null,
           prefixIcon: const Icon(CupertinoIcons.person),
           suffixIcon: const Icon(CupertinoIcons.clear_thick),
@@ -816,7 +827,7 @@ void main() {
         const Icon(CupertinoIcons.search, semanticLabel: 'find'),
       ]) {
         expect(
-          NativeCupertinoTextField.searchFallbackReason(
+          searchReasonFor(
             onSuffixTap: null,
             prefixIcon: dressed,
             suffixIcon: plain.suffixIcon,
@@ -827,7 +838,7 @@ void main() {
       }
       // And a prefixIcon that is not an Icon at all. The slot is typed Widget.
       expect(
-        NativeCupertinoTextField.searchFallbackReason(
+        searchReasonFor(
           onSuffixTap: null,
           prefixIcon: const Text('@'),
           suffixIcon: plain.suffixIcon,
@@ -872,7 +883,7 @@ void main() {
       // into the same constant the default is, which is the whole point.
       final IconData glyph = <IconData>[CupertinoIcons.search].first;
       expect(
-        NativeCupertinoTextField.searchFallbackReason(
+        searchReasonFor(
           onSuffixTap: null,
           prefixIcon: Icon(glyph),
           suffixIcon: plain.suffixIcon,
@@ -881,10 +892,100 @@ void main() {
       );
     });
 
+    test('the box is the system\'s, so all three ways to name one are refused', () {
+      // #70. Before this, `backgroundColor`, `borderRadius` and `decoration`
+      // were not parameters of this function at all: a search field given any
+      // of them rendered natively and the native field drew its own box, so
+      // the colour was gone with nothing on the screen or in the logs saying
+      // so. The decisive fact is in the platform views -- both of them return
+      // before reading any of the decoration when the field is a search field:
+      //
+      //  * `ios/Classes/Views/NativeTextFieldView.swift`:
+      //    `if field is UISearchTextField { field.borderStyle = .roundedRect;
+      //    return }`
+      //  * `macos/Classes/Views/NativeTextFieldView.swift` turns the bezel on
+      //    and returns.
+      //
+      // So there is no version of this where the native field honours them.
+      // Refusing costs a search field with a background colour its native
+      // form, which is a real cost for a very ordinary argument -- and the
+      // alternative is the colour being dropped, which is the thing this
+      // package exists not to do.
+      final String? background = searchReasonFor(backgroundColor: const Color(0xFFEEEEEE));
+      final String? radius = searchReasonFor(borderRadius: BorderRadius.circular(4.0));
+      final String? decoration = searchReasonFor(
+        decoration: const BoxDecoration(color: Color(0xFFEEEEEE)),
+      );
+      expect(background, isNotNull);
+      expect(radius, isNotNull);
+      expect(decoration, isNotNull);
+      // Three separate reasons and not one shared wording, because the caller
+      // is told which of their arguments is the one that cost them the native
+      // control, and the three are set by three different arguments.
+      expect(<String?>{background, radius, decoration}, hasLength(3));
+      // `decoration` excludes each of the other two by the widget's own
+      // asserts, but `backgroundColor` and `borderRadius` may be named
+      // together -- so two of these can fire at once, and both are reported.
+      expect(
+        searchReasonFor(
+          backgroundColor: const Color(0xFFEEEEEE),
+          borderRadius: BorderRadius.circular(4.0),
+        ),
+        '$background, $radius',
+      );
+    });
+
+    test('the default box is expressible, which is what makes the rest a '
+        'refusal and not a ban', () {
+      // The other direction, and the one that matters more: an ordinary search
+      // field -- the overwhelming majority of them -- must still reach the
+      // native control. All three of these are null on a default-constructed
+      // widget, and a reason written backwards would send every search field
+      // in every app to the Flutter painter while every test above stayed
+      // green.
+      const CupertinoSearchTextField plain = CupertinoSearchTextField();
+      expect(plain.backgroundColor, isNull);
+      expect(plain.borderRadius, isNull);
+      expect(plain.decoration, isNull);
+      expect(searchReasonFor(), isNull);
+    });
+
+    test('the glyph colour and size the caller names are the system\'s to '
+        'pick', () {
+      // #70's other half, and it fails one step earlier than the three box
+      // properties above. Those cross the wire to an `applyDecoration` that
+      // returns before reading them; these two are not on the wire at all.
+      // They reach the two icons through an IconTheme the *painted* path
+      // installs (`search_field.dart:678`, `:689`), and the native path hands
+      // down no leftView/rightView to theme -- UISearchTextField and
+      // NSSearchField draw their magnifier and clear button in their own
+      // colour and at their own size. So the values never left Dart.
+      //
+      // The test above ('the same glyph dressed differently') already refuses
+      // a caller who dresses the Icon itself; these two arguments are the same
+      // request made at the widget level, and went equally unanswered.
+      expect(searchReasonFor(itemColor: const Color(0xFFFF0000)), isNotNull);
+      expect(searchReasonFor(itemSize: 40.0), isNotNull);
+      // Compared against the constructor's own defaults and not against null,
+      // because neither argument is nullable: there is no "the caller named
+      // nothing" value to test for. Read off the widget rather than restated,
+      // so a change to either default reaches this test.
+      const CupertinoSearchTextField plain = CupertinoSearchTextField();
+      expect(searchReasonFor(itemColor: plain.itemColor), isNull);
+      expect(searchReasonFor(itemSize: plain.itemSize), isNull);
+      // And the defaults are what this function was written against. If one of
+      // these changes, the comparison in `searchFallbackReason` is comparing
+      // against a value the widget no longer has, and every plain search field
+      // becomes a refusal -- so the two literals live here, asserted, rather
+      // than only in the function.
+      expect(plain.itemColor, CupertinoColors.secondaryLabel);
+      expect(plain.itemSize, 20.0);
+    });
+
     test('a replaced clear-button behaviour is a reason, as it already was', () {
       const CupertinoSearchTextField plain = CupertinoSearchTextField();
       expect(
-        NativeCupertinoTextField.searchFallbackReason(
+        searchReasonFor(
           onSuffixTap: () {},
           prefixIcon: plain.prefixIcon,
           suffixIcon: plain.suffixIcon,
@@ -902,12 +1003,22 @@ void main() {
       // their defaults, so it was answering about a field nobody configured.
       // The three are not parameters here any more, which this call is what
       // compile-checks, and the wording that survived is the explaining one.
+      //
+      // This is also the one call in the file that names the real function and
+      // every one of its arguments, rather than going through
+      // `searchReasonFor`. The helper's own defaults would hide a parameter
+      // being added or renamed; this call will not compile when one is.
       expect(reasonFor(restorationId: 'the-field'), contains('EditableText'));
       expect(
         NativeCupertinoTextField.searchFallbackReason(
           onSuffixTap: null,
           prefixIcon: const Icon(CupertinoIcons.search),
           suffixIcon: const Icon(CupertinoIcons.xmark_circle_fill),
+          backgroundColor: null,
+          borderRadius: null,
+          decoration: null,
+          itemColor: CupertinoColors.secondaryLabel,
+          itemSize: 20.0,
         ),
         isNull,
       );
@@ -1002,4 +1113,138 @@ void main() {
       expect((field.encode() as List<Object?>)[4], 5);
     });
   });
+
+  group('a directional border, which upstream threw on', () {
+    // #70. Upstream's own build method read the border as
+    // `widget.decoration?.border as Border?`, and `BoxDecoration.border` is a
+    // `BoxBorder` — so a `BorderDirectional` was a legal value that crashed
+    // the widget, before any native code was reached. Our fork moves the cast.
+    //
+    // These are widget tests rather than `fallbackReason` calls because the
+    // bug was in the painted path: the point is that the tree pumps at all.
+
+    testWidgets('a uniform one renders instead of throwing', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const CupertinoApp(
+          home: Center(
+            child: CupertinoTextField(
+              decoration: BoxDecoration(
+                border: BorderDirectional(
+                  top: BorderSide(color: Color(0xFF000000)),
+                  start: BorderSide(color: Color(0xFF000000)),
+                  end: BorderSide(color: Color(0xFF000000)),
+                  bottom: BorderSide(color: Color(0xFF000000)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CupertinoTextField), findsOneWidget);
+    });
+
+    testWidgets('and so does a non-uniform one', (WidgetTester tester) async {
+      // The cast threw for every BorderDirectional, uniform or not, so the
+      // non-uniform case is a crash fixed as well — it merely keeps the
+      // painter afterwards rather than rendering natively.
+      await tester.pumpWidget(
+        const CupertinoApp(
+          home: Center(
+            child: CupertinoTextField(
+              decoration: BoxDecoration(
+                border: BorderDirectional(
+                  start: BorderSide(color: Color(0xFFFF0000), width: 4.0),
+                  bottom: BorderSide(color: Color(0xFF00FF00)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a search field, which reaches the same line', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const CupertinoApp(
+          home: Center(
+            child: CupertinoSearchTextField(
+              decoration: BoxDecoration(
+                border: BorderDirectional(bottom: BorderSide(color: Color(0xFF000000))),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    test('a uniform one is expressible, and a non-uniform one is not', () {
+      // The reason that used to refuse every directional border is gone: the
+      // call sites read `top` from a uniform one of either class, so there is
+      // nothing left to drop. What remains refused is the border whose sides
+      // differ, which one wire borderColor cannot carry — and that entry is
+      // the same one a non-uniform `Border` trips.
+      const BorderSide side = BorderSide(color: Color(0xFF000000));
+      expect(
+        reasonFor(
+          multiline: false,
+          decoration: const BoxDecoration(
+            border: BorderDirectional(top: side, start: side, end: side, bottom: side),
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        reasonFor(
+          multiline: false,
+          decoration: const BoxDecoration(
+            border: BorderDirectional(start: side),
+          ),
+        ),
+        contains('non-uniform'),
+      );
+    });
+
+    test('a BoxBorder that is neither class is still refused', () {
+      // Nothing in Flutter is a third one, so this is about a caller's own
+      // subclass: the call sites read `top` off the two they know, and there
+      // is no general way to take a BoxBorder apart.
+      expect(
+        reasonFor(multiline: false, decoration: const BoxDecoration(border: _OddBorder())),
+        contains('neither a Border nor a BorderDirectional'),
+      );
+    });
+  });
+}
+
+/// A `BoxBorder` that is neither [Border] nor [BorderDirectional], which is
+/// the one border shape the native path still cannot read.
+class _OddBorder extends BoxBorder {
+  const _OddBorder();
+
+  @override
+  BorderSide get bottom => BorderSide.none;
+
+  @override
+  BorderSide get top => BorderSide.none;
+
+  @override
+  bool get isUniform => true;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    TextDirection? textDirection,
+    BoxShape shape = BoxShape.rectangle,
+    BorderRadius? borderRadius,
+  }) {}
+
+  @override
+  ShapeBorder scale(double t) => this;
 }

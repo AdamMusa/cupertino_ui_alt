@@ -19,6 +19,11 @@ import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_measured_view.dart';
 import '../native_view.dart';
+// For CupertinoSearchTextField's own default itemColor, which
+// searchFallbackReason compares against. The fork's CupertinoColors is the one
+// the widget's default is written in, so this is the class the comparison has
+// to use -- package:flutter's own would never compare equal to it.
+import '../../colors.dart';
 // For the two glyphs CupertinoSearchTextField defaults its icons to, which
 // searchFallbackReason compares against.
 import '../../icons.dart';
@@ -375,16 +380,18 @@ class NativeCupertinoTextField extends StatefulWidget {
           decoration?.shape == BoxShape.circle,
       'decoration has a non-uniform border': decoration?.border != null &&
           !decoration!.border!.isUniform,
-      // Refused rather than resolved, even when it is uniform. Upstream's own
-      // build method reads the border as `widget.decoration?.border as
-      // Border?` before anything here is reached, and a BorderDirectional
-      // throws there — measured: `type 'BorderDirectional' is not a subtype of
-      // type 'Border?' in type cast`. So there is no painted rendering of one
-      // for a native rendering to match, and the honest answer is that this
-      // path does not carry a border it cannot read.
-      'decoration has a border that is not a Border; nothing on this path '
-          'resolves a BorderDirectional':
-          decoration?.border != null && decoration!.border is! Border,
+      // Not refused for being directional any more. That entry existed
+      // because upstream's own build method read the border as
+      // `widget.decoration?.border as Border?` and threw on a
+      // `BorderDirectional` — so there was no painted rendering of one for a
+      // native rendering to match. #70 fixed the cast, both classes render,
+      // and the call sites read a uniform one of either. What is left is a
+      // third-party `BoxBorder` subclass, which nothing here can take apart.
+      'decoration has a border that is neither a Border nor a '
+              'BorderDirectional':
+          decoration?.border != null &&
+          decoration!.border is! Border &&
+          decoration.border is! BorderDirectional,
       // The radius, by contrast, *is* resolved by the call sites, so only the
       // part the one wire radius cannot carry is refused — and the two halves
       // of "uniform" are two entries, so the reason says which one failed.
@@ -430,25 +437,54 @@ class NativeCupertinoTextField extends StatefulWidget {
   /// null if it can.
   ///
   /// [CupertinoSearchTextField] reaches this same backend through a door of
-  /// its own, with three properties [CupertinoTextField] does not have — and
-  /// so with three questions [fallbackReason] cannot be asked. It answers
-  /// these first and then delegates the rest.
+  /// its own, with properties [CupertinoTextField] does not have — and so with
+  /// questions [fallbackReason] cannot be asked. It answers these first and
+  /// then delegates the rest.
   ///
-  /// All three are about the two things `UISearchTextField` and `NSSearchField`
-  /// bring with them: the magnifier on the left and the clear button on the
-  /// right. The system draws both, in its own colour at its own size, which is
-  /// why the search field's native path hands down no `leftView` or
-  /// `rightView` of its own — doing that would draw each of them twice. The
-  /// consequence is that a caller who replaced either one, in appearance or in
-  /// behaviour, asked for something no system search field can be told.
+  /// Every one of them comes back to the same fact: a system search field
+  /// brings its own box, its own magnifier on the left and its own clear
+  /// button on the right, and draws all three in its own colour at its own
+  /// size. That is why the search field's native path hands down no `leftView`
+  /// or `rightView` — doing that would draw each glyph twice — and the
+  /// consequence is that a caller who replaced either icon, in appearance or
+  /// in behaviour, asked for something no system search field can be told.
   ///
   /// The two icons are still built on the native path: they are what the box
   /// is measured from, so a native search field is exactly as tall as the
   /// painted one would have been.
+  ///
+  /// The box is the same story, measured in the Swift rather than assumed.
+  /// Both platform views **return before reading any of the decoration** when
+  /// the field is a search field:
+  ///
+  ///  * `ios/Classes/Views/NativeTextFieldView.swift` sets `borderStyle =
+  ///    .roundedRect` and returns;
+  ///  * `macos/Classes/Views/NativeTextFieldView.swift` turns the bezel on and
+  ///    returns.
+  ///
+  /// So `backgroundColor`, `borderRadius` and a `decoration` crossed the wire
+  /// to code that reads none of them — and they got past [fallbackReason],
+  /// which is where this was first looked for, because a plain fill, a uniform
+  /// border and a uniform radius really are expressible *for a text field*.
+  ///
+  /// `itemColor` and `itemSize` fail one step earlier: they are not on the
+  /// wire at all. They reach the two icons through an `IconTheme` the painted
+  /// path installs, and the native path has no icons of its own to theme, so
+  /// the values never left Dart.
+  ///
+  /// All five are refused here instead. That costs a search field with a
+  /// background colour its native form, which is a real cost for a very
+  /// ordinary argument — but the alternative is the colour being dropped,
+  /// which is the thing this package exists not to do. See #70.
   static String? searchFallbackReason({
     required Object? onSuffixTap,
     required Widget prefixIcon,
     required Widget suffixIcon,
+    required Color? backgroundColor,
+    required Object? borderRadius,
+    required Object? decoration,
+    required Color itemColor,
+    required double itemSize,
   }) {
     return CupertinoNativeBackend.describeFallback(<String, bool>{
       // UISearchTextField's clear button clears the field, which is exactly
@@ -460,6 +496,21 @@ class NativeCupertinoTextField extends StatefulWidget {
       'suffixIcon is not the search field\'s own clear button; the system field '
           'draws that glyph itself':
           !isSystemSearchIcon(suffixIcon, CupertinoIcons.xmark_circle_fill),
+      // The three ways to name a box of your own. decoration excludes each of
+      // the other two by the widget's own asserts, but backgroundColor and
+      // borderRadius may be named together, so two of these can fire at once.
+      'backgroundColor is set; the box is the system search field\'s own':
+          backgroundColor != null,
+      'borderRadius is set; the box is the system search field\'s own':
+          borderRadius != null,
+      'decoration is set; the box is the system search field\'s own':
+          decoration != null,
+      // Compared against the constructor's own defaults rather than against
+      // null, because both arguments are non-nullable and always have a value.
+      'itemColor is not the default; the system draws its glyphs in its own '
+          'colour': itemColor != CupertinoColors.secondaryLabel,
+      'itemSize is not the default; the system draws its glyphs at its own '
+          'size': itemSize != 20.0,
     });
   }
 

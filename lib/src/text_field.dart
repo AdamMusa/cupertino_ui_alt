@@ -1592,8 +1592,13 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
       return null;
     }
 
+    // A uniform `BorderDirectional` is read too, now that one renders rather
+    // than throwing. `isUniform` means all four sides equal, so any side is
+    // the border and `top` is the one both classes have; `fallbackReason` has
+    // already refused every border that is not uniform.
     final BorderSide? side = switch (decoration?.border) {
       final Border border => border.top,
+      final BorderDirectional border when border.isUniform => border.top,
       _ => null,
     };
     // Resolved rather than matched on. `BoxDecoration.borderRadius` is a
@@ -1842,22 +1847,43 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
     );
 
     final BoxBorder? border = widget.decoration?.border;
-    var resolvedBorder = border as Border?;
-    if (border is Border) {
+    // cupertino_ui_alt: upstream writes `var resolvedBorder = border as
+    // Border?` here, which throws for a `BorderDirectional` -- a legal thing
+    // for `BoxDecoration.border` to hold, and one the `is Border` test on the
+    // very next line shows the author knew was not guaranteed. The cast is
+    // simply in the wrong place. See #70, and note that this is a deliberate
+    // divergence from upstream rather than drift: `tool/api_parity.dart`
+    // compares declarations and would not catch it either way.
+    //
+    // Keeping the value rather than nulling it is the other half of the fix. A
+    // directional border is passed through, and its sides are resolved the
+    // same way a `Border`'s are, so a dynamic colour in one is honoured too.
+    BoxBorder? resolvedBorder = border;
+    if (border != null) {
       BorderSide resolveBorderSide(BorderSide side) {
         return side == BorderSide.none
             ? side
             : side.copyWith(color: CupertinoDynamicColor.resolve(side.color, context));
       }
 
-      resolvedBorder = border.runtimeType != Border
-          ? border
-          : Border(
-              top: resolveBorderSide(border.top),
-              left: resolveBorderSide(border.left),
-              bottom: resolveBorderSide(border.bottom),
-              right: resolveBorderSide(border.right),
-            );
+      // The runtimeType tests are upstream's, and they are there so a
+      // subclass of either is left exactly as it was handed over.
+      resolvedBorder = switch (border) {
+        Border() when border.runtimeType == Border => Border(
+          top: resolveBorderSide(border.top),
+          left: resolveBorderSide(border.left),
+          bottom: resolveBorderSide(border.bottom),
+          right: resolveBorderSide(border.right),
+        ),
+        BorderDirectional() when border.runtimeType == BorderDirectional =>
+          BorderDirectional(
+            top: resolveBorderSide(border.top),
+            start: resolveBorderSide(border.start),
+            end: resolveBorderSide(border.end),
+            bottom: resolveBorderSide(border.bottom),
+          ),
+        _ => border,
+      };
     }
 
     // Use the default disabled color only if the box decoration was not set.
