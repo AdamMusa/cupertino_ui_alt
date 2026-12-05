@@ -12,6 +12,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../colors.dart';
 import '../generated/cupertino_native.g.dart';
 // The schema's own NativeTabBarItem carries the same name as the widget-facing
 // one declared below, so the wire form is reached through a prefix.
@@ -19,7 +20,41 @@ import '../generated/cupertino_native.g.dart' as wire;
 import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
+import '../native_system.dart';
 import '../native_view.dart';
+
+/// Upstream's default for [CupertinoTabBar.height].
+///
+/// Here, rather than in `bottom_tab_bar.dart` where upstream keeps it, because
+/// two files have to compare a caller's `height` against it: the bar, which
+/// decides what box to hand a real `UITabBar`, and [CupertinoTabScaffold],
+/// which insets its content by the same amount. `bottom_tab_bar.dart` keeps a
+/// private alias of this, so upstream's constructor default still reads
+/// `_kTabBarHeight` and the API surface is unchanged.
+///
+/// This is the height of the *painted* bar, and still the right answer
+/// wherever there is no `UITabBar` to embed. What a real one wants is measured;
+/// see [NativeCupertinoTabBar.boxHeight].
+const double kUpstreamTabBarHeight = 50.0;
+
+/// The colour of [kUpstreamTabBarBorder]'s hairline.
+const Color _kUpstreamTabBarBorderColor = CupertinoDynamicColor.withBrightness(
+  color: Color(0x4D000000),
+  darkColor: Color(0x29000000),
+);
+
+/// Upstream's default for [CupertinoTabBar.border].
+///
+/// Here for the same reason as [kUpstreamTabBarHeight], and compared against
+/// for a different one: `UITabBar` draws its own hairline and offers no way to
+/// replace it, so a caller who asked for a particular border keeps the painted
+/// bar. See [NativeCupertinoTabBar.fallbackReason].
+const Border kUpstreamTabBarBorder = Border(
+  top: BorderSide(
+    color: _kUpstreamTabBarBorderColor,
+    width: 0.0, // 0.0 means one physical pixel
+  ),
+);
 
 /// One tab, reduced to what a `UITabBarItem` holds.
 @immutable
@@ -206,11 +241,16 @@ class NativeCupertinoTabBar extends StatefulWidget {
   /// by nothing, so a custom border passed with `borderIsDefault: true` came
   /// back expressible and the border was then lost (#64). It is gone rather
   /// than made the decision, which is the other way round from
-  /// [NativeCupertinoDatePicker.datePickerFallbackReason]'s `mode`: the value
-  /// [borderIsDefault] compares against is `_kDefaultTabBarBorder`, private to
-  /// `bottom_tab_bar.dart`, and a copy of it here would be a second constant
-  /// to keep in step with upstream's default. So the flag stays, and it is now
-  /// the only thing the caller passes about the border.
+  /// [NativeCupertinoDatePicker.datePickerFallbackReason]'s `mode`.
+  ///
+  /// The original reason was that the value [borderIsDefault] compares against
+  /// was private to `bottom_tab_bar.dart`, so a copy here would have been a
+  /// second constant to keep in step with upstream's. That is no longer so --
+  /// #82 moved it here as [kUpstreamTabBarBorder], because
+  /// [CupertinoTabScaffold] needs the same comparison and could not reach a
+  /// private one. The flag stays anyway: a caller who has the border in hand
+  /// has already made the comparison, and a second parameter that only
+  /// sometimes agrees with the first is the shape #64 was.
   ///
   /// The border reason below is a fixed sentence that names nothing from the
   /// caller's tree, where [NativeCupertinoSegmentedControl.fallbackReason]
@@ -227,6 +267,73 @@ class NativeCupertinoTabBar extends StatefulWidget {
       // it, so a caller who asked for a particular border gets the painter.
       'border is not the default': !borderIsDefault,
     });
+  }
+
+  /// The box a [CupertinoTabBar] with these properties should occupy, the
+  /// bottom safe-area inset included.
+  ///
+  /// Upstream's answer is `height + bottomInset`, and that is still the answer
+  /// for the painted bar and on every platform with no `UITabBar`. It is the
+  /// wrong box to hand a real one: measured, a `UITabBarController` on iPhone
+  /// from iOS 26 will not take an inset below 34 (so a bar anywhere the inset
+  /// is 0 wants 83 where this gives 50), and iPad ignores the inset entirely
+  /// at a base of 64 (so an iPad at the screen edge wants 64 where this gives
+  /// 70 to 75). That was #82.
+  ///
+  /// Asked from two places, which is the whole reason it is a function here
+  /// rather than a method on [CupertinoTabBar]: the bar sizes itself with it,
+  /// and [CupertinoTabScaffold] insets its content by it. Those two have to
+  /// agree or the content stops at the wrong line, and upstream keeps them in
+  /// step by having both read `preferredSize`. `preferredSize` cannot answer
+  /// this — it takes no [BuildContext], so it can see neither the inset nor
+  /// whether there is a native bar at all — so both callers come here instead.
+  ///
+  /// ## Why it takes the values and not the answers
+  ///
+  /// [height] and [border] are passed as they were given, and the two
+  /// "did the caller choose this?" comparisons are made here, against
+  /// [kUpstreamTabBarHeight] and [kUpstreamTabBarBorder]. [fallbackReason]
+  /// takes `borderIsDefault` as a flag instead, for a reason that was real
+  /// when it was written and no longer is: the constant was private to
+  /// `bottom_tab_bar.dart` then. Two callers now have to agree about this, and
+  /// a comparison each of them makes separately is a comparison they can make
+  /// differently — which is the shape #64 was.
+  ///
+  /// ## What the height comparison is for
+  ///
+  /// [CupertinoTabBar.height] is upstream's API and a caller who sets it means
+  /// it, so a chosen height is honoured and only the default is replaced.
+  ///
+  /// It is the same slightly dishonest trick as the border's, with the same
+  /// hole: a caller who passes exactly 50.0 on purpose is overridden, and
+  /// cannot say "50, really". The alternative was making `height` nullable,
+  /// which is an API divergence from a package whose whole point is not to
+  /// have one.
+  static double boxHeight({
+    required BuildContext context,
+    required List<BottomNavigationBarItem> items,
+    required Border? border,
+    required double height,
+    required double bottomInset,
+  }) {
+    final double painted = height + bottomInset;
+    if (height != kUpstreamTabBarHeight) {
+      return painted;
+    }
+    // The same question `CupertinoTabBar.build` asks before it renders a
+    // native bar, asked again rather than threaded through, so there is no way
+    // for the two to answer differently. `shouldRenderNatively` is pure.
+    if (!CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.tabBar,
+      fallback: fallbackReason(
+        items: items,
+        borderIsDefault: border == kUpstreamTabBarBorder,
+      ),
+    )) {
+      return painted;
+    }
+    return CupertinoNativeSystem.tabBarHeight(bottomInset: bottomInset) ?? painted;
   }
 
   @override

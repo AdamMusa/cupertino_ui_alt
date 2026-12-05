@@ -171,6 +171,117 @@ public func cupertinoUiAltSystemBarHeight(_ bar: Int32) -> Double {
   }
 }
 
+/// Measured tab-bar boxes, keyed by the bottom safe-area inset they were
+/// measured for and by the Dynamic Type size they were measured at.
+///
+/// Cached for the same reason the bar heights above are, and keyed the same
+/// way. A tab bar was not measured to track Dynamic Type either, but this
+/// measurement is far more expensive than an `intrinsicContentSize` read --
+/// 2 to 12 ms, measured on iPhone and iPad -- so it matters more here that a
+/// repeat call is free.
+private var measuredTabBarBoxes: [Double: [UIContentSizeCategory: Double]] = [:]
+
+/// The box a real `UITabBar` occupies when it sits in a bottom safe-area inset
+/// of `bottomInset`, in points.
+///
+/// ## Why this is not `cupertino_ui_alt_system_bar_height(1)`
+///
+/// Because a detached bar cannot answer it. What a `UITabBarController` does
+/// with the inset is neither a constant nor a rule this package may hardcode;
+/// measured across iOS 18.0 and 27.0 on both idioms, with the wanted inset
+/// supplied through `additionalSafeAreaInsets`:
+///
+/// | runtime, idiom | inset 0 | 20 | 25 | 34 | 44 |
+/// |---|---|---|---|---|---|
+/// | 18.0 iPhone | 49 | 69 | 74 | 83 | 93 |
+/// | 18.0 iPad   | 50 | 50 | 50 | 50 | 50 |
+/// | 27.0 iPhone | 83 | 83 | 83 | 83 | 93 |
+/// | 27.0 iPad   | 64 | 64 | 64 | 64 | 64 |
+///
+/// Three different rules, then: iPhone through iOS 18 adds the inset to a base
+/// of 49; iPhone from iOS 26 adds it to the same 49 but with a floor of 34 on
+/// the inset, which is where the familiar flat 83 comes from and why 44 still
+/// moves it to 93; and iPad ignores the inset entirely, at 50 and then 64.
+/// Each of those was checked against a real `UITabBarController` at the screen
+/// edge on the same device, and all twelve agreed.
+///
+/// ## Why it needs a window
+///
+/// `additionalSafeAreaInsets` has **no effect** on a view controller whose view
+/// is not in a window: measured, a detached controller reports its base height
+/// for every inset, which is the trap this whole function exists to avoid. The
+/// same is true of a real `UIWindow` left with `isHidden = true` -- it reports
+/// the base, silently -- and a zero-sized window gets iPad wrong. So the
+/// measurement borrows the app's own key window, which is laid out and has the
+/// right traits, and takes nothing of its own.
+///
+/// The host view is inset from the window's bottom by more than the window's
+/// own safe-area inset, so the controller inherits none of it and
+/// `additionalSafeAreaInsets` is the whole of the bar's safe area. That gap is
+/// the one parameter that matters: measured, a gap smaller than the window's
+/// inset leaves part of it inherited and the two add up (34 wanted, 68 given,
+/// 117 points of bar). The host's height does not matter -- 60 points and 500
+/// agree -- and neither does the item count, their titles, or the width.
+@_cdecl("cupertino_ui_alt_tab_bar_height")
+public func cupertinoUiAltTabBarHeight(_ bottomInset: Double) -> Double {
+  onMainThread(default: 0) {
+    guard bottomInset >= 0, bottomInset.isFinite else { return 0 }
+
+    let category = UITraitCollection.current.preferredContentSizeCategory
+    if let cached = measuredTabBarBoxes[bottomInset]?[category] {
+      return cached
+    }
+
+    let keyWindow = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .compactMap { $0.keyWindow }
+      .first
+    // No window yet: answer nothing rather than a detached read, which is
+    // wrong by up to 34 points and would then be cached.
+    guard let window = keyWindow, window.bounds.height > 0 else { return 0 }
+
+    // Clear of the window's own safe area, so the only inset in play is the
+    // one being asked about.
+    let gap = window.safeAreaInsets.bottom + 8.0
+    let host = UIView(
+      frame: CGRect(
+        x: 0, y: 0,
+        width: window.bounds.width,
+        height: max(0, window.bounds.height - gap)))
+    // Never drawn and never hit: alpha 0 rather than `isHidden`, which stops
+    // the safe area propagating and so stops the measurement working.
+    host.alpha = 0
+    host.isUserInteractionEnabled = false
+    host.isAccessibilityElement = false
+    host.accessibilityElementsHidden = true
+    window.addSubview(host)
+
+    // Never parented to a view controller: measured to give the same answer as
+    // a properly parented child, and this way the host app's own controller
+    // hierarchy is not touched at all.
+    let controller = UITabBarController()
+    let tab = UIViewController()
+    tab.tabBarItem = UITabBarItem(
+      title: "A", image: UIImage(systemName: "circle"), tag: 0)
+    controller.viewControllers = [tab]
+    controller.additionalSafeAreaInsets = UIEdgeInsets(
+      top: 0, left: 0, bottom: CGFloat(bottomInset), right: 0)
+    controller.view.frame = host.bounds
+    host.addSubview(controller.view)
+
+    window.layoutIfNeeded()
+    host.layoutIfNeeded()
+    controller.view.layoutIfNeeded()
+
+    let height = Double(controller.tabBar.frame.height)
+    host.removeFromSuperview()
+
+    guard height > 0 else { return 0 }
+    measuredTabBarBoxes[bottomInset, default: [:]][category] = height
+    return height
+  }
+}
+
 @_cdecl("cupertino_ui_alt_trigger_haptic")
 public func cupertinoUiAltTriggerHaptic(_ style: Int32) {
   // Generators must be created and fired on the main thread, and holding one

@@ -21,24 +21,31 @@ import 'native/native_control.dart';
 import 'theme.dart';
 
 // Standard iOS 10 tab bar height.
-const double _kTabBarHeight = 50.0;
+//
+// cupertino_ui_alt: upstream declares 50.0 here. The value now lives in
+// native/backends/native_tab_bar.dart, because CupertinoTabScaffold has to
+// compare a caller's `height` against it too and could not reach a constant
+// private to this file. Aliased rather than moved outright so that upstream's
+// constructor default still reads `_kTabBarHeight` and the public API surface
+// is unchanged.
+//
+// It is still the height of the painted bar, and still the right answer
+// wherever there is no UITabBar to embed. What a real one wants is measured at
+// runtime, because it depends on the iOS version, the device idiom and the
+// bottom safe-area inset in ways no constant can carry. See
+// NativeCupertinoTabBar.boxHeight and #82.
+const double _kTabBarHeight = kUpstreamTabBarHeight;
 
-const Color _kDefaultTabBarBorderColor = CupertinoDynamicColor.withBrightness(
-  color: Color(0x4D000000),
-  darkColor: Color(0x29000000),
-);
 const Color _kDefaultTabBarInactiveColor = CupertinoColors.inactiveGray;
 
 // cupertino_ui_alt: hoisted out of the constructor's default so the native
 // path can tell whether the caller replaced it. UITabBar draws its own
 // hairline and offers no way to change it, so a caller who asked for a
 // particular border keeps the Flutter-painted bar.
-const Border _kDefaultTabBarBorder = Border(
-  top: BorderSide(
-    color: _kDefaultTabBarBorderColor,
-    width: 0.0, // 0.0 means one physical pixel
-  ),
-);
+//
+// The Border itself, and the colour it used to be built from here, moved
+// alongside _kTabBarHeight and for the same reason.
+const Border _kDefaultTabBarBorder = kUpstreamTabBarBorder;
 
 /// An iOS-styled bottom navigation tab bar.
 ///
@@ -203,7 +210,16 @@ class CupertinoTabBar extends StatelessWidget implements PreferredSizeWidget {
         items: NativeCupertinoTabBar.describe(items)!,
         currentIndex: currentIndex,
         onTap: onTap,
-        height: height + bottomPadding,
+        // Not `height + bottomPadding`: that is the painted bar's box, and a
+        // real UITabBar wants a different one. CupertinoTabScaffold asks the
+        // same function so its content stops at the same line.
+        height: NativeCupertinoTabBar.boxHeight(
+          context: context,
+          items: items,
+          border: border,
+          height: height,
+          bottomInset: bottomPadding,
+        ),
         iconSize: iconSize,
         activeColor: CupertinoDynamicColor.resolve(
           activeColor ?? CupertinoTheme.of(context).primaryColor,
