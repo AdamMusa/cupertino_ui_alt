@@ -31,19 +31,23 @@
 //  * 'a looping delegate is refused even though its rows can be listed';
 //  * 'the usual way to write the icon-and-label row is the refused way'.
 //
-// One test pins a property that really is dropped rather than refused: 'a
-// destructive cancel button is drawn as the cancel button'. UIAlertAction has
-// three styles and the caller asked for two of them, so the red is lost while
-// upstream's painted sheet shows it. That is the only accept-set hole these
-// tests found, and it is pinned as what the code does rather than as what the
-// package's "nothing is silently dropped" rule would predict.
+// Three tests pinned accept-set holes this file found, and tranche 9 closed
+// all three; each now asserts the refusal and says what it used to assert.
+// 'a destructive cancel button refuses the whole sheet' (#65) was the one
+// place a describer dropped a property instead of refusing the control: the
+// caller asked for two of UIAlertAction's three styles at once and the red
+// was lost. 'a box outside the icon and the label is an inset, and refuses
+// the row' (#67) was a leading SizedBox arriving as the icon-to-title gap.
+// 'an empty wheel is refused rather than described as no rows' (#68) was the
+// one reachable empty child list.
 //
 // The last group, 'where the describers disagree', is not a test of any one
 // function. It pins the differences *between* the backends — which wrappers
 // each reads through, and what each does with an empty child list — because
-// that is where this layer is likeliest to drift. Two of those differences
-// look like oversights rather than decisions and are named as such in the
-// comments there.
+// that is where this layer is likeliest to drift. After #68 the empty-list
+// split is by reachability: the two describers a caller can reach refuse, and
+// the two whose widgets assert a non-empty list keep their empty answers and
+// say in the test why they are unreachable.
 
 import 'package:cupertino_ui_alt/cupertino_ui_alt.dart';
 import 'package:cupertino_ui_alt/src/native/backends/native_alert_dialog.dart';
@@ -66,8 +70,10 @@ const String kShare = 'square.and.arrow.up';
 const Widget kNotNative = Placeholder();
 
 /// A plain const class, used as the control in the one test that turns on
-/// object identity: const instances of this *are* canonicalised, and const
-/// Flutter widgets are not.
+/// object identity: const instances of this canonicalise in every build mode,
+/// where two `const Icon(...)` expressions do not under
+/// `--track-widget-creation`. It is there so that test is about the widget
+/// transformer rather than about `const`.
 class _Canonical {
   const _Canonical(this.value);
 
@@ -478,19 +484,61 @@ void main() {
       );
     });
 
-    test('a box before the icon is still counted as the gap between icon and label', () {
-      // Surprising, and worth knowing: the describer sums every childless
-      // SizedBox in the row rather than only the ones between the two parts,
-      // so a leading inset arrives as the icon-to-title spacing and the native
-      // button draws a gap the caller did not write there. The description is
-      // still of the right icon and the right title; only the 12 is in the
-      // wrong place.
+    test('a box outside the icon and the label is an inset, and refuses the row', () {
+      // #67, and the reverse of what this test used to assert. The describer
+      // used to sum every childless SizedBox in the row wherever it sat, so a
+      // 12-point leading inset arrived as the icon-to-title spacing: the
+      // native button drew a gap the caller never wrote and no inset at all.
+      // An inset is content the system control lays out itself and has nowhere
+      // to put, so the row has no native form and the button keeps the painter.
+      Widget row(List<Widget> children) {
+        return Row(mainAxisSize: MainAxisSize.min, children: children);
+      }
+
       expect(
         NativeCupertinoButton.describe(
-          const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[SizedBox(width: 12), Icon(CupertinoIcons.home), Text('Home')],
-          ),
+          row(const <Widget>[SizedBox(width: 12), Icon(CupertinoIcons.home), Text('Home')]),
+        ),
+        isNull,
+        reason: 'a leading inset',
+      );
+      expect(
+        NativeCupertinoButton.describe(
+          row(const <Widget>[Icon(CupertinoIcons.home), Text('Home'), SizedBox(width: 12)]),
+        ),
+        isNull,
+        reason: 'a trailing inset',
+      );
+      // The case the issue calls out as the worst of the three: 4 before the
+      // icon and 4 between the two used to add up into a single gap of 8, so
+      // both numbers were wrong at once.
+      expect(
+        NativeCupertinoButton.describe(
+          row(const <Widget>[
+            SizedBox(width: 4),
+            Icon(CupertinoIcons.home),
+            SizedBox(width: 4),
+            Text('Home'),
+          ]),
+        ),
+        isNull,
+      );
+      // Decided by position and not by width: a box out here would cost
+      // nothing if it were zero-width, and is refused anyway, because what has
+      // a native form is the shape symbol-gap-title and this is a fourth
+      // child. Refusing costs a rare button its native path; the alternative
+      // moved pixels.
+      expect(
+        NativeCupertinoButton.describe(
+          row(const <Widget>[SizedBox(height: 8), Icon(CupertinoIcons.home), Text('Home')]),
+        ),
+        isNull,
+      );
+      // And the shape the fix is there to protect still describes, with the
+      // gap it asked for and nothing added to it.
+      expect(
+        NativeCupertinoButton.describe(
+          row(const <Widget>[Icon(CupertinoIcons.home), SizedBox(width: 12), Text('Home')]),
         ),
         const NativeButtonLabel.symbolAndTitle(
           symbol: kHouse,
@@ -499,6 +547,8 @@ void main() {
           spacing: 12,
         ),
       );
+      // 'the title may lead the symbol' above covers the other order, where
+      // "between" runs the other way.
     });
 
     test('only a Row describes as both; a Column of the same two does not', () {
@@ -793,26 +843,94 @@ void main() {
       expect(sheet.actions.last.style, CupertinoNativeAlertActionStyle.cancel);
     });
 
-    test('a destructive cancel button is drawn as the cancel button', () {
-      // Two styles asked for and one slot to put them in: cancel wins, and
-      // the red is lost. UIAlertAction.Style is a closed set of three, so the
-      // combination genuinely has no native form — but upstream's painted
-      // sheet *does* draw this button red (CupertinoActionSheetAction resolves
-      // systemRed from isDestructiveAction whether or not it is the cancel
-      // button), so this is the one place a describer in this package drops a
-      // property the caller asked for instead of refusing the whole control.
-      // Pinned as the behaviour that is there, not as the behaviour the
-      // package's own "nothing is silently dropped" rule would predict.
+    test('a destructive cancel button refuses the whole sheet', () {
+      // #65, and the test is the reverse of what it used to assert. Two styles
+      // asked for and one slot to put them in: UIAlertAction.Style is a closed
+      // set of three, so the combination genuinely has no native form, while
+      // upstream's painted sheet *does* draw this button red
+      // (CupertinoActionSheetAction resolves systemRed from isDestructiveAction
+      // whether or not it is the cancel button). Sending style `cancel` threw
+      // the caller's own isDestructiveAction away, which is the one thing this
+      // package promises not to do, so the sheet keeps the painter instead and
+      // the button is red.
+      expect(
+        NativeAlertDescriber.describeActionSheet(
+          CupertinoActionSheet(
+            cancelButton: CupertinoActionSheetAction(
+              onPressed: () {},
+              isDestructiveAction: true,
+              child: const Text('Discard'),
+            ),
+          ),
+        ),
+        isNull,
+      );
+      // One refused action refuses the sheet it is in, not just itself, so the
+      // readable actions beside it do not get presented without it.
+      expect(
+        NativeAlertDescriber.describeActionSheet(
+          CupertinoActionSheet(
+            cancelButton: CupertinoActionSheetAction(
+              onPressed: () {},
+              isDestructiveAction: true,
+              child: const Text('Delete everything'),
+            ),
+            actions: <Widget>[
+              CupertinoActionSheetAction(onPressed: () {}, child: const Text('Camera')),
+            ],
+          ),
+        ),
+        isNull,
+      );
+      // Either action widget can be a sheet's cancel button, so both carry the
+      // combination and both are read for it.
+      expect(
+        NativeAlertDescriber.describeActionSheet(
+          const CupertinoActionSheet(
+            cancelButton: CupertinoDialogAction(isDestructiveAction: true, child: Text('Discard')),
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('only the two together are refused, not either on its own', () {
+      // The refusal above is of the combination and nothing more: a plain
+      // cancel button is style `cancel`, and a destructive action that is not
+      // the cancel button is style `destructive`. Both of those UIAlertAction
+      // can express, so neither falls back.
       final CupertinoNativeAlert? sheet = NativeAlertDescriber.describeActionSheet(
         CupertinoActionSheet(
           cancelButton: CupertinoActionSheetAction(
             onPressed: () {},
-            isDestructiveAction: true,
-            child: const Text('Discard'),
+            child: const Text('Cancel'),
           ),
+          actions: <Widget>[
+            CupertinoActionSheetAction(
+              onPressed: () {},
+              isDestructiveAction: true,
+              child: const Text('Delete'),
+            ),
+          ],
         ),
       );
-      expect(sheet!.actions.single.style, CupertinoNativeAlertActionStyle.cancel);
+      expect(sheet!.actions.first.style, CupertinoNativeAlertActionStyle.destructive);
+      expect(sheet.actions.last.style, CupertinoNativeAlertActionStyle.cancel);
+      // And a dialog has no cancel slot at all, so a destructive action in one
+      // is never caught by the refusal — the combination is reachable only
+      // through CupertinoActionSheet.cancelButton.
+      final CupertinoNativeAlert? alert = NativeAlertDescriber.describeDialog(
+        CupertinoAlertDialog(
+          actions: <Widget>[
+            CupertinoDialogAction(
+              onPressed: () {},
+              isDestructiveAction: true,
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      expect(alert!.actions.single.style, CupertinoNativeAlertActionStyle.destructive);
     });
 
     test('a cancel button is never the preferred action, even when marked default', () {
@@ -1215,12 +1333,26 @@ void main() {
       );
     });
 
-    test('an empty wheel describes as no rows rather than refusing', () {
-      final List<String>? titles = NativeCupertinoPicker.describeTitles(
-        ListWheelChildListDelegate(children: const <Widget>[]),
+    test('an empty wheel is refused rather than described as no rows', () {
+      // #68. CupertinoPicker is the only one of the list-taking widgets with
+      // no assert on its children, so this is reachable: `children: []` used
+      // to describe as a UIPickerView with no rows, nothing to select, and no
+      // way for onSelectedItemChanged ever to fire. The menu describer
+      // already refused its own empty list and this one now agrees.
+      expect(
+        NativeCupertinoPicker.describeTitles(
+          ListWheelChildListDelegate(children: const <Widget>[]),
+        ),
+        isNull,
       );
-      expect(titles, isNotNull);
-      expect(titles, isEmpty);
+      // One row is not empty, so the refusal is of nothing-at-all and not of
+      // a short wheel.
+      expect(
+        NativeCupertinoPicker.describeTitles(
+          ListWheelChildListDelegate(children: const <Widget>[Text('Apple')]),
+        ),
+        <String>['Apple'],
+      );
     });
   });
 
@@ -1274,27 +1406,45 @@ void main() {
       // caller who simply writes the icon twice does not: that item describes
       // with the symbol repeated in selectedSymbol.
       //
-      // `const` does not rescue it. Flutter widgets are not canonicalised the
-      // way a plain const class is — two `const Icon(CupertinoIcons.home)`
-      // expressions are two objects — so there is no way to write a repeated
-      // activeIcon that reads as unset.
+      // `const` does not rescue it here, and the reason is not what it first
+      // looks like. It is **`--track-widget-creation`**, which the Flutter
+      // tool turns on for debug builds and for `flutter test`: the kernel
+      // transformer gives every widget constructor call its own creation
+      // location, that location is part of the constant, and two identical
+      // `const Icon(...)` expressions on different lines are therefore two
+      // different constants. Measured, by running this file both ways:
       //
-      // Nothing is lost either way: house for one state or for both draws the
-      // same bar. It is pinned because the wire payload differs for two
-      // spellings of the same bar, and because the identity test would start
-      // answering differently if widget constants ever were canonicalised.
+      //   flutter test                              -> identical: false
+      //   flutter test --no-track-widget-creation   -> identical: true
+      //
+      // So this is mode-dependent, and a release build answers the other way.
+      // An earlier version of this comment said "Flutter widgets are not
+      // canonicalised", which is not true of the language and not true in
+      // release.
+      //
+      // Nothing is lost in either mode: house for one state or for both draws
+      // the same bar, and the two wire payloads mean the same thing. It is
+      // pinned because the payload differs for two spellings of the same bar,
+      // and now because that difference is between *build modes* of the same
+      // spelling, which is the kind of fact that costs an afternoon when it
+      // is not written down.
       expect(
         identical(const Icon(CupertinoIcons.home), const Icon(CupertinoIcons.home)),
         isFalse,
-        reason: 'const widgets are not canonicalised, so identical cannot see two as one',
+        reason: 'under --track-widget-creation, two const Icon expressions are two '
+            'constants; run with --no-track-widget-creation and this is true',
       );
       expect(
         identical(const _Canonical(1), const _Canonical(1)),
         isTrue,
-        reason: 'a plain const class is canonicalised, so the line above is about widgets',
+        reason: 'a plain const class canonicalises in both modes, so the line above '
+            'is about the widget transformer and not about const',
       );
 
-      // Written twice, const or not: the symbol is repeated.
+      // Written twice, const or not: the symbol is repeated under test. (The
+      // non-const case is mode-independent -- two constructor calls are two
+      // objects whatever the transformer does -- so it is the one of this pair
+      // that would still hold in release.)
       for (final List<BottomNavigationBarItem> items in <List<BottomNavigationBarItem>>[
         const <BottomNavigationBarItem>[
           BottomNavigationBarItem(
@@ -1465,27 +1615,32 @@ void main() {
       }
     });
 
-    test('an empty child list is refused by the menu alone', () {
-      // Four describers answer "nothing to describe" with an empty
-      // description and one answers it with null, and the four are not all
-      // safe for the same reason. A segmented control asserts it has at least
-      // two children and a tab bar at least one item, so their empty answers
-      // are unreachable; a CupertinoPicker with no children asserts nothing,
-      // so the picker's empty answer is a real one, and the native wheel is
-      // embedded with no rows. Pinned so that a reader does not take the
-      // empty list for a decision that was made on purpose.
+    test('an empty child list is refused by the menu and the picker', () {
+      // Two describers answer "nothing to describe" with null and two with an
+      // empty description, and the split is now by reachability rather than by
+      // accident (#68). A segmented control asserts it has at least two
+      // children and a tab bar at least one item, so no caller can reach
+      // either empty answer and neither was changed. A CupertinoPicker
+      // asserts nothing about `children`, so its empty answer was reachable,
+      // and a UIPickerView with no rows has nothing to select — so it now
+      // refuses, which is the answer the menu already gave.
       expect(NativeMenuDescriber.describe(const <Widget>[]), isNull);
-      expect(
-        NativeCupertinoSegmentedControl.describeAll<int>(<int, Widget>{}, <int>{}),
-        isEmpty,
-      );
       expect(
         NativeCupertinoPicker.describeTitles(
           ListWheelChildListDelegate(children: const <Widget>[]),
         ),
-        isEmpty,
+        isNull,
       );
-      expect(NativeCupertinoTabBar.describe(const <BottomNavigationBarItem>[]), isEmpty);
+      expect(
+        NativeCupertinoSegmentedControl.describeAll<int>(<int, Widget>{}, <int>{}),
+        isEmpty,
+        reason: 'unreachable: CupertinoSegmentedControl asserts children.length >= 2',
+      );
+      expect(
+        NativeCupertinoTabBar.describe(const <BottomNavigationBarItem>[]),
+        isEmpty,
+        reason: 'unreachable: CupertinoTabBar asserts items.length > 0',
+      );
       // The alert's answer is null, but for a reason of its own that happens
       // to coincide: a UIAlertController with no actions cannot be dismissed.
       expect(NativeAlertDescriber.describeDialog(const CupertinoAlertDialog()), isNull);

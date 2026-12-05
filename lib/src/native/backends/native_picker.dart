@@ -2,11 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-/// @docImport '../../picker.dart';
+/// @docImport '../../date_picker.dart';
+/// @docImport 'native_menu_anchor.dart';
 library;
 
 import 'package:flutter/widgets.dart';
 
+import '../../colors.dart';
+import '../../picker.dart';
 import '../generated/cupertino_native.g.dart';
 import '../native_backend.dart';
 import '../native_codec.dart';
@@ -89,11 +92,18 @@ class NativeCupertinoPicker extends StatefulWidget {
     required Object? selectionOverlay,
     required bool titlesDescribed,
   }) {
+    // [describeTitles] refuses an empty list, so `titlesDescribed` is false
+    // here for both an unreadable row and no rows at all. Told apart so that
+    // the reason a caller reads says which it was -- and so that only one of
+    // the two fires.
+    final bool noRows =
+        childDelegate is ListWheelChildListDelegate && childDelegate.children.isEmpty;
     return CupertinoNativeBackend.describeFallback(<String, bool>{
       'the rows are built lazily, and a UIPickerView needs them all up front':
           childDelegate is! ListWheelChildListDelegate,
+      'there are no rows, and a UIPickerView with none has nothing to select': noRows,
       'a row holds a widget, and a UIPickerView row holds only a string':
-          !titlesDescribed,
+          !titlesDescribed && !noRows,
       'UIPickerView does not loop': looping,
       'diameterRatio is not the default; UIPickerView has one cylinder':
           diameterRatio != 1.07,
@@ -101,14 +111,65 @@ class NativeCupertinoPicker extends StatefulWidget {
       'useMagnifier is set; UIPickerView draws its own selection indicator': useMagnifier,
       'magnification is not 1.0': magnification != 1.0,
       'squeeze is not the default': squeeze != 1.45,
+      // Both directions of the same property, because its default is a widget
+      // rather than null. A caller who asked for *no* highlight cannot be
+      // given one, because UIPickerView always draws its own; a caller who
+      // asked for their *own* highlight cannot be given that either, because
+      // the Flutter subtree that would paint it is laid out at opacity 0 on
+      // this path. Only the standard highlight is the one the system wheel
+      // already draws.
+      //
+      // [CupertinoDatePicker] asks the same question with the opposite
+      // polarity -- `datePickerFallbackReason` refuses any non-null
+      // `selectionOverlayBuilder` -- and both are right: that one takes a
+      // *builder* whose null means "use the standard highlight", so it has no
+      // "no highlight at all" case for the first of these two entries to
+      // mirror, and no default instance for the second.
       'selectionOverlay is null; UIPickerView always draws its indicator':
           selectionOverlay == null,
+      'selectionOverlay is not the standard one; UIPickerView draws its own':
+          selectionOverlay != null && !_isDefaultSelectionOverlay(selectionOverlay),
     });
   }
 
-  /// The row labels for [delegate], or null if any row is not plain text.
+  /// Whether [overlay] is the highlight a [CupertinoPicker] draws when its
+  /// caller asked for nothing in particular.
+  ///
+  /// The type alone is not enough. [CupertinoPickerDefaultSelectionOverlay]
+  /// takes a background colour and the two cap-edge flags, and an instance
+  /// with any of the three moved is as custom as a hand-written box: a pink
+  /// highlight, or the uncapped one a multi-column picker is built from, is
+  /// still something `UIPickerView` cannot be asked to draw. So the
+  /// expressible case is that class with all three of its defaults, and
+  /// nothing else.
+  ///
+  /// [CupertinoDatePicker] is the proof that the type is not enough: its own
+  /// columns are given `_startSelectionOverlay`, `_centerSelectionOverlay` and
+  /// `_endSelectionOverlay`, which are three instances of this class with the
+  /// cap edges turned off so the highlights join up across the columns. A bare
+  /// type test would have called all three "the default".
+  static bool _isDefaultSelectionOverlay(Object overlay) {
+    return overlay is CupertinoPickerDefaultSelectionOverlay &&
+        overlay.background == CupertinoColors.tertiarySystemFill &&
+        overlay.capStartEdge &&
+        overlay.capEndEdge;
+  }
+
+  /// The row labels for [delegate], or null if there are no rows or any row is
+  /// not plain text.
+  ///
+  /// Refusing the empty list is the same answer [NativeMenuDescriber.describe]
+  /// gives, and for the same reason: a system control with nothing in it is
+  /// not worth being a platform view, and a `UIPickerView` with no rows has
+  /// nothing to select, so [CupertinoPicker.onSelectedItemChanged] could never
+  /// fire. [CupertinoPicker] is the only one of the list-taking widgets that
+  /// permits it — it has no assert on `children` — and upstream's painted form
+  /// draws an empty wheel, which is what this keeps.
   static List<String>? describeTitles(ListWheelChildDelegate delegate) {
     if (delegate is! ListWheelChildListDelegate) {
+      return null;
+    }
+    if (delegate.children.isEmpty) {
       return null;
     }
     final List<String> titles = <String>[];

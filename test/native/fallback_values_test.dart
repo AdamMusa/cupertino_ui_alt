@@ -28,10 +28,14 @@
 //    *device's* clock setting rather than against a constant. Each is tested
 //    in both directions, because a backwards comparison shows up nowhere else.
 //
-//  * **The property whose absence is the reason.** `CupertinoPicker`'s
-//    `selectionOverlay` defaults to a widget, so *null* is the unexpressible
-//    value — the opposite shape from every other reason in the package, and
-//    the opposite of how `CupertinoDatePicker` asks the same question.
+//  * **The property whose absence is a reason too.** `CupertinoPicker`'s
+//    `selectionOverlay` defaults to a widget, so it is the one property both
+//    of whose directions are unexpressible: *null* asks for no highlight,
+//    which `UIPickerView` cannot do, and a custom one asks for a highlight it
+//    cannot draw. Only the standard overlay, with all three of its arguments
+//    left where they are, is expressible — the opposite shape from every other
+//    reason in the package, and from how `CupertinoDatePicker` asks the same
+//    question.
 //
 //  * **The reasons that fire together.** `describeFallback` joins them with
 //    ', ' in the order the map declares them, and a caller reads that string.
@@ -54,9 +58,11 @@
 //    `describeFallback` return null unconditionally — or that broke the SF
 //    Symbol table — would leave this file green while it tested nothing.
 //
-// Two tests are `skip:`ped because they disagree with the code rather than
-// with each other; each says what it believes and why. They are reported, not
-// softened.
+// Two tests here were `skip:`ped as disagreements with the code rather than
+// with each other — a custom `selectionOverlay` and an explicit
+// `pressedOpacity: null`, both accepted and then ignored. Tranche 9 fixed both
+// (#63), so nothing in this file is skipped; each of the two now says what it
+// used to find.
 
 import 'dart:io' show Platform;
 
@@ -78,6 +84,10 @@ const Color _red = Color(0xFFFF0000);
 /// An icon whose glyph has an SF Symbol, so a describer can reduce it.
 const Icon _symbol = Icon(CupertinoIcons.share);
 
+/// Any colour at all. These reasons are about a colour being named, never
+/// about which one, so one constant serves every test that names one.
+const Color _pink = Color(0xFFFF2D55);
+
 /// [NativeCupertinoSwitch.fallbackReason] with nothing set, so each test names
 /// only the property it is about.
 String? switchReason({
@@ -90,6 +100,13 @@ String? switchReason({
   Color? onLabelColor,
   Color? offLabelColor,
   Color? focusColor,
+  // The three resolved track and thumb colours #62 added. Null here means the
+  // caller asked for no colour of their own, which is the only configuration
+  // an NSSwitch can honour; the switch's own tests for that reason are being
+  // written alongside it.
+  Color? effectiveActiveTrackColor,
+  Color? effectiveInactiveTrackColor,
+  Color? effectiveThumbColor,
 }) {
   return NativeCupertinoSwitch.fallbackReason(
     thumbIcon: thumbIcon,
@@ -101,6 +118,9 @@ String? switchReason({
     onLabelColor: onLabelColor,
     offLabelColor: offLabelColor,
     focusColor: focusColor,
+    effectiveActiveTrackColor: effectiveActiveTrackColor,
+    effectiveInactiveTrackColor: effectiveInactiveTrackColor,
+    effectiveThumbColor: effectiveThumbColor,
   );
 }
 
@@ -424,6 +444,77 @@ void main() {
     });
   });
 
+  group("the switch's colours, which only UIKit has anywhere to put", () {
+    // #62. NSSwitch draws in the user's system accent colour and takes no
+    // colour of its own: there is no AppKit counterpart to onTintColor,
+    // tintColor or thumbTintColor, and `macos/Classes/Views/NativeSwitchView
+    // .swift` read none of the three. So a Mac was dropping them in silence,
+    // while its own class comment claimed a layer tint it never performed.
+    //
+    // Like the stepper's and the date picker's, this reason reads the host, so
+    // each assertion is a consequence of `isAppKit` rather than a fixed
+    // answer. That is the only honest form it has: on this Mac the UIKit half
+    // is unreachable, and on a Linux runner the AppKit half would be.
+
+    test('a switch that asked for no colour is expressible on either platform', () {
+      expect(switchReason(), isNull);
+    });
+
+    test('each of the three is a reason on AppKit and none of them is on UIKit', () {
+      for (final (String name, String? reason) in <(String, String?)>[
+        ('activeTrackColor', switchReason(effectiveActiveTrackColor: _pink)),
+        ('inactiveTrackColor', switchReason(effectiveInactiveTrackColor: _pink)),
+        ('thumbColor', switchReason(effectiveThumbColor: _pink)),
+      ]) {
+        expect(
+          reason,
+          CupertinoNativeBackend.isAppKit ? isNotNull : isNull,
+          reason: '$name on ${CupertinoNativeBackend.isAppKit ? "AppKit" : "UIKit"}',
+        );
+      }
+    });
+
+    test('all three together are one reason, not three', () {
+      // They are one entry in the map because they are one fact about
+      // NSSwitch, and a caller who set all three has one thing wrong rather
+      // than three. Pinned so the string a reader sees cannot triple.
+      final String? all = switchReason(
+        effectiveActiveTrackColor: _pink,
+        effectiveInactiveTrackColor: _pink,
+        effectiveThumbColor: _pink,
+      );
+      expect(all, switchReason(effectiveThumbColor: _pink));
+    });
+
+    test('a colour is not confused with the properties that are never native', () {
+      // `thumbColor` is honoured on iOS and `inactiveThumbColor` is honoured
+      // nowhere -- UISwitch has one thumbTintColor for both states. Two
+      // similar-looking properties, two different answers, and only one of
+      // them depends on the platform.
+      expect(switchReason(inactiveThumbColor: _pink), isNotNull);
+      expect(
+        switchReason(effectiveThumbColor: _pink),
+        CupertinoNativeBackend.isAppKit ? isNotNull : isNull,
+      );
+    });
+
+    test('the colours are checked as sent, not as the caller wrote them', () {
+      // The part of #62 the issue did not have: `lib/src/switch.dart` resolves
+      // `activeTrackColor` to the theme's primaryColor when `applyThemeToAll`
+      // is on, so an app can give every switch a track colour without naming
+      // one. Checking `widget.activeTrackColor` would have missed exactly the
+      // case most likely to arise, so the call site passes what it is about to
+      // send. This is the Dart half of that; the resolution itself is in
+      // switch.dart and is not reachable from here, because under
+      // `flutter test` the native branch is never taken.
+      expect(switchReason(effectiveActiveTrackColor: null), isNull);
+      expect(
+        switchReason(effectiveActiveTrackColor: _pink),
+        CupertinoNativeBackend.isAppKit ? isNotNull : isNull,
+      );
+    });
+  });
+
   group('the checkbox and the radio', () {
     test('every colour, border and shape a checkbox asks for is a reason', () {
       final Map<String, String?> answers = <String, String?>{
@@ -715,7 +806,7 @@ void main() {
       expect(datePickerReason(itemExtent: 44.0), isNotNull);
     });
 
-    test('a missing selection overlay is the reason, not a present one', () {
+    test('a missing selection overlay is a reason, where the date picker wants one', () {
       // The only reason in the package whose trigger is a property's
       // *absence*. `CupertinoPicker.selectionOverlay` defaults to a widget,
       // so null is what a caller writes to remove the highlight — and
@@ -729,23 +820,85 @@ void main() {
     });
 
     test('a custom selection overlay is refused, like a custom one on the date picker', () {
-      // DISAGREEMENT, left failing on purpose. `selectionOverlay == null` is
-      // the only thing asked about, so a caller who passed their own overlay
-      // — a different colour, a different radius, or
-      // `CupertinoPickerDefaultSelectionOverlay(background: ...)` — is
-      // accepted, and the overlay is then dropped: `NativeMeasuredView`
-      // keeps the Flutter subtree laid out at `Opacity(opacity: 0.0)` and
-      // never paints it, so the only highlight on screen is UIKit's own.
+      // #63, un-skipped. `selectionOverlay == null` used to be the only thing
+      // asked about, so a caller who passed their own overlay was accepted and
+      // the overlay then dropped: `NativeMeasuredView` keeps the Flutter
+      // subtree laid out at `Opacity(opacity: 0.0)` and never paints it, so
+      // the only highlight on screen was UIKit's own.
       //
       // The sibling decides this the other way: `datePickerFallbackReason`
       // refuses any non-null `selectionOverlayBuilder` for exactly this
-      // reason. Testing the default-typed overlay rather than any non-null
-      // one, because the default must stay expressible.
+      // reason. The default must stay expressible, which is why this is not
+      // simply "non-null is a reason" as it is there.
       expect(pickerReason(selectionOverlay: const SizedBox()), isNotNull);
       expect(pickerReason(), isNull);
-    }, skip: '#63: Disagreement: a custom selectionOverlay is accepted and then '
-        'silently dropped, where the date picker refuses the same request. '
-        'Reported rather than fixed; lib/ is out of scope for this tranche.');
+    });
+
+    test('a default overlay with any of its three arguments moved is custom too', () {
+      // The judgment call #63 names. `CupertinoPickerDefaultSelectionOverlay`
+      // is a widget with arguments, so the type alone does not say "the
+      // standard highlight": a pink one, or either uncapped edge, is as custom
+      // as a hand-written box, and `UIPickerView` can draw none of them. So
+      // the expressible case is that class with all three defaults.
+      //
+      // Not hypothetical: `CupertinoDatePicker` builds its own columns with
+      // three instances of this class whose cap edges are off, so that the
+      // highlights join up across the columns. A bare type test would have
+      // called all three of those the default one.
+      expect(
+        pickerReason(
+          selectionOverlay: const CupertinoPickerDefaultSelectionOverlay(
+            background: CupertinoColors.systemPink,
+          ),
+        ),
+        isNotNull,
+      );
+      expect(
+        pickerReason(
+          selectionOverlay: const CupertinoPickerDefaultSelectionOverlay(capStartEdge: false),
+        ),
+        isNotNull,
+      );
+      expect(
+        pickerReason(
+          selectionOverlay: const CupertinoPickerDefaultSelectionOverlay(capEndEdge: false),
+        ),
+        isNotNull,
+      );
+      // Written out rather than left to the default, and with the default
+      // colour named explicitly: the same three values are the same request.
+      expect(
+        pickerReason(
+          selectionOverlay: const CupertinoPickerDefaultSelectionOverlay(
+            background: CupertinoColors.tertiarySystemFill,
+            capStartEdge: true,
+            capEndEdge: true,
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('an empty wheel is a reason, and names itself rather than its rows', () {
+      // #68. `CupertinoPicker` asserts nothing about `children`, so a wheel
+      // with no rows is reachable, and a `UIPickerView` with none has nothing
+      // to select. `describeTitles` now refuses it, so `titlesDescribed` is
+      // false for an empty list as well as for an unreadable row — and the two
+      // are told apart, so the string a caller reads is about the right thing
+      // and only one of the two fires.
+      final String? empty = pickerReason(
+        childDelegate: ListWheelChildListDelegate(children: const <Widget>[]),
+        titlesDescribed: false,
+      );
+      expect(empty, isNotNull);
+      expect(empty, 'there are no rows, and a UIPickerView with none has nothing to select');
+      // An unreadable row in a wheel that does have rows still gets its own
+      // reason, which is the entry the empty case must not borrow.
+      expect(
+        pickerReason(titlesDescribed: false),
+        'a row holds a widget, and a UIPickerView row holds only a string',
+      );
+    });
   });
 
   group('the stepper', () {
@@ -901,23 +1054,21 @@ void main() {
     });
 
     test('an explicitly null pressed opacity is a reason', () {
-      // DISAGREEMENT, left failing on purpose. `pressedOpacity` defaults to
-      // 0.4 in all three `CupertinoButton` constructors, so null can only
-      // come from a caller writing it, and upstream documents what it means:
-      // "If null, opacity will not change on pressed if using your own custom
-      // effects is desired" — `_opacityTween.end = widget.pressedOpacity ??
-      // 1.0`, so the painted button does not fade at all.
+      // #63, un-skipped. `pressedOpacity` defaults to 0.4 in all three
+      // `CupertinoButton` constructors, so null can only come from a caller
+      // writing it, and upstream documents what it means: "If null, opacity
+      // will not change on pressed if using your own custom effects is
+      // desired" — `_opacityTween.end = widget.pressedOpacity ?? 1.0`, so the
+      // painted button does not fade at all.
       //
-      // The native button fades anyway, because it runs its own feedback. So
-      // the one configuration that asks for *no* press feedback is accepted
-      // and then ignored, while 0.3 — a weaker version of the same request —
-      // is refused. The reason's own text, 'pressedOpacity was set
-      // explicitly', describes the null case exactly.
+      // The native button fades anyway, because it runs its own feedback. The
+      // check used to carry a `pressedOpacity != null &&` guard, which read
+      // null as the unset case — the opposite of what it means — so the one
+      // configuration asking for *no* press feedback was accepted and then
+      // ignored, while 0.3, a weaker version of the same request, was refused.
       expect(buttonReason(pressedOpacity: null), isNotNull);
       expect(buttonReason(pressedOpacity: 0.4), isNull);
-    }, skip: '#63: Disagreement: pressedOpacity: null means "no press fade" and is '
-        'accepted, so the native button fades when the caller asked it not to. '
-        'Reported rather than fixed; lib/ is out of scope for this tranche.');
+    });
 
     test('two reasons fire together in the declared order', () {
       final String? joined = buttonReason(

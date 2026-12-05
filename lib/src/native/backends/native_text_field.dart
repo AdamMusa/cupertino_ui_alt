@@ -19,6 +19,9 @@ import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_measured_view.dart';
 import '../native_view.dart';
+// For the two glyphs CupertinoSearchTextField defaults its icons to, which
+// searchFallbackReason compares against.
+import '../../icons.dart';
 // For OverlayVisibilityMode, which CupertinoTextField hands down as the mode
 // itself rather than as an index, so the conversion can be exhaustive.
 import '../../text_field.dart' show OverlayVisibilityMode;
@@ -302,6 +305,9 @@ class NativeCupertinoTextField extends StatefulWidget {
     required BoxDecoration? decoration,
     required bool defaultContextMenu,
   }) {
+    // The corners of the decoration's radius, read under both text directions
+    // and asked two questions below. See [_cornerRadii].
+    final List<Radius> corners = _cornerRadii(decoration?.borderRadius);
     return CupertinoNativeBackend.describeFallback(<String, bool>{
       'inputFormatters run in Dart, and UITextField accepts or rejects an edit '
           'synchronously': inputFormatters != null,
@@ -325,6 +331,15 @@ class NativeCupertinoTextField extends StatefulWidget {
           selectionControls != null,
       'contextMenuBuilder is custom; the system field has its own edit menu':
           !defaultContextMenu && contextMenuBuilder != null,
+      // The other half of "not the default builder", and not the same answer.
+      // A null builder is upstream's way of saying *no* edit menu: measured in
+      // the SDK, EditableText hands a null builder to TextSelectionOverlay,
+      // whose showToolbar returns before inserting anything, so no toolbar is
+      // ever shown. TextFieldProperties has no context-menu member, so a
+      // suppressed menu cannot be asked for -- a system field shows the system
+      // edit menu and there is nothing to turn it off with.
+      'contextMenuBuilder is null, which suppresses the edit menu; the system '
+          'field has no way to be told that': !defaultContextMenu && contextMenuBuilder == null,
       'spellCheckConfiguration is set; the system field spell-checks itself':
           spellCheckConfiguration != null,
       'magnifierConfiguration is set; the system field has its own loupe':
@@ -344,17 +359,147 @@ class NativeCupertinoTextField extends StatefulWidget {
           obscuringCharacter != null && obscuringCharacter != '•',
       'textAlignVertical is set; the system field centres its one line':
           textAlignVertical != null,
-      // A decoration the native field cannot express: a gradient, an image, a
-      // shadow, or a border whose sides differ. A uniform border and a fill
-      // are expressible and are what the default decoration is.
+      // A decoration the native field cannot express. The wire carries four
+      // things — a flat backgroundColor, a borderColor, a borderWidth and one
+      // borderRadius — so a fill, a uniform `Border` and one circular corner
+      // radius are expressible, which is exactly what the default decoration
+      // is. Everything else below is a shape those four cannot draw.
       'decoration has a gradient, an image or a shadow':
           decoration != null &&
           (decoration.gradient != null ||
               decoration.image != null ||
               decoration.boxShadow != null),
+      'decoration has a backgroundBlendMode; the fill crosses the wire as one '
+          'flat colour': decoration?.backgroundBlendMode != null,
+      'decoration is a circle; the system field is a rounded rectangle':
+          decoration?.shape == BoxShape.circle,
       'decoration has a non-uniform border': decoration?.border != null &&
           !decoration!.border!.isUniform,
+      // Refused rather than resolved, even when it is uniform. Upstream's own
+      // build method reads the border as `widget.decoration?.border as
+      // Border?` before anything here is reached, and a BorderDirectional
+      // throws there — measured: `type 'BorderDirectional' is not a subtype of
+      // type 'Border?' in type cast`. So there is no painted rendering of one
+      // for a native rendering to match, and the honest answer is that this
+      // path does not carry a border it cannot read.
+      'decoration has a border that is not a Border; nothing on this path '
+          'resolves a BorderDirectional':
+          decoration?.border != null && decoration!.border is! Border,
+      // The radius, by contrast, *is* resolved by the call sites, so only the
+      // part the one wire radius cannot carry is refused — and the two halves
+      // of "uniform" are two entries, so the reason says which one failed.
+      'decoration has corner radii that differ; the system field has one '
+          'corner radius': corners.toSet().length > 1,
+      'decoration has an elliptical corner radius; the system field\'s corners '
+          'are circular': corners.any((Radius radius) => radius.x != radius.y),
     });
+  }
+
+  /// The four corners of [radius], under both text directions.
+  ///
+  /// [BoxDecoration.borderRadius] is a [BorderRadiusGeometry], so what arrives
+  /// may be a [BorderRadiusDirectional] — which has no `topLeft` until it is
+  /// resolved — or, through `+`, something assembled from one of each, which
+  /// resolves to different corners each way round. Only one radius crosses the
+  /// wire, so the question is whether the four corners agree; and whether they
+  /// agree does not depend on which direction names which corner, which is why
+  /// this function can answer it without being told the direction.
+  ///
+  /// Both resolutions are read all the same, and the caller's test has to hold
+  /// for every corner in the list. For a [BorderRadius] or a
+  /// [BorderRadiusDirectional] the second resolution is the first permuted and
+  /// adds nothing; for an assembled one it is the case where uniformity holds
+  /// in one direction and not the other, and refusing that is right — this
+  /// function is static and does not know which direction the field is in.
+  static List<Radius> _cornerRadii(BorderRadiusGeometry? radius) {
+    if (radius == null) {
+      return const <Radius>[];
+    }
+    final List<Radius> corners = <Radius>[];
+    for (final TextDirection direction in TextDirection.values) {
+      final BorderRadius resolved = radius.resolve(direction);
+      corners.add(resolved.topLeft);
+      corners.add(resolved.topRight);
+      corners.add(resolved.bottomLeft);
+      corners.add(resolved.bottomRight);
+    }
+    return corners;
+  }
+
+  /// Why this configuration cannot be rendered by a system *search* field, or
+  /// null if it can.
+  ///
+  /// [CupertinoSearchTextField] reaches this same backend through a door of
+  /// its own, with three properties [CupertinoTextField] does not have — and
+  /// so with three questions [fallbackReason] cannot be asked. It answers
+  /// these first and then delegates the rest.
+  ///
+  /// All three are about the two things `UISearchTextField` and `NSSearchField`
+  /// bring with them: the magnifier on the left and the clear button on the
+  /// right. The system draws both, in its own colour at its own size, which is
+  /// why the search field's native path hands down no `leftView` or
+  /// `rightView` of its own — doing that would draw each of them twice. The
+  /// consequence is that a caller who replaced either one, in appearance or in
+  /// behaviour, asked for something no system search field can be told.
+  ///
+  /// The two icons are still built on the native path: they are what the box
+  /// is measured from, so a native search field is exactly as tall as the
+  /// painted one would have been.
+  static String? searchFallbackReason({
+    required Object? onSuffixTap,
+    required Widget prefixIcon,
+    required Widget suffixIcon,
+  }) {
+    return CupertinoNativeBackend.describeFallback(<String, bool>{
+      // UISearchTextField's clear button clears the field, which is exactly
+      // what the default suffix does. A caller who put their own behaviour on
+      // it means something else by that button.
+      'onSuffixTap replaces the clear button\'s behaviour': onSuffixTap != null,
+      'prefixIcon is not the search field\'s own magnifier; the system field '
+          'draws that glyph itself': !isSystemSearchIcon(prefixIcon, CupertinoIcons.search),
+      'suffixIcon is not the search field\'s own clear button; the system field '
+          'draws that glyph itself':
+          !isSystemSearchIcon(suffixIcon, CupertinoIcons.xmark_circle_fill),
+    });
+  }
+
+  /// Whether [icon] is the [glyph] [CupertinoSearchTextField]'s constructor
+  /// puts there itself, wearing nothing the caller added.
+  ///
+  /// Compared field by field, which is not how it looks like it should be
+  /// written. `prefixIcon == const Icon(CupertinoIcons.search)` reads correctly
+  /// and is always false: [Icon] does not override `==`, so equality is
+  /// identity, and const *widget* instances are not canonicalised here.
+  /// Measured both ways on this toolchain — `identical` and `==` are both false
+  /// for two syntactically identical `const Icon`s in the same function under
+  /// `flutter test`, and both are true under `flutter test
+  /// --no-track-widget-creation`. The widget-creation transformer gives every
+  /// widget constructor call its own creation location and that location is
+  /// part of the constant, so the two are two objects. An `==` here would
+  /// therefore refuse every search field in debug and accept them all in
+  /// release, which is worse than either. A plain const class, and [IconData]
+  /// itself, do canonicalise; it is only the widget.
+  ///
+  /// Every other field has to be null rather than merely equal to the
+  /// default's, because the magnifier a system search field draws is the
+  /// system's: the same glyph recoloured, resized or shadowed is as
+  /// inexpressible as a different glyph.
+  static bool isSystemSearchIcon(Widget icon, IconData glyph) {
+    return icon is Icon &&
+        icon.icon == glyph &&
+        icon.key == null &&
+        icon.size == null &&
+        icon.fill == null &&
+        icon.weight == null &&
+        icon.grade == null &&
+        icon.opticalSize == null &&
+        icon.color == null &&
+        icon.shadows == null &&
+        icon.semanticLabel == null &&
+        icon.textDirection == null &&
+        icon.applyTextScaling == null &&
+        icon.blendMode == null &&
+        icon.fontWeight == null;
   }
 
   @override

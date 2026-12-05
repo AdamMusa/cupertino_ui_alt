@@ -727,6 +727,15 @@ class _CupertinoSwitchState extends State<CupertinoSwitch>
     // this configuration. fallbackReason() is non-null for any property a
     // system switch has no equivalent for, and that drops through to
     // upstream's painter below rather than silently losing the property.
+    //
+    // The three track and thumb colours are checked as the values that would
+    // actually be sent, not as the caller's own: `applyThemeToAll` turns the
+    // theme's primaryColor into the track colour without the caller naming
+    // one, and AppKit loses that just the same.
+    final CupertinoThemeData nativeTheme = CupertinoTheme.of(context);
+    final Color? nativeActiveTrackColor =
+        widget.activeTrackColor ??
+        ((widget.applyTheme ?? nativeTheme.applyThemeToAll) ? nativeTheme.primaryColor : null);
     final String? nativeFallback = NativeCupertinoSwitch.fallbackReason(
       thumbIcon: widget.thumbIcon,
       activeThumbImage: widget.activeThumbImage,
@@ -737,22 +746,20 @@ class _CupertinoSwitchState extends State<CupertinoSwitch>
       onLabelColor: widget.onLabelColor,
       offLabelColor: widget.offLabelColor,
       focusColor: widget.focusColor,
+      effectiveActiveTrackColor: nativeActiveTrackColor,
+      effectiveInactiveTrackColor: widget.inactiveTrackColor,
+      effectiveThumbColor: widget.thumbColor,
     );
     if (CupertinoNativeBackend.shouldRenderNatively(
       context,
       CupertinoNativeControl.switchControl,
       fallback: nativeFallback,
     )) {
-      final CupertinoThemeData nativeTheme = CupertinoTheme.of(context);
       return NativeCupertinoSwitch(
         value: widget.value,
         onChanged: onChanged,
         size: _kSwitchSize,
-        activeTrackColor:
-            widget.activeTrackColor ??
-            ((widget.applyTheme ?? nativeTheme.applyThemeToAll)
-                ? nativeTheme.primaryColor
-                : null),
+        activeTrackColor: nativeActiveTrackColor,
         inactiveTrackColor: widget.inactiveTrackColor,
         thumbColor: widget.thumbColor,
         focusNode: widget.focusNode,

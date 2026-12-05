@@ -75,6 +75,13 @@ class NativeCupertinoSwitch extends StatefulWidget {
   /// can paint has no native equivalent, so rather than silently dropping the
   /// property, those instances keep the Flutter-painted implementation and look
   /// exactly as they do upstream.
+  ///
+  /// "`NSSwitch` exposes none" is the reason the last three arguments exist,
+  /// and they are the *effective* colours rather than the caller's own: an app
+  /// with `applyThemeToAll` set gets its `primaryColor` as the track colour
+  /// without naming one, and that is just as lost on a Mac as an explicit one
+  /// would be. Those three are the only reasons here that depend on the
+  /// platform.
   static String? fallbackReason({
     required Object? thumbIcon,
     required Object? activeThumbImage,
@@ -85,6 +92,9 @@ class NativeCupertinoSwitch extends StatefulWidget {
     required Color? onLabelColor,
     required Color? offLabelColor,
     required Color? focusColor,
+    required Color? effectiveActiveTrackColor,
+    required Color? effectiveInactiveTrackColor,
+    required Color? effectiveThumbColor,
   }) {
     return CupertinoNativeBackend.describeFallback(<String, bool>{
       'thumbIcon has no UISwitch/NSSwitch equivalent': thumbIcon != null,
@@ -99,6 +109,19 @@ class NativeCupertinoSwitch extends StatefulWidget {
       'onLabelColor has no UISwitch/NSSwitch equivalent': onLabelColor != null,
       'offLabelColor has no UISwitch/NSSwitch equivalent': offLabelColor != null,
       'focusColor has no UISwitch/NSSwitch equivalent': focusColor != null,
+      // NSSwitch draws in the user's system accent colour and takes no colour
+      // of its own -- there is no AppKit counterpart to onTintColor, tintColor
+      // or thumbTintColor, and the macOS view reads none of the three. Which
+      // is the correct macOS behaviour and most of the reason a native switch
+      // is worth having there, but a caller who asked for a colour has to be
+      // told no rather than ignored. UIKit has all three, so this is the one
+      // group of reasons here that consults the platform, the way
+      // NativeCupertinoStepper and the date picker do.
+      'NSSwitch draws in the system accent colour and takes no colour of its own':
+          CupertinoNativeBackend.isAppKit &&
+          (effectiveActiveTrackColor != null ||
+              effectiveInactiveTrackColor != null ||
+              effectiveThumbColor != null),
     });
   }
 

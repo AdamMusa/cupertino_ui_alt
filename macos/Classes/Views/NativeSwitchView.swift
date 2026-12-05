@@ -8,9 +8,19 @@ import AppKit
 ///
 /// `NSSwitch` exposes no colour customisation at all: it always uses the user's
 /// system accent colour, which is the correct macOS behaviour and the reason a
-/// native switch is worth having here. The `activeTrackColor` the Dart side
-/// sends is therefore applied as a layer tint only when the app has explicitly
-/// asked for a colour other than the accent, and ignored otherwise.
+/// native switch is worth having here.
+///
+/// So this view reads none of the three colours the struct carries, and that is
+/// now safe to say plainly: `NativeCupertinoSwitch.fallbackReason` refuses a
+/// switch that asked for any of them when `isAppKit`, so a colour never reaches
+/// a Mac in the first place and the Flutter-painted switch draws it instead.
+/// They stay on the wire because one struct serves both platforms and UIKit
+/// honours all three.
+///
+/// An earlier version of this comment claimed `activeTrackColor` was "applied
+/// as a layer tint" here. It never was, by any version of this file; the claim
+/// survived four tranches of review and the colours were being dropped in
+/// silence the whole time. See #62.
 final class NativeSwitchView: TypedNativeControlPlatformView<SwitchProperties>, SwitchApi {
   private let switchControl = NSSwitch()
 

@@ -1596,10 +1596,14 @@ class _CupertinoTextFieldState extends State<CupertinoTextField>
       final Border border => border.top,
       _ => null,
     };
-    final BorderRadius? radius = switch (decoration?.borderRadius) {
-      final BorderRadius value => value,
-      _ => null,
-    };
+    // Resolved rather than matched on. `BoxDecoration.borderRadius` is a
+    // `BorderRadiusGeometry`, so a `BorderRadiusDirectional` is a legal thing
+    // to be handed and matching only `BorderRadius` dropped its rounding
+    // without saying so. `fallbackReason` has already refused every radius
+    // whose four corners do not agree and every elliptical one, so the
+    // resolution is exact rather than a guess: whichever corner is read is
+    // the radius.
+    final BorderRadius? radius = decoration?.borderRadius?.resolve(Directionality.of(context));
 
     // The box the native control occupies is the box upstream's own tree would
     // have occupied: the same decoration, the same padding, and the same text

@@ -157,7 +157,11 @@ class CupertinoPopUpButton extends StatelessWidget {
     if (!CupertinoNativeBackend.shouldRenderNatively(
       context,
       CupertinoNativeControl.popUpButton,
-      fallback: NativeCupertinoPopUpButton.fallbackReason(pullsDown: pullsDown, symbol: symbol),
+      fallback: NativeCupertinoPopUpButton.fallbackReason(
+        pullsDown: pullsDown,
+        title: title,
+        symbol: symbol,
+      ),
     )) {
       return composed(measuring: false);
     }

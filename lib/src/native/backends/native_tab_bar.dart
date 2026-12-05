@@ -136,6 +136,13 @@ class NativeCupertinoTabBar extends StatefulWidget {
   /// form; an icon built from anything else — a [Stack] with a badge, an
   /// [Image], a custom painter — does not, and the whole bar keeps upstream's
   /// implementation rather than losing that icon.
+  ///
+  /// An empty list describes as an empty list of items rather than as no
+  /// native form, which is unreachable: `CupertinoTabBar` asserts
+  /// `items.length > 0`. Said here because the sibling describers disagree
+  /// about the empty case — [NativeMenuDescriber.describe] and
+  /// [NativeCupertinoPicker.describeTitles] both refuse it — and the next
+  /// reader should know this one is not an oversight that survived. See #68.
   static List<NativeTabBarItem>? describe(List<BottomNavigationBarItem> items) {
     final List<NativeTabBarItem> described = <NativeTabBarItem>[];
     for (final BottomNavigationBarItem item in items) {
@@ -143,6 +150,16 @@ class NativeCupertinoTabBar extends StatefulWidget {
       if (symbol == null) {
         return null;
       }
+      // `identical` and not `==`, and the difference is worth knowing.
+      // BottomNavigationBarItem's own default makes activeIcon *the same
+      // object* as icon, which identity sees in every build mode. A caller
+      // who writes the same icon out twice is a different matter: under
+      // `--track-widget-creation` -- debug builds and `flutter test` -- two
+      // identical `const Icon(...)` expressions are two constants and the
+      // symbol is sent twice, while in release they are one constant and it
+      // is sent once. Both payloads draw the same bar, so this is a
+      // difference in what crosses the wire and not in what appears.
+      //
       // activeIcon defaults to icon, so an unset one describes as null rather
       // than repeating the same symbol.
       final String? selected = identical(item.activeIcon, item.icon)

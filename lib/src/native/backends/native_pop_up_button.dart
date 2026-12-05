@@ -69,11 +69,35 @@ class NativeCupertinoPopUpButton extends StatefulWidget {
   /// UIKit has no such constraint: a `UIButton` keeps the image its
   /// configuration carries while UIKit writes the chosen row into the title,
   /// so an iPhone renders this configuration natively.
-  static String? fallbackReason({required bool pullsDown, required String? symbol}) {
+  ///
+  /// The second reason is about the other presentation, and about a gap
+  /// between what the widget's assert admits and what the two views can draw.
+  /// A pull-down shows a label of its own, built from [title] and [symbol]:
+  /// `UIButton.Configuration.title` plus `.image` on iOS, and the hidden
+  /// first `NSMenuItem` that `usesItemFromMenu` reads on macOS. Both set the
+  /// image only when there is a symbol name — and `symbol` is
+  /// `CupertinoSfSymbols.nameFor(icon)`, which is null for a glyph no SF
+  /// Symbol draws. So an icon-only pull-down whose icon happens to be one of
+  /// those arrives with no title and no symbol, and both platforms draw an
+  /// empty label: a blank button that still takes taps. [title] is a
+  /// parameter so that case can be told apart from a titled pull-down, which
+  /// is fine.
+  static String? fallbackReason({
+    required bool pullsDown,
+    required String? title,
+    required String? symbol,
+  }) {
     return CupertinoNativeBackend.describeFallback(<String, bool>{
       'icon has no NSPopUpButton equivalent in the pop-up presentation, where '
               'the control draws the selected row':
           CupertinoNativeBackend.isAppKit && !pullsDown && symbol != null,
+      // Deliberately not conditioned on there being an icon. The widget's
+      // assert makes "a pull-down with neither" unreachable today, and if
+      // that ever changed this reason would still be the right answer: a
+      // pull-down with nothing to put in its label has nothing to draw.
+      'a pull-down has no title, and no SF Symbol draws its icon, so its label '
+              'would be empty':
+          pullsDown && title == null && symbol == null,
     });
   }
 

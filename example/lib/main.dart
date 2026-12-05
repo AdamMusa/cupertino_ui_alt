@@ -371,7 +371,11 @@ class _GalleryPageState extends State<GalleryPage> {
               footer:
                   'A real UISwitch on iOS and a real NSSwitch on macOS, '
                   'following the Flutter theme rather than the process '
-                  'appearance.',
+                  'appearance. The tinted one is the exception, and the '
+                  'clearest case of a fallback that depends on the platform: '
+                  'UISwitch has onTintColor, NSSwitch draws in the system '
+                  'accent colour and takes no colour at all, so on a Mac that '
+                  'row is Flutter-painted and keeps its purple.',
               rows: <_ShowcaseRow>[
                 _ShowcaseRow(
                   label: 'Default',

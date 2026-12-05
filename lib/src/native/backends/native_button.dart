@@ -99,7 +99,10 @@ class NativeButtonLabel {
 /// The system button draws the background, the corner shape, the label and the
 /// press feedback, and it handles its own touches — which is the point of
 /// rendering natively, and is why `UIButton`'s own highlight replaces
-/// upstream's [CupertinoButton.pressedOpacity] fade on this path.
+/// upstream's [CupertinoButton.pressedOpacity] fade on this path. Only the
+/// default opacity reaches here: any other value, null included, is a request
+/// about the fade that the system button cannot carry out, so it keeps the
+/// painter. See [fallbackReason].
 ///
 /// Flutter keeps everything that decides *where* the button is. The box is
 /// still measured by laying out the child widget upstream would have built,
@@ -225,6 +228,12 @@ class NativeCupertinoButton extends StatefulWidget {
   /// in the button — a second label, an [Expanded], a widget with no native
   /// form — means the whole button keeps the painter, because a system control
   /// lays its own content out and cannot reproduce that arrangement.
+  ///
+  /// A childless [SizedBox] is a gap only where the system control has a gap
+  /// to put it: *between* the two parts. One before the first of them or after
+  /// the last is a leading or trailing inset, which is content the system
+  /// control lays out itself and has nowhere to keep — so that row keeps the
+  /// painter, the same answer [MainAxisSize.max] gets just above.
   static NativeButtonLabel? _describeRow(Row row) {
     // Only a row that hugs its children can be reproduced: the system control
     // sizes its own content, so a row that stretched to its constraints would
@@ -234,13 +243,15 @@ class NativeCupertinoButton extends StatefulWidget {
     }
     String? symbol;
     String? title;
-    bool symbolFirst = true;
-    double spacing = 0.0;
-    for (final Widget part in row.children) {
+    int? symbolAt;
+    int? titleAt;
+    // Where each childless SizedBox sat, and what it asked for. Collected
+    // rather than accumulated, because whether a box is a gap or an inset is
+    // not known until both of the other two have been found.
+    final List<(int, double)> boxes = <(int, double)>[];
+    for (final (int index, Widget part) in row.children.indexed) {
       if (part is SizedBox && part.child == null) {
-        // The gap between the icon and the label. The system control draws it
-        // from its own image padding, so this box is not laid out natively.
-        spacing += part.width ?? 0.0;
+        boxes.add((index, part.width ?? 0.0));
         continue;
       }
       if (NativeCodec.symbolOf(part) case final String found) {
@@ -248,7 +259,7 @@ class NativeCupertinoButton extends StatefulWidget {
           return null;
         }
         symbol = found;
-        symbolFirst = title == null;
+        symbolAt = index;
         continue;
       }
       if (NativeCodec.titleOf(part) case final String found) {
@@ -256,6 +267,7 @@ class NativeCupertinoButton extends StatefulWidget {
           return null;
         }
         title = found;
+        titleAt = index;
         continue;
       }
       return null;
@@ -263,10 +275,28 @@ class NativeCupertinoButton extends StatefulWidget {
     if (symbol == null || title == null) {
       return null;
     }
+    final int first = symbolAt! < titleAt! ? symbolAt : titleAt;
+    final int last = symbolAt < titleAt ? titleAt : symbolAt;
+    double spacing = 0.0;
+    for (final (int index, double width) in boxes) {
+      if (index < first || index > last) {
+        // An inset rather than a gap, and a system control has no inset to
+        // put it in. Decided by position and not by width: a zero-width box
+        // out here would in fact cost nothing, but it is the *shape*
+        // symbol-gap-title that has a native form, and a row with a fourth
+        // child is not that shape. Refusing the harmless one too costs a rare
+        // button its native path; reading an inset as the gap would move
+        // something on screen.
+        return null;
+      }
+      // Boxes between the two add up: the system control draws one gap from
+      // its own image padding, and two abutting boxes asked for their total.
+      spacing += width;
+    }
     return NativeButtonLabel.symbolAndTitle(
       symbol: symbol,
       title: title,
-      symbolLeading: symbolFirst,
+      symbolLeading: symbolAt < titleAt,
       spacing: spacing,
     );
   }
@@ -287,10 +317,21 @@ class NativeCupertinoButton extends StatefulWidget {
       // the nine Alignments map and nothing else does -- an AlignmentDirectional
       // or an off-grid Alignment keeps the painter.
       'alignment is not an edge or the centre': !_alignments.containsKey(alignment),
-      // The native button runs its own press feedback. Honouring an explicit
-      // pressedOpacity would mean suppressing that and fading the platform view
-      // instead, which is the Flutter-painted behaviour wearing a native label.
-      'pressedOpacity was set explicitly': pressedOpacity != null && pressedOpacity != 0.4,
+      // A UIButton runs its own press feedback and cannot be told not to, so
+      // honouring any other pressedOpacity would mean suppressing that and
+      // fading the platform view instead, which is the Flutter-painted
+      // behaviour wearing a native label.
+      //
+      // All three CupertinoButton constructors default this to 0.4, so null is
+      // not the unset case here: it is upstream's way of asking for *no* press
+      // feedback at all ("If null, opacity will not change on pressed if using
+      // your own custom effects is desired", implemented as
+      // `_opacityTween.end = widget.pressedOpacity ?? 1.0`). That makes null
+      // the most important of the three values to refuse -- a weaker 0.3 at
+      // least still fades -- so it is compared as a value rather than guarded
+      // against.
+      'pressedOpacity differs from the default, and a UIButton has its own press feedback':
+          pressedOpacity != 0.4,
     });
   }
 
