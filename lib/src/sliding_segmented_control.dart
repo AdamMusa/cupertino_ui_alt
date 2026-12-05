@@ -16,6 +16,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
+import 'native/backends/native_segmented_control.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
+import 'theme.dart';
 
 // Extracted from https://developer.apple.com/design/resources/.
 // Default values have been updated to match iOS 17 figma file: https://www.figma.com/community/file/1248375255495415511.
@@ -964,6 +968,36 @@ class _SegmentedControlState<T extends Object> extends State<CupertinoSlidingSeg
         }
     }
 
+    final Widget box = UnconstrainedBox(
+      constrainedAxis: Axis.horizontal,
+      child: Container(
+        // Clip the thumb shadow if it is outside of the segmented control. This
+        // behavior is eyeballed by the iOS 17.5 simulator.
+        clipBehavior: Clip.antiAlias,
+        padding: widget.padding.resolve(Directionality.of(context)),
+        decoration: ShapeDecoration(
+          shape: const RoundedSuperellipseBorder(
+            borderRadius: BorderRadius.all(_kCornerRadius),
+          ),
+          color: CupertinoDynamicColor.resolve(widget.backgroundColor, context),
+        ),
+        child: AnimatedBuilder(
+          animation: thumbScaleAnimation,
+          builder: (BuildContext context, Widget? child) {
+            return _SegmentedControlRenderWidget<T>(
+              key: segmentedControlRenderWidgetKey,
+              highlightedIndex: widget.isMomentary ? null : highlightedIndex,
+              thumbColor: CupertinoDynamicColor.resolve(widget.thumbColor, context),
+              thumbScale: thumbScaleAnimation.value,
+              proportionalWidth: widget.proportionalWidth,
+              state: this,
+              children: children,
+            );
+          },
+        ),
+      ),
+    );
+
     return Actions(
       actions: <Type, Action<Intent>>{VoidCallbackIntent: VoidCallbackAction()},
       child: RadioGroup<T>(
@@ -973,36 +1007,56 @@ class _SegmentedControlState<T extends Object> extends State<CupertinoSlidingSeg
             widget.onValueChanged(value);
           }
         },
-        child: UnconstrainedBox(
-          constrainedAxis: Axis.horizontal,
-          child: Container(
-            // Clip the thumb shadow if it is outside of the segmented control. This
-            // behavior is eyeballed by the iOS 17.5 simulator.
-            clipBehavior: Clip.antiAlias,
-            padding: widget.padding.resolve(Directionality.of(context)),
-            decoration: ShapeDecoration(
-              shape: const RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.all(_kCornerRadius),
-              ),
-              color: CupertinoDynamicColor.resolve(widget.backgroundColor, context),
-            ),
-            child: AnimatedBuilder(
-              animation: thumbScaleAnimation,
-              builder: (BuildContext context, Widget? child) {
-                return _SegmentedControlRenderWidget<T>(
-                  key: segmentedControlRenderWidgetKey,
-                  highlightedIndex: widget.isMomentary ? null : highlightedIndex,
-                  thumbColor: CupertinoDynamicColor.resolve(widget.thumbColor, context),
-                  thumbScale: thumbScaleAnimation.value,
-                  proportionalWidth: widget.proportionalWidth,
-                  state: this,
-                  children: children,
-                );
-              },
-            ),
-          ),
-        ),
+        child: _buildNative(context, box) ?? box,
       ),
+    );
+  }
+
+  /// The real `UISegmentedControl`/`NSSegmentedControl` for this control, or
+  /// null when it should keep painting itself.
+  ///
+  /// [box] is the subtree built above: it is handed to the native backend so
+  /// the system control occupies exactly the box upstream's render object laid
+  /// out, which is the one derived from the widest segment.
+  Widget? _buildNative(BuildContext context, Widget box) {
+    final List<NativeSegment>? segments = NativeCupertinoSegmentedControl.describeAll<T>(
+      widget.children,
+      widget.disabledChildren,
+    );
+    final bool native = CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.slidingSegmentedControl,
+      fallback: segments == null
+          ? NativeCupertinoSegmentedControl.fallbackReason(children: widget.children.values)
+          : null,
+    );
+    if (!native || segments == null) {
+      return null;
+    }
+    final List<T> keys = widget.children.keys.toList(growable: false);
+    final int selected = widget.groupValue == null ? -1 : keys.indexOf(widget.groupValue!);
+    return NativeCupertinoSegmentedControl(
+      segments: segments,
+      selectedIndex: selected < 0 ? null : selected,
+      style: NativeSegmentedStyle.sliding,
+      momentary: widget.isMomentary,
+      proportionalWidth: widget.proportionalWidth,
+      thumbColor: widget.thumbColor,
+      backgroundColor: widget.backgroundColor,
+      textStyle: DefaultTextStyle.of(context).style.merge(
+        CupertinoTheme.of(context).textTheme.textStyle,
+      ),
+      sizedBy: box,
+      onValueChanged: (int index) {
+        if (index < 0 || index >= keys.length) {
+          return;
+        }
+        final T key = keys[index];
+        if (widget.disabledChildren.contains(key)) {
+          return;
+        }
+        widget.onValueChanged(key);
+      },
     );
   }
 }

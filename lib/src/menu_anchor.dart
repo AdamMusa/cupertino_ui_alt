@@ -21,6 +21,8 @@ import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
 import 'dialog.dart';
+import 'native/backends/native_menu_anchor.dart';
+import 'native/native_menu.dart';
 import 'theme.dart';
 
 // Dismiss is handled by RawMenuAnchor
@@ -679,6 +681,25 @@ class _CupertinoMenuAnchorState extends State<CupertinoMenuAnchor> with TickerPr
   }
 
   Widget _buildMenuOverlay(BuildContext childContext, RawMenuOverlayInfo info) {
+    if (cupertinoNativeMenusAvailable(childContext)) {
+      final List<CupertinoNativeMenuItem>? items = NativeMenuDescriber.describe(
+        widget.menuChildren,
+      );
+      if (items != null) {
+        // The anchor stays the Flutter widget it was; only the menu is
+        // replaced. The rect is what AppKit pops the menu up against, which is
+        // why it comes from Flutter's own layout rather than being guessed at.
+        return NativeMenuPresenter(
+          items: items,
+          anchorRect: info.anchorRect,
+          onDismissed: () {
+            if (_menuController.isOpen) {
+              _menuController.close();
+            }
+          },
+        );
+      }
+    }
     return ExcludeSemantics(
       excluding: !isOpenOrOpening,
       child: IgnorePointer(

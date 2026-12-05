@@ -64,6 +64,14 @@ implementation. See [`test/README.md`](test/README.md).
 | `CupertinoNavigationBar` backdrop | `UIVisualEffectView` / `UIGlassEffect` | `NSVisualEffectView` / `NSGlassEffectView` |
 | `CupertinoDatePicker` | `UIDatePicker` | `NSDatePicker` |
 | `CupertinoTimerPicker` (`hm`) | `UIDatePicker` (`.countDownTimer`) | — |
+| `CupertinoPicker` | `UIPickerView` | — |
+| `CupertinoSegmentedControl` | `UISegmentedControl` | `NSSegmentedControl` |
+| `CupertinoSlidingSegmentedControl` | `UISegmentedControl` | `NSSegmentedControl` |
+| `CupertinoTextField` | `UITextField` | `NSTextField` |
+| `CupertinoSearchTextField` | `UISearchTextField` | `NSSearchField` |
+| `CupertinoAlertDialog` | `UIAlertController` | `NSAlert` |
+| `CupertinoActionSheet` | `UIAlertController` (`.actionSheet`) | `NSAlert` |
+| `CupertinoMenuAnchor` | — | `NSMenu` |
 
 The gaps are not missing work. **UIKit has no checkbox and no radio control** —
 iOS expresses both as a checkmark in a list row — so those widgets keep
@@ -85,14 +93,29 @@ keeps all of Flutter's route-transition machinery, and only its `BackdropFilter`
 is replaced by a real system material, so the blur (or the glass) is the one
 the OS is using everywhere else that day.
 
-Three widgets are deliberate non-goals rather than future work.
-`CupertinoSegmentedControl` has no counterpart: iOS 13 redesigned
-`UISegmentedControl` into something that is not the control this widget draws.
-`CupertinoSlidingSegmentedControl` takes its size from a custom render object
-that a platform view cannot reproduce without moving the control on screen.
-`CupertinoPicker` is a generic wheel over arbitrary widgets, while
-`UIPickerView` holds rows the system lays out — the date and timer pickers are
-backed natively precisely because their content *is* expressible.
+Four widgets are deliberate non-goals rather than future work, each for a
+structural reason recorded in `lib/src/native/native_control.dart`.
+`CupertinoContextMenu` needs UIKit's preview interaction to own the previewed
+subtree, which is Flutter content. `CupertinoScrollbar` and
+`CupertinoSliverRefreshControl` both belong to a `UIScrollView` that does not
+exist, because Flutter owns the scrolling. `CupertinoSheetRoute` would need
+`UISheetPresentationController` to present a view controller, and the sheet's
+content is a Flutter route.
+
+The alerts and the menu are presented rather than embedded, so they are not
+platform views and do not appear in
+`CupertinoNativeBackend.supportedControls`. The Flutter route stays in the
+tree with nothing to draw, which is what keeps each action's own callback —
+and the `Navigator.pop` almost all of them make — working unchanged while the
+system draws the modal and dims behind it.
+
+Two platform facts worth knowing before they look like bugs. From **iOS 26** an
+action sheet presented with no anchor is centred and keeps its Cancel button
+rather than rising from the bottom edge; that is UIKit's own change, and
+`showCupertinoModalPopup` has no anchor to offer it. And **UIKit has no way to
+pop a menu up at a point** — a `UIMenu` belongs to a button or a context-menu
+interaction, never to a rectangle — so `CupertinoMenuAnchor` keeps its painted
+menu on iOS.
 
 ### Nothing is silently dropped
 
@@ -201,17 +224,16 @@ of their day.
 Verified by running it, not by inspection. `flutter analyze lib test example`
 is clean and upstream's suite passes (1964 passed, 6 skipped). The example has
 been built and driven on an iPhone 17e simulator running iOS 27 — where the tab
-bar is the floating glass bar, the buttons are glass, and the icons are
-system-drawn SF Symbols — and on macOS 27, where the switches, sliders,
-checkboxes, radios, buttons and date picker are AppKit's own and the sidebar is
-an `NSGlassEffectView`.
+bar is the floating glass bar, the buttons are glass, the alert is a real
+`UIAlertController` and the icons are system-drawn SF Symbols — and on
+macOS 27, where the switches, sliders, checkboxes, radios, buttons, segmented
+controls and fields are AppKit's own, the dialog is an `NSAlert` sheet, the
+menu is an `NSMenu`, and the sidebar is an `NSGlassEffectView`. The
+accessibility tree was read on both to confirm the controls are the system's
+and not a drawing of one.
 
-Backends still to come: `CupertinoTextField` and `CupertinoSearchTextField`.
-Both are additive — the widget works today on upstream's implementation and
-would gain a native backend without any API change — and both are harder than
-the controls above, because a `UITextField` inside a platform view has to share
-the keyboard, the selection toolbar and the autofill machinery with Flutter's
-own text input.
+See `BENCHMARK.md` for what the native layer costs per frame, measured against
+upstream's own painting code in the same process.
 
 ## Licence
 

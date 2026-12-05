@@ -39,6 +39,28 @@ The 0.1.0 surface had never compiled; `flutter analyze` reported 24 errors.
 - `tool/gen_sf_symbols.dart`, which builds that table from the SF Symbols
   catalogue on the host Mac and fails rather than ship an alias the catalogue
   does not have.
+- Native rendering for `CupertinoSegmentedControl` and
+  `CupertinoSlidingSegmentedControl` (`UISegmentedControl`/`NSSegmentedControl`)
+  and for `CupertinoPicker` (`UIPickerView`, iOS only — AppKit has no wheel).
+  The picker keeps upstream's `ListWheelScrollView` in the tree, laid out and
+  unpainted with the caller's `FixedExtentScrollController` still attached, so
+  `onSelectedItemChanged` and the selection haptic still come from Flutter.
+- Native rendering for `CupertinoTextField` (`UITextField`/`NSTextField`) and
+  `CupertinoSearchTextField` (`UISearchTextField`/`NSSearchField`). The system
+  field owns the caret, the selection, the edit menu, dictation and the
+  password manager's AutoFill sheet, while the `TextEditingController` and the
+  `FocusNode` stay exactly what they are upstream.
+- `CupertinoAlertDialog` and `CupertinoActionSheet` are presented as a real
+  `UIAlertController` and a real `NSAlert` sheet, and `CupertinoMenuAnchor` as
+  a real `NSMenu` on macOS. These are presented rather than embedded: the
+  Flutter route stays in the tree with nothing to draw, so each action's own
+  callback — and the `Navigator.pop` almost all of them make — works
+  unchanged, while the system draws the modal and dims behind it.
+- `BENCHMARK.md`, and `example/lib/benchmark.dart` behind it: the showcase
+  scrolled past every control with every `FrameTiming` recorded, run against
+  the native layer and against upstream's own painting code in the same
+  process. On macOS in profile mode the native path builds 3.3× cheaper and
+  rasters 3.1× cheaper.
 - `CupertinoDrawer` and `CupertinoDrawerScaffold`: a sidebar in a system
   material, overlaid on a narrow window and placed beside the content on a wide
   one.
@@ -57,6 +79,30 @@ The 0.1.0 surface had never compiled; `flutter analyze` reported 24 errors.
   rather than the deprecated `groupValue` argument, so a radio inside a
   `RadioGroup` — which is every radio written against the current API — draws
   as selected.
+- The macOS plugin publishes one instance that owns both presenters.
+  `FlutterPluginRegistrar.publish` stores a single value per plugin, so
+  publishing the menu presenter released the alert presenter; its method-call
+  handler captures itself weakly and then swallowed every call in silence,
+  which was a dialog that never opened.
+- A native alert, action sheet or menu is no longer forced to a brightness the
+  app never asked for. `CupertinoTheme.maybeBrightnessOf` returning null now
+  means "leave the system's own appearance alone" instead of defaulting to
+  light, which was what made a macOS sheet appear dark and then repaint light.
+- `NSAlert` reverses its buttons only for an alert, where they sit in a row and
+  the first one given lands at the trailing edge. An action sheet is a stacked
+  list of choices and keeps the order it was sent, with AppKit moving the
+  Escape-bound cancel button to the bottom itself.
+- A button is marked as the default one only when the Cupertino widget said so
+  with `isDefaultAction`. `NSAlert` promotes the first button it is given, and
+  a `CupertinoActionSheet` has no notion of a default action at all.
+- A macOS text field is bezeled rather than bordered — `isBordered` draws a
+  flat rectangle, while the bezel is the inset, focus-ringed field a Mac app
+  actually shows — and both it and the iOS field now keep their own height
+  inside the Flutter box instead of being stretched to it.
+- `CupertinoMenuAnchor` on macOS no longer needs two clicks to reopen.
+  `NSMenu.popUp` runs a nested modal event loop, and starting it from inside a
+  build stopped Flutter mid-frame with the opening tap still unresolved in the
+  gesture arena; it is now popped from a post-frame callback.
 
 ### Notes
 

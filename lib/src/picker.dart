@@ -13,6 +13,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'colors.dart';
+import 'native/backends/native_picker.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'theme.dart';
 
 // Eyeballed values comparing with a native picker to produce the right
@@ -390,9 +393,64 @@ class _CupertinoPickerState extends State<CupertinoPicker> {
       ),
     );
 
-    return DecoratedBox(
+    final Widget decorated = DecoratedBox(
       decoration: BoxDecoration(color: resolvedBackgroundColor),
       child: result,
+    );
+
+    return _buildNative(context, decorated, textStyle) ?? decorated;
+  }
+
+  /// The real `UIPickerView` for this picker, or null when it should keep
+  /// painting itself.
+  ///
+  /// [sizedBy] is the subtree built above. It stays in the tree, laid out and
+  /// unpainted, because [_effectiveController] is attached to the
+  /// [ListWheelScrollView] inside it: turning the native wheel jumps that one,
+  /// and upstream's own listener then reports the change and plays the
+  /// selection haptic. See [NativeCupertinoPicker].
+  Widget? _buildNative(BuildContext context, Widget sizedBy, TextStyle textStyle) {
+    final List<String>? titles = NativeCupertinoPicker.describeTitles(widget.childDelegate);
+    final String? fallback = NativeCupertinoPicker.fallbackReason(
+      childDelegate: widget.childDelegate,
+      looping: widget.childDelegate is ListWheelChildLoopingListDelegate,
+      diameterRatio: widget.diameterRatio,
+      offAxisFraction: widget.offAxisFraction,
+      useMagnifier: widget.useMagnifier,
+      magnification: widget.magnification,
+      squeeze: widget.squeeze,
+      selectionOverlay: widget.selectionOverlay,
+      titlesDescribed: titles != null,
+    );
+    if (!CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.picker,
+      fallback: fallback,
+    )) {
+      return null;
+    }
+    if (titles == null) {
+      return null;
+    }
+    return NativeCupertinoPicker(
+      titles: titles,
+      selectedIndex: _effectiveController.selectedItem.clamp(0, titles.length - 1),
+      itemExtent: widget.itemExtent,
+      textStyle: textStyle,
+      backgroundColor: widget.backgroundColor,
+      sizedBy: sizedBy,
+      onSelectedIndexChanged: (int index) {
+        if (index < 0 || index >= titles.length) {
+          return;
+        }
+        if (_effectiveController.selectedItem == index) {
+          return;
+        }
+        // The native wheel has already turned and played its own feedback, so
+        // the Flutter wheel follows instantly. jumpToItem is what makes
+        // upstream's _handleScroll run, which is what reports the change.
+        _effectiveController.jumpToItem(index);
+      },
     );
   }
 }

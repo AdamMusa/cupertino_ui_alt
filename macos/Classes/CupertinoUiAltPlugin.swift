@@ -10,8 +10,31 @@ import FlutterMacOS
 /// The view-type strings must stay in step with
 /// `CupertinoNativeControl.viewType` on the Dart side.
 public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
+  /// The presenters this plugin owns, kept alive for the life of the engine.
+  ///
+  /// A platform-view factory is retained by the registrar when it is
+  /// registered, but a presenter is only a channel handler and nothing else
+  /// holds it. `registrar.publish` stores exactly one value per plugin, so
+  /// publishing a second presenter would release the first; the method-call
+  /// handler captures itself weakly and would then swallow every call in
+  /// silence, which is a dialog that never opens. One published instance owns
+  /// them both instead.
+  private var presenters: [NSObject] = []
+
   public static func register(with registrar: FlutterPluginRegistrar) {
     let messenger = registrar.messenger
+    let plugin = CupertinoUiAltPlugin()
+    registrar.publish(plugin)
+
+    // Alerts are presented by the application rather than embedded, so the
+    // presenter is a plain channel handler and not a platform-view factory.
+    plugin.presenters.append(
+      NativeAlertPresenter(messenger: messenger, registrar: registrar))
+    // AppKit can pop a menu up at a point, so CupertinoMenuAnchor gets a real
+    // NSMenu here. UIKit has no equivalent, which is why there is no iOS
+    // counterpart to this file; see cupertinoNativeMenusAvailable.
+    plugin.presenters.append(
+      NativeMenuPresenter(messenger: messenger, registrar: registrar))
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(
@@ -32,7 +55,14 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeButtonView.self, as: "cupertino_ui_alt/button")
     register(NativeIconView.self, as: "cupertino_ui_alt/icon")
     register(NativeMaterialView.self, as: "cupertino_ui_alt/bar_material")
+    register(NativeSegmentedControlView.self, as: "cupertino_ui_alt/segmented_control")
+    register(
+      NativeSegmentedControlView.self,
+      as: "cupertino_ui_alt/sliding_segmented_control"
+    )
     register(NativeDatePickerView.self, as: "cupertino_ui_alt/date_picker")
+    register(NativeTextFieldView.self, as: "cupertino_ui_alt/text_field")
+    register(NativeTextFieldView.self, as: "cupertino_ui_alt/search_text_field")
     // No tab bar here: AppKit has no bottom tab bar. A Mac app puts that
     // navigation in a toolbar or a sidebar, so CupertinoTabBar keeps its
     // Flutter-painted look. See CupertinoNativeBackend.supportedControls.

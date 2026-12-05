@@ -178,6 +178,11 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.barMaterial,
     CupertinoNativeControl.datePicker,
     CupertinoNativeControl.timerPicker,
+    CupertinoNativeControl.picker,
+    CupertinoNativeControl.segmentedControl,
+    CupertinoNativeControl.slidingSegmentedControl,
+    CupertinoNativeControl.textField,
+    CupertinoNativeControl.searchTextField,
   };
 
   static const Set<CupertinoNativeControl> _macOSControls = <CupertinoNativeControl>{
@@ -191,6 +196,10 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.icon,
     CupertinoNativeControl.barMaterial,
     CupertinoNativeControl.datePicker,
+    CupertinoNativeControl.segmentedControl,
+    CupertinoNativeControl.slidingSegmentedControl,
+    CupertinoNativeControl.textField,
+    CupertinoNativeControl.searchTextField,
   };
 
   /// Whether [control] should render natively at [context].

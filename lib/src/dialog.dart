@@ -25,6 +25,8 @@ import 'constants.dart';
 import 'cupertino_focus_halo.dart';
 import 'interface_level.dart';
 import 'localizations.dart';
+import 'native/backends/native_alert_dialog.dart';
+import 'native/native_alert.dart';
 import 'scrollbar.dart';
 import 'theme.dart';
 
@@ -448,6 +450,16 @@ class _CupertinoAlertDialogState extends State<CupertinoAlertDialog> {
 
   @override
   Widget build(BuildContext context) {
+    if (cupertinoNativeAlertsAvailable(context)) {
+      final CupertinoNativeAlert? alert = NativeAlertDescriber.describeDialog(widget);
+      if (alert != null) {
+        // The route around this widget stays exactly as it was, so the
+        // actions' own callbacks — and the Navigator.pop almost every one of
+        // them makes — keep working from this context. What goes is the
+        // painted alert: UIKit presents the real one. See NativeAlertPresenter.
+        return NativeAlertPresenter(alert: alert);
+      }
+    }
     final CupertinoLocalizations localizations = CupertinoLocalizations.of(context);
     final bool isInAccessibilityMode = _isInAccessibilityMode(context);
     return CupertinoUserInterfaceLevel(
@@ -1322,6 +1334,13 @@ class _CupertinoActionSheetState extends State<CupertinoActionSheet> {
   @override
   Widget build(BuildContext context) {
     assert(debugCheckHasMediaQuery(context));
+
+    if (cupertinoNativeAlertsAvailable(context)) {
+      final CupertinoNativeAlert? alert = NativeAlertDescriber.describeActionSheet(widget);
+      if (alert != null) {
+        return NativeAlertPresenter(alert: alert);
+      }
+    }
 
     /*
      *  ╭─────────────────╮  ↑                ↑

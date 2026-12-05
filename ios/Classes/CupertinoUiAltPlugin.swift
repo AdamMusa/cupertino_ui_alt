@@ -10,8 +10,25 @@ import UIKit
 /// The view-type strings must stay in step with
 /// `CupertinoNativeControl.viewType` on the Dart side.
 public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
+  /// The presenters this plugin owns, kept alive for the life of the engine.
+  ///
+  /// A platform-view factory is retained by the registrar when it is
+  /// registered, but a presenter is only a channel handler and nothing else
+  /// holds it. `registrar.publish` stores exactly one value per plugin, so a
+  /// second published presenter would release the first; the method-call
+  /// handler captures itself weakly and would then swallow every call in
+  /// silence, which is a dialog that never opens. One published instance owns
+  /// them all instead.
+  private var presenters: [NSObject] = []
+
   public static func register(with registrar: FlutterPluginRegistrar) {
     let messenger = registrar.messenger()
+    let plugin = CupertinoUiAltPlugin()
+    registrar.publish(plugin)
+
+    // Alerts are presented by the application rather than embedded, so the
+    // presenter is a plain channel handler and not a platform-view factory.
+    plugin.presenters.append(NativeAlertPresenter(messenger: messenger))
 
     func register<View: NativeControlPlatformView>(_ type: View.Type, as viewType: String) {
       registrar.register(
@@ -45,8 +62,16 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeIconView.self, as: "cupertino_ui_alt/icon")
     register(NativeTabBarView.self, as: "cupertino_ui_alt/tab_bar")
     register(NativeMaterialView.self, as: "cupertino_ui_alt/bar_material")
+    register(NativeSegmentedControlView.self, as: "cupertino_ui_alt/segmented_control")
+    register(
+      NativeSegmentedControlView.self,
+      as: "cupertino_ui_alt/sliding_segmented_control"
+    )
     register(NativeDatePickerView.self, as: "cupertino_ui_alt/date_picker")
     register(NativeDatePickerView.self, as: "cupertino_ui_alt/timer_picker")
+    register(NativePickerView.self, as: "cupertino_ui_alt/picker")
+    register(NativeTextFieldView.self, as: "cupertino_ui_alt/text_field")
+    register(NativeSearchTextFieldView.self, as: "cupertino_ui_alt/search_text_field")
     // No checkbox or radio here: UIKit has neither control. See
     // CupertinoNativeBackend.supportedControls.
   }

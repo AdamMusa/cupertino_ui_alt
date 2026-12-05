@@ -11,7 +11,11 @@ import 'button.dart';
 import 'colors.dart';
 import 'icons.dart';
 import 'localizations.dart';
+import 'native/backends/native_text_field.dart';
+import 'native/native_backend.dart';
+import 'native/native_control.dart';
 import 'text_field.dart';
+import 'theme.dart';
 
 export 'package:flutter/services.dart' show SmartDashesType, SmartQuotesType;
 
@@ -512,6 +516,123 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
     return animatedInsets ?? insets;
   }
 
+  /// The real `UISearchTextField`/`NSSearchField` for this field, or null when
+  /// it should keep painting itself.
+  ///
+  /// Not routed through [CupertinoTextField]'s own native path, because the
+  /// system search field brings its own magnifier glyph and its own clear
+  /// button: handing it [prefix] and [suffix] as well would show each of them
+  /// twice. Those widgets are still built — they are what the box is measured
+  /// from, so a native search field is exactly as tall as the painted one,
+  /// icons and insets included.
+  Widget? _buildNative(
+    BuildContext context, {
+    required BoxDecoration decoration,
+    required String placeholder,
+    required TextStyle placeholderStyle,
+    required Widget prefix,
+    required Widget suffix,
+  }) {
+    final String? fallback =
+        CupertinoNativeBackend.describeFallback(<String, bool>{
+          // UISearchTextField's clear button clears the field, which is
+          // exactly what the default suffix does. A caller who put their own
+          // behaviour on it means something else by that button.
+          'onSuffixTap replaces the clear button\'s behaviour': widget.onSuffixTap != null,
+          'cursorWidth is not the default': widget.cursorWidth != 2.0,
+          'cursorHeight is set': widget.cursorHeight != null,
+          'restorationId is set': widget.restorationId != null,
+        }) ??
+        NativeCupertinoTextField.fallbackReason(
+          inputFormatters: null,
+          maxLines: 1,
+          minLines: null,
+          expands: false,
+          prefix: null,
+          suffix: null,
+          strutStyle: null,
+          selectionControls: null,
+          contextMenuBuilder: null,
+          spellCheckConfiguration: null,
+          magnifierConfiguration: null,
+          contentInsertionConfiguration: null,
+          undoController: null,
+          scrollController: null,
+          restorationId: null,
+          showCursor: null,
+          cursorWidth: 2.0,
+          cursorHeight: null,
+          enableInteractiveSelection: true,
+          obscuringCharacter: null,
+          textAlignVertical: null,
+          decoration: decoration,
+          defaultContextMenu: true,
+        );
+    if (!CupertinoNativeBackend.shouldRenderNatively(
+      context,
+      CupertinoNativeControl.searchTextField,
+      fallback: fallback,
+    )) {
+      return null;
+    }
+
+    final TextStyle textStyle = CupertinoTheme.of(context).textTheme.textStyle.merge(widget.style);
+    final EdgeInsets padding = _animatedInsets(
+      context,
+      widget.padding,
+    ).resolve(Directionality.of(context));
+
+    return NativeCupertinoTextField(
+      controller: _effectiveController,
+      focusNode: _effectiveFocusNode,
+      enabled: widget.enabled ?? true,
+      readOnly: false,
+      obscureText: false,
+      autofocus: widget.autofocus,
+      keyboardType: widget.keyboardType ?? TextInputType.text,
+      textInputAction: TextInputAction.search,
+      textCapitalization: TextCapitalization.none,
+      textAlign: TextAlign.start,
+      autocorrect: widget.autocorrect,
+      enableSuggestions: true,
+      searchStyle: true,
+      // A search field's box is the system's own, whatever decoration the
+      // caller handed the widget: UISearchTextField and NSSearchField draw
+      // theirs and have no way to be told otherwise.
+      chrome: NativeTextFieldChrome.system,
+      placeholder: placeholder,
+      placeholderStyle: placeholderStyle,
+      style: textStyle,
+      cursorColor: widget.cursorColor,
+      backgroundColor: decoration.color,
+      borderRadius: switch (decoration.borderRadius) {
+        final BorderRadius radius => radius.topLeft.x,
+        _ => null,
+      },
+      padding: padding,
+      clearButtonMode: widget.suffixMode.index,
+      autofillHints: const <String>[],
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      onTap: widget.onTap,
+      // The painted icons and insets, laid out and not painted, so the native
+      // field is the height upstream's would have been.
+      sizedBy: Container(
+        decoration: decoration,
+        child: Padding(
+          padding: padding,
+          child: Row(
+            children: <Widget>[
+              prefix,
+              Expanded(child: Text('\u200b', style: textStyle, maxLines: 1)),
+              suffix,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final String placeholder =
@@ -570,6 +691,17 @@ class _CupertinoSearchTextFieldState extends State<CupertinoSearchTextField> wit
         ),
       ),
     );
+
+    if (_buildNative(
+      context,
+      decoration: decoration,
+      placeholder: placeholder,
+      placeholderStyle: placeholderStyle,
+      prefix: prefix,
+      suffix: suffix,
+    ) case final Widget native) {
+      return native;
+    }
 
     return CupertinoTextField(
       controller: _effectiveController,
