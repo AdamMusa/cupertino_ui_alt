@@ -213,6 +213,8 @@ class _GalleryPageState extends State<GalleryPage> {
   List<String> _tokens = <String>['ada@example.com', 'grace@example.com'];
   String _clickedComponent = 'none yet';
   double _capacity = 62;
+  String _lastHelp = 'none yet';
+  bool _advancedOpen = false;
 
   // The presenters. Each reports what came back so the row says what the
   // system actually did, which for these four is the whole point: there is no
@@ -1339,6 +1341,54 @@ class _GalleryPageState extends State<GalleryPage> {
                   wide: true,
                   build: (BuildContext context) =>
                       const CupertinoBox(style: CupertinoBoxStyle.separator),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Help and disclosure',
+              footer:
+                  'Two more bezel styles on a real NSButton, and the reason '
+                  'neither needs a SwiftUI host: AppKit has no help-button '
+                  'class and no disclosure class, only NSBezelStyleHelpButton '
+                  'and NSBezelStyleDisclosure. Both ignore their title — '
+                  'measured, each reports the same intrinsic size for a title '
+                  'of 0, 1, 8 and 40 characters — so the string is an '
+                  'accessibility label and the size is the system\'s: 24 '
+                  'points for the help button, a flat 13 for the bare '
+                  'chevron. The chevron turns under the click rather than a '
+                  'frame later, because the button is a pushOnPushOff and '
+                  'AppKit flips the state itself. UIKit has neither control, '
+                  'so on iOS both are painted, in the direction a real '
+                  'NSButton draws them.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  label: 'Help',
+                  note: 'Last press: $_lastHelp',
+                  build: (BuildContext context) => CupertinoHelpButton(
+                    semanticsLabel: 'Help with the showcase',
+                    onPressed: () => setState(
+                      () => _lastHelp = DateTime.now().toIso8601String().substring(11, 19),
+                    ),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Disclosure',
+                  note: _advancedOpen ? 'Open: the chevron points down.' : 'Closed.',
+                  build: (BuildContext context) => CupertinoDisclosureButton(
+                    expanded: _advancedOpen,
+                    semanticsLabel: 'Advanced',
+                    onChanged: (bool open) => setState(() => _advancedOpen = open),
+                  ),
+                ),
+                _ShowcaseRow(
+                  label: 'Bezeled',
+                  note: 'The same chevron inside a push button.',
+                  build: (BuildContext context) => CupertinoDisclosureButton(
+                    expanded: _advancedOpen,
+                    style: CupertinoDisclosureButtonStyle.bezeled,
+                    semanticsLabel: 'Advanced',
+                    onChanged: (bool open) => setState(() => _advancedOpen = open),
+                  ),
                 ),
               ],
             ),

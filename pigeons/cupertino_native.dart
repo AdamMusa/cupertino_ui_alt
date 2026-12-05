@@ -1268,6 +1268,103 @@ abstract class LevelIndicatorEvents {
   void onChanged(double value);
 }
 
+/// Which of the two disclosure bezels an `NSButton` wears.
+///
+/// Both draw the same chevron and carry the same state; they differ in whether
+/// there is a button around it, and in size -- `.disclosure` is a flat 13 by 13
+/// at every `controlSize`, `.pushDisclosure` the usual 16/20/24/28 ladder.
+/// Measured on macOS 27.
+enum NativeDisclosureStyle {
+  /// `NSBezelStyleDisclosure`: the bare chevron, 13 by 13.
+  plain,
+
+  /// `NSBezelStylePushDisclosure`: the same chevron inside a push button,
+  /// 24 by 24 at the regular control size.
+  bezeled,
+}
+
+/// `NSButton` at `NSBezelStyleHelpButton` -- the circled question mark a Mac
+/// puts in the corner of a sheet.
+///
+/// There is no title here, and that is the control rather than an omission:
+/// measured, this bezel reports the same 24 by 24 for a title of 0, 1, 8 and 40
+/// characters, where a push button goes from 34 to 475. The string is still
+/// worth sending, because it is what reaches the accessibility tree -- so it is
+/// named `label` rather than `title`, to say what it is for.
+class HelpButtonProperties {
+  HelpButtonProperties({this.theme, this.textDirection, this.label, this.enabled});
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// What the button announces itself as. `NSButton.title`, which this bezel
+  /// style never draws.
+  String? label;
+
+  /// Whether the button can be pressed. `NSControl.isEnabled`.
+  bool? enabled;
+}
+
+@HostApi()
+abstract class HelpButtonApi {
+  void setProperties(HelpButtonProperties properties);
+}
+
+@FlutterApi()
+abstract class HelpButtonEvents {
+  /// The user pressed the button.
+  void onPressed();
+}
+
+/// `NSButton` at one of the two disclosure bezels -- the chevron that opens a
+/// section.
+///
+/// Like the help button, this draws no title and reports the same intrinsic
+/// size whatever the string is, so the string is a label. What it does draw is
+/// the state: measured by comparing bitmaps, `.off` and `.on` differ -- and
+/// which way the chevron points is not the same answer for the two styles.
+/// `.disclosure` points right when off and down when on; `.pushDisclosure`,
+/// which is the "show more / show less" button, points down when off and up
+/// when on.
+class DisclosureButtonProperties {
+  DisclosureButtonProperties({
+    this.theme,
+    this.textDirection,
+    this.label,
+    this.style,
+    this.expanded,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// What the button announces itself as. `NSButton.title`, never drawn.
+  String? label;
+
+  /// Which bezel to wear. `NSButton.bezelStyle`.
+  NativeDisclosureStyle? style;
+
+  /// Whether the section this opens is open. `NSButton.state`, where `.on` is
+  /// the chevron pointing down.
+  bool? expanded;
+
+  /// Whether the button can be pressed. `NSControl.isEnabled`.
+  bool? enabled;
+}
+
+@HostApi()
+abstract class DisclosureButtonApi {
+  void setProperties(DisclosureButtonProperties properties);
+}
+
+@FlutterApi()
+abstract class DisclosureButtonEvents {
+  /// The user pressed the chevron, which reports the state it moved to rather
+  /// than the fact of the press.
+  void onChanged(bool expanded);
+}
+
 /// `UIPasteControl.DisplayMode`.
 enum NativePasteControlDisplayMode {
   iconAndLabel,

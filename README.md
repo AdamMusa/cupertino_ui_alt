@@ -27,7 +27,7 @@ than taken on trust:
 * **Truly native.** Not "native-looking". The control is the system's own
   class, its metrics are read from the running OS rather than written down
   here, its modals are the system's, and its materials are asked for by name.
-* **Above and beyond `cupertino_ui`.** Seventeen embedded controls, four
+* **Above and beyond `cupertino_ui`.** Nineteen embedded controls, four
   presented system interfaces, three framework views and a drawer that
   upstream has no counterpart for.
 
@@ -108,8 +108,8 @@ entirely from a string in your own binary does not load either.
 
 | Platform | What renders |
 |---|---|
-| iOS 15+ | 27 of the 35 entries in `CupertinoNativeControl` as real UIKit views |
-| macOS 11+ | 27 of the 35 as real AppKit views |
+| iOS 15+ | 27 of the 37 entries in `CupertinoNativeControl` as real UIKit views |
+| macOS 11+ | 29 of the 37 as real AppKit views |
 | Android, web, Linux, Windows | upstream's painted implementation, unchanged |
 | `flutter test` | upstream's painted implementation, unchanged |
 
@@ -393,7 +393,7 @@ the export block at the end of
 [`lib/cupertino_ui_alt.dart`](lib/cupertino_ui_alt.dart), which is the complete
 list of this package's additions to upstream's API surface.
 
-### Seventeen embedded controls
+### Nineteen embedded controls
 
 | Widget | iOS | macOS |
 |---|---|---|
@@ -414,20 +414,41 @@ list of this package's additions to upstream's API surface.
 | `CupertinoPathControl` | — (composed) | `NSPathControl` |
 | `CupertinoLevelIndicator` | — (composed) | `NSLevelIndicator` |
 | `CupertinoBox` | — (painted) | `NSBox` |
+| `CupertinoHelpButton` | — (painted) | `NSButton` (help bezel) |
+| `CupertinoDisclosureButton` | — (painted) | `NSButton` (disclosure bezel) |
 
-The macOS-only five at the bottom are not iOS work outstanding. There is no
-`UIComboBox`, no token field, no path control, no level indicator and no
-grouping box: an iPhone picks from a sheet rather than a drop-down attached to a
-field, addresses a file through a document picker rather than a clickable path,
-shows a level with a progress view, and groups controls in an inset list section
-rather than in a titled frame. So on iOS — and on Android, the web and Linux —
-these five are this package's own implementation *always*, which makes that
+The macOS-only seven at the bottom are not iOS work outstanding. There is no
+`UIComboBox`, no token field, no path control, no level indicator, no grouping
+box, no help button and no disclosure control: an iPhone picks from a sheet
+rather than a drop-down attached to a field, addresses a file through a
+document picker rather than a clickable path, shows a level with a progress
+view, groups controls in an inset list section rather than in a titled frame,
+puts help in a navigation bar item, and expands a row in place. So on iOS — and
+on Android, the web and Linux — these seven are this package's own
+implementation *always*, which makes that
 implementation the control rather than a fallback, and it is the one the test
 suite covers. Each is still shaped by the real class:
 `CupertinoLevelIndicator`'s scale runs 0 to 5 by default because
 `NSLevelIndicator.maxValue` does, and its `discreteCapacity` and `rating` styles
 read that range as a count, so a percentage gauge says `max: 100` and a rating
 out of five says nothing.
+
+The help button and the disclosure control are both an `NSButton` wearing a
+bezel style — `NSBezelStyleHelpButton` and `NSBezelStyleDisclosure` — which is
+why neither needs a SwiftUI host, and is the correction that came out of #99.
+Both ignore their title: measured, each reports the same intrinsic size for a
+title of 0, 1, 8 and 40 characters, so what the widget takes is an
+accessibility label and the size is the system's — 24 points for the help
+button, a flat 13 for the bare chevron, and 24 for the bezeled one. The chevron
+turns under the click rather than a frame later, because AppKit flips the state
+itself and the push that follows finds the control already there.
+
+Their two styles also do not point the same way, which is worth knowing before
+it looks like a bug. Read pixel by pixel from a button in a real window,
+`NSBezelStyleDisclosure` points right when collapsed and down when expanded,
+the way a sidebar's triangle turns, while `NSBezelStylePushDisclosure` — the
+"show more / show less" button — points down when collapsed and up when
+expanded. The painted versions follow each, and a test holds them apart.
 
 `CupertinoBox` is the Mac's grouping box — the titled frame a System Settings
 pane is built out of, and what SwiftUI calls a `GroupBox`. It is also the one
@@ -774,10 +795,10 @@ skipped or deleted.
 
 ```
 $ flutter analyze lib test example   ->  No issues found!
-$ flutter test                       ->  2435 passed, 6 skipped, 0 failed
+$ flutter test                       ->  2458 passed, 6 skipped, 0 failed
 ```
 
-1964 of those are upstream's. The other 471 — `test/native/` plus
+1964 of those are upstream's. The other 494 — `test/native/` plus
 `test/api_parity_test.dart` — are this package's own, and they cover what
 upstream's cannot see: upstream's suite runs with the native backend off, so it
 tests the Flutter-painted half of every widget and never reaches the other one.
@@ -806,8 +827,8 @@ byte-for-byte apart from the mechanical import rewrite.
 
 There is no string anywhere between a Cupertino widget and the UIKit or AppKit
 control under it. One Pigeon schema,
-[`pigeons/cupertino_native.dart`](pigeons/cupertino_native.dart) — 3397 lines,
-38 `@HostApi` and 29 `@FlutterApi` declarations and 38 enums — generates both
+[`pigeons/cupertino_native.dart`](pigeons/cupertino_native.dart) — 3494 lines,
+40 `@HostApi` and 31 `@FlutterApi` declarations and 39 enums — generates both
 sides: a
 properties struct per control, real enums instead of `"actionSheet"` and
 `"ultraThin"`, and a host/flutter pair bound to each platform view's own id. A
@@ -889,10 +910,12 @@ closure of `@interface` over the framework headers, rooted at `UIView` /
 `UIViewController` / `NSView` / `NSViewController` / `NSWindow`, cross-
 referenced against what this package's Swift actually names. Its result:
 
-* **Twelve real gaps** at the time of the audit, tracked as #89 through #99;
-  `NSBox` has since been built as `CupertinoBox` (#91), so eleven are left. The
-  glass *containers* (`UIGlassContainerEffect`, `NSGlassEffectContainerView`)
-  and the background-extension views are iOS 26 / macOS 26 effects this package
+* **Twelve real gaps** at the time of the audit, tracked as #89 through #99.
+  `NSBox` has since been built as `CupertinoBox` (#91), and the help button and
+  disclosure control as `CupertinoHelpButton` and `CupertinoDisclosureButton`
+  (#103) — the two that #99 had wrongly counted as needing SwiftUI. The glass
+  *containers* (`UIGlassContainerEffect`, `NSGlassEffectContainerView`) and the
+  background-extension views are iOS 26 / macOS 26 effects this package
   half-adopted; `NSStatusItem`, `NSPredicateEditor` / `NSRuleEditor` and
   `NSScrubber` are AppKit controls with no widget here; and
   `UITextFormattingViewController`, `UIReferenceLibraryViewController`,
@@ -943,8 +966,9 @@ only its `BackdropFilter` is replaced by a real system material.
 Some controls exist **only** in SwiftUI, with no UIKit or AppKit class behind
 them at all. `Gauge`'s circular styles are the clearest case: checked against
 the iOS 27.2 and macOS 27.2 headers, `Gauge` appears nowhere in either
-framework. `DisclosureGroup`, `ControlGroup`, `HelpLink` and `LabeledContent`
-are in the same position.
+framework. `ControlGroup` and `LabeledContent` are in the same position. `HelpLink` and
+the chevron inside a `DisclosureGroup` were on that list and should not have
+been: both are an `NSButton` with a bezel style, and both are built (#103).
 
 This package hosts no SwiftUI today — `import SwiftUI`, `UIHostingController`
 and `NSHostingView` appear nowhere in `ios/Classes` or `macos/Classes` — and
