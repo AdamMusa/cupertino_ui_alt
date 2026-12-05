@@ -36,6 +36,15 @@ int32_t cupertino_ui_alt_is_reduce_motion_enabled(void);
 int32_t cupertino_ui_alt_is_reduce_transparency_enabled(void);
 int32_t cupertino_ui_alt_is_increase_contrast_enabled(void);
 
+// Returns the height in points that one of the system's standard bars gives
+// itself, read from the bar rather than hardcoded, or 0 when this platform has
+// no such bar. `bar` is a CupertinoSystemBar index: 0 toolbar, 1 tab bar,
+// 2 navigation bar.
+//
+// These are not constants: UIKit took the standard toolbar from 44 points to
+// 48 and the navigation bar from 44 to 54 in iOS 26.
+double cupertino_ui_alt_system_bar_height(int32_t bar);
+
 // Plays a haptic. `style` is a CupertinoHapticStyle index:
 // 0 light, 1 medium, 2 heavy, 3 selection, 4 success, 5 warning, 6 error.
 void cupertino_ui_alt_trigger_haptic(int32_t style);

@@ -691,21 +691,36 @@ integer division truncates down.
 
 ## The extras
 
-`CupertinoNativeSystem` is the only addition to upstream's *control* API
-surface. It
-reads system traits synchronously over `dart:ffi`, with no `MethodChannel`
-round trip, because a widget needs them during `build()`:
+`CupertinoNativeSystem` reads system traits synchronously over `dart:ffi`,
+with no `MethodChannel` round trip, because a widget needs them during
+`build()`:
 
 ```dart
 CupertinoNativeSystem.accentColor            // Flutter exposes no equivalent
 CupertinoNativeSystem.isIncreaseContrastEnabled  // nor this
 CupertinoNativeSystem.isSystemDarkMode       // the system's, not the app's
 CupertinoNativeSystem.isReduceMotionEnabled
+CupertinoNativeSystem.systemBarHeight(CupertinoSystemBar.toolbar);
 CupertinoNativeSystem.triggerHaptic(CupertinoHapticStyle.medium);
 ```
 
 Every member returns null, or does nothing, when the native side is not linked
 in — so code that uses them still runs in tests and on other platforms.
+
+### Why a bar's height is asked for and not written down
+
+`systemBarHeight` is there because a hardcoded system metric goes stale. iOS 26
+took the standard `UIToolbar` from 44 points to 48, and `UINavigationBar` from
+44 to 54. This package had `44` in it, so on iOS 26 and later it painted a
+44-point box and handed a real `UIToolbar` that box to fill — four points of a
+system control squeezed, on every toolbar in the package. That was #78.
+
+So nothing here pins a number UIKit can change. The composed bar — which is
+also the *measure* the native bar fills — sizes itself from what a `UIToolbar`
+says it wants, on the runtime the app is actually running on. Where there is no
+`UIToolbar` to ask (macOS, Android, the web, `flutter test`) the answer is null
+and the fallback is `kMinInteractiveDimensionCupertino`, which is the right
+number for a bar Flutter paints with no system control behind it.
 
 ## Requirements
 

@@ -36,8 +36,11 @@ final class NativeToolbarView: TypedNativeControlPlatformView<ToolbarProperties>
   private var applied: ToolbarProperties?
 
   override func build() {
-    // A bar fills the box Flutter measured for it; the Dart side sized that
-    // box from the same 44-point metric UIKit uses for a standard toolbar.
+    // A bar fills the box Flutter measured for it, and the Dart side sized
+    // that box by asking a `UIToolbar` its own intrinsic height through the
+    // FFI bridge -- not from a constant. It used to say 44 here, which was a
+    // standard toolbar's height through iOS 18 and is four points short of one
+    // from iOS 26. See #78 and `cupertino_ui_alt_system_bar_height`.
     container.install(toolbar, fillsContainer: true)
   }
 

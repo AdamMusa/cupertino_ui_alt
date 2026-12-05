@@ -83,6 +83,19 @@ public func cupertinoUiAltIsIncreaseContrastEnabled() -> Int32 {
   }
 }
 
+/// Always 0: AppKit has no counterpart to any of the bars this asks about.
+///
+/// A Mac's chrome is an `NSToolbar` owned by the window, whose height is the
+/// window's business and not a view's to ask for, and there is no tab bar or
+/// navigation bar at all. The Dart side reads 0 as "this platform has no such
+/// bar" and keeps its own Cupertino metric, which is the right answer on a Mac:
+/// the bars it draws there are Flutter's, with no system control behind them to
+/// match.
+@_cdecl("cupertino_ui_alt_system_bar_height")
+public func cupertinoUiAltSystemBarHeight(_ bar: Int32) -> Double {
+  return 0
+}
+
 @_cdecl("cupertino_ui_alt_trigger_haptic")
 public func cupertinoUiAltTriggerHaptic(_ style: Int32) {
   // macOS has no Taptic Engine outside Force Touch trackpads, and

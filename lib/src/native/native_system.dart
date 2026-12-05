@@ -33,6 +33,35 @@ enum CupertinoHapticStyle {
   error,
 }
 
+/// A standard system bar whose height can be asked of the system.
+///
+/// The order is the `bar` index the FFI bridge takes and must not be
+/// rearranged.
+enum CupertinoSystemBar {
+  /// `UIToolbar` at its standard height.
+  ///
+  /// 44 points through iOS 18 and 48 from iOS 26, which is why
+  /// [CupertinoNativeSystem.systemBarHeight] exists at all.
+  toolbar,
+
+  /// `UITabBar` at its standard height, as the bar reports it.
+  ///
+  /// Read this one with care: a `UITabBar` includes the bottom safe-area inset
+  /// in its own intrinsic height. Measured on an iPhone 17e running iOS 27,
+  /// whose bottom inset is 34 points, it reports 83 — not a bar height to add
+  /// an inset to. [CupertinoTabBar] does not lay out against this; its
+  /// `height` is upstream's API and adds the inset itself.
+  tabBar,
+
+  /// `UINavigationBar` at its standard height, with no large title.
+  ///
+  /// 44 points through iOS 18 and 54 from iOS 26. This package paints its own
+  /// navigation bar rather than embedding `UINavigationBar`, so nothing here
+  /// lays out against this one; it is exposed because an app that puts its own
+  /// chrome beside a system bar needs the real number.
+  navigationBar,
+}
+
 /// Synchronous reads of system appearance and accessibility traits, straight
 /// from UIKit/AppKit.
 ///
@@ -84,6 +113,23 @@ abstract final class CupertinoNativeSystem {
   /// This is the trait [CupertinoDynamicColor]'s high-contrast variants are
   /// defined against, and Flutter has no API that reports it.
   static bool? get isIncreaseContrastEnabled => NativeBindings.isIncreaseContrastEnabled;
+
+  /// The height UIKit gives [bar], in points, read from the bar itself.
+  ///
+  /// Null when the bridge is unavailable, and null on macOS: AppKit's window
+  /// chrome is `NSToolbar` and a titlebar accessory, neither of which has a
+  /// height a view can ask for the way a `UIToolbar` does, and neither of
+  /// which this package embeds.
+  ///
+  /// Worth asking rather than hardcoding. These numbers move: iOS 26 took the
+  /// standard toolbar from 44 points to 48 and the navigation bar from 44 to
+  /// 54. A package that pins one of them paints a box of the wrong size around
+  /// a real system control, which is the bug this was added to fix.
+  ///
+  /// Read on every call, not cached, because the answer can change under the
+  /// app — see the note on caching in the bridge.
+  static double? systemBarHeight(CupertinoSystemBar bar) =>
+      NativeBindings.systemBarHeight(bar.index);
 
   /// Plays [style] synchronously, with no channel round trip.
   ///

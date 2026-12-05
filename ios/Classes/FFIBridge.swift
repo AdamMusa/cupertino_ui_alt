@@ -88,6 +88,78 @@ public func cupertinoUiAltIsIncreaseContrastEnabled() -> Int32 {
   onMainThread(default: 0) { UIAccessibility.isDarkerSystemColorsEnabled ? 1 : 0 }
 }
 
+/// The bars `cupertino_ui_alt_system_bar_height` can be asked about.
+///
+/// The raw values are the `CupertinoSystemBar` indices in
+/// `lib/src/native/native_system.dart` and must stay in step with them.
+private enum SystemBar: Int32 {
+  case toolbar = 0
+  case tabBar = 1
+  case navigationBar = 2
+
+  func makeView() -> UIView {
+    switch self {
+    case .toolbar: return UIToolbar()
+    case .tabBar: return UITabBar()
+    case .navigationBar: return UINavigationBar()
+    }
+  }
+}
+
+/// Measured heights, keyed by bar and by the Dynamic Type size they were
+/// measured at.
+///
+/// Keyed by the content size category because a bar's height tracks it, so one
+/// cached number would go stale the moment the user moved the Dynamic Type
+/// slider. Keyed rather than recomputed because this is read from `build()`:
+/// allocating a `UIToolbar` to ask it its height, on every build of every
+/// toolbar in an app, is not a cost worth paying for a number that changes
+/// about never.
+private var measuredBarHeights: [Int32: [UIContentSizeCategory: Double]] = [:]
+
+/// The height the system gives one of its standard bars, in points.
+///
+/// Asked of a real instance of the bar rather than hardcoded, because these
+/// numbers are not constants: iOS 26 took the standard toolbar from 44 points
+/// to 48 and the navigation bar from 44 to 54. A Dart side that pinned the
+/// older number painted a 44-point box around a 48-point `UIToolbar`.
+///
+/// `intrinsicContentSize` is the right question to ask. It is what UIKit itself
+/// uses to lay a bar out when nothing else constrains it, so it is the same
+/// number a bar gets as a view controller's toolbar or as an
+/// `inputAccessoryView` — both of which were measured to confirm it.
+///
+/// ## Why the answer is not cached until there is a key window
+///
+/// A bar created before UIKit's appearance machinery has a window to resolve
+/// against reports the *legacy* metric: measured on iOS 27, a `UIToolbar` made
+/// inside `scene(_:willConnectTo:)` says 44 and only says 48 from a later
+/// runloop turn. Caching that first answer would pin the stale number for the
+/// life of the process — the exact bug this function exists to remove, with an
+/// extra layer. So a reading taken while there is no key window is returned but
+/// not kept, and the next call measures again.
+@_cdecl("cupertino_ui_alt_system_bar_height")
+public func cupertinoUiAltSystemBarHeight(_ bar: Int32) -> Double {
+  onMainThread(default: 0) {
+    guard let kind = SystemBar(rawValue: bar) else { return 0 }
+
+    let category = UITraitCollection.current.preferredContentSizeCategory
+    if let cached = measuredBarHeights[bar]?[category] {
+      return cached
+    }
+
+    let height = Double(kind.makeView().intrinsicContentSize.height)
+    guard height > 0 else { return 0 }
+
+    let hasKeyWindow = UIApplication.shared.connectedScenes
+      .contains { ($0 as? UIWindowScene)?.keyWindow != nil }
+    if hasKeyWindow {
+      measuredBarHeights[bar, default: [:]][category] = height
+    }
+    return height
+  }
+}
+
 @_cdecl("cupertino_ui_alt_trigger_haptic")
 public func cupertinoUiAltTriggerHaptic(_ style: Int32) {
   // Generators must be created and fired on the main thread, and holding one

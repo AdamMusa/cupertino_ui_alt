@@ -23,6 +23,7 @@ typedef _BoolQuery = int Function();
 typedef _IntQuery = int Function();
 typedef _ColorQuery = int Function();
 typedef _DoubleQuery = double Function();
+typedef _DoubleQueryOf = double Function(int which);
 typedef _HapticCall = void Function(int style);
 
 /// Lazily resolved handles to the native symbols.
@@ -63,6 +64,9 @@ abstract final class NativeBindings {
         ),
         isIncreaseContrastEnabled: process.lookupFunction<Int32 Function(), _BoolQuery>(
           'cupertino_ui_alt_is_increase_contrast_enabled',
+        ),
+        systemBarHeight: process.lookupFunction<Double Function(Int32), _DoubleQueryOf>(
+          'cupertino_ui_alt_system_bar_height',
         ),
         triggerHaptic: process.lookupFunction<Void Function(Int32), _HapticCall>(
           'cupertino_ui_alt_trigger_haptic',
@@ -151,6 +155,29 @@ abstract final class NativeBindings {
     return symbols == null ? null : symbols.isIncreaseContrastEnabled() != 0;
   }
 
+  /// The height the system gives one of its standard bars, in points.
+  ///
+  /// `bar` is a `CupertinoSystemBar` index. Null when the bridge is
+  /// unavailable, and null on a platform that has no such bar — AppKit has no
+  /// counterpart to any of them, so macOS reports none.
+  ///
+  /// Asked of the bar rather than hardcoded because these are not constants:
+  /// UIKit took the standard toolbar from 44 points to 48, and the navigation
+  /// bar from 44 to 54, in iOS 26. A package that pins a system metric to the
+  /// number it had when the package was written paints a box of the wrong size
+  /// around a real control, which is what #78 was.
+  static double? systemBarHeight(int bar) {
+    final _Symbols? symbols = _symbols;
+    if (symbols == null) {
+      return null;
+    }
+    final double height = symbols.systemBarHeight(bar);
+    // 0 is how the native side says "this platform has no such bar"; a
+    // negative or absurd reading means something is wrong and the caller is
+    // better off with its own Cupertino metric.
+    return height > 0.0 && height < 1000.0 ? height : null;
+  }
+
   /// Plays a haptic, synchronously.
   ///
   /// Does nothing when the bridge is unavailable, and nothing on macOS, which
@@ -167,6 +194,7 @@ class _Symbols {
     required this.isReduceMotionEnabled,
     required this.isReduceTransparencyEnabled,
     required this.isIncreaseContrastEnabled,
+    required this.systemBarHeight,
     required this.triggerHaptic,
   });
 
@@ -177,5 +205,6 @@ class _Symbols {
   final _BoolQuery isReduceMotionEnabled;
   final _BoolQuery isReduceTransparencyEnabled;
   final _BoolQuery isIncreaseContrastEnabled;
+  final _DoubleQueryOf systemBarHeight;
   final _HapticCall triggerHaptic;
 }
