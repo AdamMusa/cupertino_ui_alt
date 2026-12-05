@@ -260,8 +260,47 @@ final class NativePhotoPickerPresenter: NSObject, PhotoPickerApi {
     // than through a second one.
     cancellations[id] = { answer([]) }
 
+    // `presentAsSheet` sizes the sheet from the view controller's *view*, not
+    // from its `preferredContentSize`, and the picker's view has no frame
+    // until something gives it one. Measured on macOS 27.0.1: a picker that
+    // advertises 780x620 comes up as a 148x96 sheet -- its view's autolayout
+    // fitting size with no content -- in which the picker's own toolbar items
+    // overlap and there is no room for a photo grid. See #106.
+    //
+    // So the size the picker asks for is passed on rather than invented here,
+    // clamped to the window the sheet is attached to because AppKit does not
+    // clamp it: measured, a 780x620 sheet hangs over a 400x300 window.
+    picker.view.setFrameSize(Self.sheetSize(for: picker, over: host))
     host.presentAsSheet(picker)
     return true
+  }
+
+  /// How big the picker's sheet should be: the size it asks for, never wider
+  /// or taller than the window it is attached to.
+  ///
+  /// Both numbers are the system's. `preferredContentSize` is the picker's own
+  /// opinion -- 780x620 on macOS 27.0.1 -- and the clamp is the host window's
+  /// content rect, so nothing here is a guessed margin. A window that has not
+  /// been laid out yet reports nothing to clamp against, and the picker's own
+  /// size is used as it stands.
+  @available(macOS 13.0, *)
+  static func sheetSize(for picker: PHPickerViewController, over host: NSViewController)
+    -> NSSize
+  {
+    var size = picker.preferredContentSize
+    // A picker that advertises nothing would otherwise be asked for a zero
+    // sheet, which is worse than the collapsed one this fixes.
+    if size.width <= 0 || size.height <= 0 {
+      size = NSSize(width: 780, height: 620)
+    }
+    guard let available = host.view.window?.contentLayoutRect.size,
+      available.width > 0, available.height > 0
+    else {
+      return size
+    }
+    return NSSize(
+      width: min(size.width, available.width),
+      height: min(size.height, available.height))
   }
 
   /// The picker's filter for what the Dart side asked for.
