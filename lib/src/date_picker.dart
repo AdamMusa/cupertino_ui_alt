@@ -568,7 +568,6 @@ class CupertinoDatePicker extends StatefulWidget {
   Widget? _buildNativePicker(BuildContext context) {
     final String? fallback = NativeCupertinoDatePicker.datePickerFallbackReason(
       mode: mode,
-      isMonthYear: mode == CupertinoDatePickerMode.monthYear,
       use24hFormat: use24hFormat,
       systemUses24hFormat: MediaQuery.of(context).alwaysUse24HourFormat,
       dateOrder: dateOrder,

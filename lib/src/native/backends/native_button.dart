@@ -19,6 +19,7 @@ import '../native_backend.dart';
 import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_view.dart';
+import 'native_label.dart';
 
 /// Which `UIButton.Configuration` a [CupertinoButton] corresponds to.
 ///
@@ -208,15 +209,23 @@ class NativeCupertinoButton extends StatefulWidget {
   /// for. A child that is none of those, such as a [Container] or anything
   /// custom, has no native form, so those buttons keep upstream's
   /// implementation and look exactly as they do in `package:cupertino_ui`.
+  ///
+  /// The wrappers [NativeLabel] peels come off first, which they did not
+  /// before #66: a `UIButton` pads and centres its own title, so
+  /// `CupertinoButton(child: Padding(child: Text('Save')))` used to be the
+  /// one place this argument was written down and not applied. They come off
+  /// the [Row] too, so a padded row of an icon and a label is still a native
+  /// button — but not off the row's own children. See [_describeRow].
   static NativeButtonLabel? describe(Widget child) {
-    if (NativeCodec.titleOf(child) case final String title) {
+    final Widget label = NativeLabel.unwrap(child);
+    if (NativeCodec.titleOf(label) case final String title) {
       return NativeButtonLabel.title(title);
     }
-    if (NativeCodec.symbolOf(child) case final String symbol) {
+    if (NativeCodec.symbolOf(label) case final String symbol) {
       return NativeButtonLabel.symbol(symbol);
     }
-    if (child is Row) {
-      return _describeRow(child);
+    if (label is Row) {
+      return _describeRow(label);
     }
     return null;
   }
@@ -234,6 +243,18 @@ class NativeCupertinoButton extends StatefulWidget {
   /// the last is a leading or trailing inset, which is content the system
   /// control lays out itself and has nowhere to keep — so that row keeps the
   /// painter, the same answer [MainAxisSize.max] gets just above.
+  ///
+  /// The row's own children are read through [NativeCodec] and **not** through
+  /// [NativeLabel], which is the one place the shared wrapper set of #66 does
+  /// not reach, and deliberately. Outside a row a wrapper is decoration the
+  /// control re-supplies for itself; inside one it is geometry that moves the
+  /// other part. The only horizontal measurement a `UIButton` can be given
+  /// here is the single gap between its image and its title, summed from the
+  /// childless [SizedBox]es between them — so a `Padding` around the title
+  /// would be an inset with nowhere to go, exactly like the leading box the
+  /// loop below refuses, and a [SizedBox] *with* a child is a width the
+  /// control cannot be told about. Both therefore keep the painter rather
+  /// than arriving as something else or as nothing.
   static NativeButtonLabel? _describeRow(Row row) {
     // Only a row that hugs its children can be reproduced: the system control
     // sizes its own content, so a row that stretched to its constraints would
@@ -314,8 +335,20 @@ class NativeCupertinoButton extends StatefulWidget {
       // UIButton.Configuration.background has one cornerRadius, not four.
       'borderRadius has corners that differ': borderRadius != null && !_isUniform(borderRadius),
       // A native button aligns its content on each axis with three stops, so
-      // the nine Alignments map and nothing else does -- an AlignmentDirectional
-      // or an off-grid Alignment keeps the painter.
+      // the nine Alignments map and an off-grid Alignment keeps the painter.
+      //
+      // An AlignmentDirectional is not simply refused, which is what this
+      // comment used to claim (#64). `AlignmentGeometry` defines `==` and
+      // `hashCode` over the triple (_x, _start, _y) and neither subclass
+      // overrides them, so three of the nine directional values -- `center`,
+      // `topCenter` and `bottomCenter`, whose `_start` is 0 -- are *equal* to
+      // their Alignment counterparts and this lookup finds them. Accepting
+      // those is right: start and end mean the same place in the middle of
+      // the axis, and the encoding below is this same lookup, so nothing is
+      // dropped. The six whose horizontal half is `start` or `end` have a
+      // non-zero `_start`, no Alignment equals them, and they are refused --
+      // correctly, because `start` is not `left` until a text direction says
+      // so and this function is not given one.
       'alignment is not an edge or the centre': !_alignments.containsKey(alignment),
       // A UIButton runs its own press feedback and cannot be told not to, so
       // honouring any other pressedOpacity would mean suppressing that and

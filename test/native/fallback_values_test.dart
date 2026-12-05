@@ -168,8 +168,7 @@ String? radioReason({
 /// The defaults are upstream's own: `itemExtent` is `_kItemExtent`, which is
 /// 32, and `use24hFormat` is false and agrees with `systemUses24hFormat`.
 String? datePickerReason({
-  Object mode = CupertinoDatePickerMode.dateAndTime,
-  bool isMonthYear = false,
+  CupertinoDatePickerMode mode = CupertinoDatePickerMode.dateAndTime,
   bool use24hFormat = false,
   bool systemUses24hFormat = false,
   Object? dateOrder,
@@ -184,7 +183,6 @@ String? datePickerReason({
 }) {
   return NativeCupertinoDatePicker.datePickerFallbackReason(
     mode: mode,
-    isMonthYear: isMonthYear,
     use24hFormat: use24hFormat,
     systemUses24hFormat: systemUses24hFormat,
     dateOrder: dateOrder,
@@ -278,7 +276,6 @@ String? buttonReason({
 /// upstream's own hairline border.
 String? tabBarReason({
   List<BottomNavigationBarItem>? items,
-  Border? border,
   bool borderIsDefault = true,
 }) {
   return NativeCupertinoTabBar.fallbackReason(
@@ -288,7 +285,6 @@ String? tabBarReason({
           BottomNavigationBarItem(icon: _symbol, label: 'Share'),
           BottomNavigationBarItem(icon: Icon(CupertinoIcons.trash), label: 'Trash'),
         ],
-    border: border,
     borderIsDefault: borderIsDefault,
   );
 }
@@ -584,23 +580,26 @@ void main() {
 
   group('the date picker', () {
     test('the monthYear mode has no native equivalent', () {
-      expect(datePickerReason(isMonthYear: true), isNotNull);
-      expect(datePickerReason(isMonthYear: false), isNull);
+      expect(datePickerReason(mode: CupertinoDatePickerMode.monthYear), isNotNull);
+      expect(datePickerReason(mode: CupertinoDatePickerMode.dateAndTime), isNull);
+      // The other three modes, so this is about monthYear and not about the
+      // default being the one that passes.
+      expect(datePickerReason(mode: CupertinoDatePickerMode.date), isNull);
+      expect(datePickerReason(mode: CupertinoDatePickerMode.time), isNull);
     });
 
-    test('the mode argument is ignored; isMonthYear is the whole of the decision', () {
-      // `mode` is a required parameter that the body never reads, so the two
-      // can be passed disagreeing and the function believes the bool. The
-      // obvious-but-wrong reading of this signature is that `mode` decides;
-      // it does not, and a caller who passed only `mode` would get a
-      // monthYear picker handed to a `UIDatePicker` that has no such mode.
+    test('the mode decides it, and there is no second argument to disagree with', () {
+      // #64, and the reverse of what this test used to assert. `mode` was a
+      // `required Object` the body never read, and a derived `isMonthYear`
+      // made the decision, so the two could be passed disagreeing:
+      // `mode: monthYear, isMonthYear: false` came back expressible, and a
+      // monthYear picker was handed to a `UIDatePicker` that has no such mode.
+      // The boolean is gone and the enum is typed, so the contradiction no
+      // longer has a spelling — which is why this test can only assert that
+      // the parameter list is the short one.
       expect(
-        datePickerReason(mode: CupertinoDatePickerMode.monthYear, isMonthYear: false),
-        isNull,
-      );
-      expect(
-        datePickerReason(mode: CupertinoDatePickerMode.time, isMonthYear: true),
-        isNotNull,
+        datePickerReason(mode: CupertinoDatePickerMode.monthYear),
+        'the monthYear mode has no UIDatePicker equivalent',
       );
     });
 
@@ -649,7 +648,7 @@ void main() {
           selectableDayPredicate: (DateTime day) => true,
         ),
         'reportsOnScrollEnd': datePickerReason(reportsOnScrollEnd: true),
-        'isMonthYear': datePickerReason(isMonthYear: true),
+        'monthYear': datePickerReason(mode: CupertinoDatePickerMode.monthYear),
       };
       for (final MapEntry<String, String?> answer in answers.entries) {
         expect(answer.value, isNotNull, reason: '${answer.key} was accepted');
@@ -754,25 +753,59 @@ void main() {
       expect(pickerReason(titlesDescribed: true), isNull);
     });
 
-    test('a looping wheel fires two reasons, and one of them is not true of it', () {
+    test('a looping wheel is told that it loops, and told nothing untrue', () {
+      // #64, and the reverse of what this test used to assert. A looping
+      // delegate used to collect two other reasons as well as its own.
       // `ListWheelChildLoopingListDelegate` extends `ListWheelChildDelegate`
-      // rather than `ListWheelChildListDelegate`, so `childDelegate is!
-      // ListWheelChildListDelegate` fires as well as the looping reason —
-      // and a looping list delegate does in fact hold all of its children up
-      // front, so the first half of the answer is inaccurate for this one
-      // input. Harmless, because both halves point at the same painter, but
-      // it is the string a caller reads.
+      // rather than `ListWheelChildListDelegate`, so it failed that type test
+      // and was told its rows "are built lazily" — false, it is holding every
+      // one of them — and, because `describeTitles` refuses it on the same
+      // type test, was also told a row "holds a widget", which nothing had
+      // looked at. Both pointed at the right painter and said the wrong thing,
+      // and it is the string a caller reads.
       final ListWheelChildLoopingListDelegate looping =
           ListWheelChildLoopingListDelegate(children: const <Widget>[Text('A')]);
-      final String? reason = pickerReason(childDelegate: looping, looping: true);
+      expect(
+        pickerReason(childDelegate: looping, looping: true),
+        'UIPickerView does not loop',
+      );
+      // With the describer's own answer passed back in, which is what the call
+      // site does: `describeTitles` returns null for a looping delegate, so
+      // this is the combination a real looping picker produces.
+      expect(
+        pickerReason(childDelegate: looping, looping: true, titlesDescribed: false),
+        'UIPickerView does not loop',
+      );
+      // The reason is not simply the delegate's type: a wheel whose rows a
+      // UIPickerView really cannot be given up front still gets the lazy
+      // sentence, so the gate above narrowed that entry rather than losing it.
+      // And it gets *only* that one — a builder delegate used to be told a row
+      // holds a widget as well, on the same unexamined evidence as the looping
+      // one, though every row it builds may be a plain Text.
+      expect(
+        pickerReason(
+          childDelegate: ListWheelChildBuilderDelegate(
+            builder: (BuildContext context, int index) => const Text('x'),
+            childCount: 1,
+          ),
+          titlesDescribed: false,
+        ),
+        'the rows are built lazily, and a UIPickerView needs them all up front',
+      );
+    });
+
+    test('a joined wheel reason cannot be split back apart', () {
+      // Worth knowing before anyone tries, and the reason nothing in this file
+      // parses an answer: `describeFallback` joins with ', ' and two of the
+      // wheel's own reasons contain ', ' themselves, so splitting on it yields
+      // three pieces for two reasons. The switch's nine and the tab bar's two
+      // do split cleanly; these do not, and nothing may rely on either.
+      final String? reason = pickerReason(titlesDescribed: false, diameterRatio: 2.0);
       expect(
         reason,
-        '${pickerReason(childDelegate: looping)}, ${pickerReason(looping: true)}',
+        'a row holds a widget, and a UIPickerView row holds only a string, '
+        'diameterRatio is not the default; UIPickerView has one cylinder',
       );
-      // And the join cannot be undone here, which is worth knowing before
-      // anyone tries: this file's first reason contains a comma of its own, so
-      // splitting the answer on ', ' yields three pieces for two reasons. The
-      // switch's nine and the tab bar's two do split cleanly; these do not.
       expect(reason!.split(', '), hasLength(3));
     });
 
@@ -1023,13 +1056,15 @@ void main() {
     });
 
     test('a directional alignment maps when it does not depend on the direction', () {
-      // Surprising, and right, and not what the function's own comment says
-      // ("an AlignmentDirectional or an off-grid Alignment keeps the
-      // painter"). `AlignmentGeometry.==` compares the triple (_x, _start,
-      // _y) across both classes, so `AlignmentDirectional.center` is *equal*
-      // to `Alignment.center` and the map finds it — as it does for the other
-      // two whose horizontal half is the middle, where start and end mean the
-      // same place. Accepting those is correct: the encoding is the same map
+      // Surprising, and right, and what the function's own comment now says —
+      // it used to claim that "an AlignmentDirectional or an off-grid
+      // Alignment keeps the painter", wrong for three of the nine (#64).
+      // `AlignmentGeometry` defines `==` and `hashCode` over the triple
+      // (_x, _start, _y) and neither subclass overrides them, so
+      // `AlignmentDirectional.center` is *equal* to `Alignment.center`, with
+      // the same hash, and the map finds it — as it does for the other two
+      // whose horizontal half is the middle, where start and end mean the same
+      // place. Accepting those is correct: the encoding is the same map
       // lookup, so nothing is dropped.
       expect(buttonReason(alignment: AlignmentDirectional.center), isNull);
       expect(buttonReason(alignment: AlignmentDirectional.topCenter), isNull);
@@ -1121,16 +1156,17 @@ void main() {
       );
     });
 
-    test('the border argument is ignored; borderIsDefault is the whole decision', () {
-      // `border` is a required parameter the body never reads, so the two can
-      // be passed disagreeing — a bar with a custom border and a true
-      // `borderIsDefault` renders natively and loses it. The call site is the
-      // only thing keeping them in step.
-      expect(
-        tabBarReason(border: const Border(top: BorderSide(color: _red)), borderIsDefault: true),
-        isNull,
-      );
-      expect(tabBarReason(border: null, borderIsDefault: false), isNotNull);
+    test('the border is one argument now, and it is the one that decides', () {
+      // #64, and the reverse of what this test used to assert. There was a
+      // `required Border? border` the body never read, so the two could be
+      // passed disagreeing — a bar with a custom border and a true
+      // `borderIsDefault` rendered natively and lost it. It is dropped rather
+      // than made the decision, unlike the date picker's `mode`: the value
+      // the flag compares against is `_kDefaultTabBarBorder`, private to
+      // `bottom_tab_bar.dart`, so this function cannot do the comparison and
+      // a copy of that constant here would be a second one to keep in step.
+      expect(tabBarReason(borderIsDefault: true), isNull);
+      expect(tabBarReason(borderIsDefault: false), 'border is not the default');
     });
 
     test('a border that is not the default is a reason, including no border at all', () {

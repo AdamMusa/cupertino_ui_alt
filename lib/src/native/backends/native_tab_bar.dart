@@ -5,6 +5,9 @@
 /// @docImport '../../bottom_tab_bar.dart';
 /// @docImport '../../tab_scaffold.dart';
 /// @docImport '../cupertino_icon.dart';
+/// @docImport 'native_date_picker.dart';
+/// @docImport 'native_label.dart';
+/// @docImport 'native_segmented_control.dart';
 library;
 
 import 'package:flutter/widgets.dart';
@@ -143,6 +146,22 @@ class NativeCupertinoTabBar extends StatefulWidget {
   /// about the empty case — [NativeMenuDescriber.describe] and
   /// [NativeCupertinoPicker.describeTitles] both refuse it — and the next
   /// reader should know this one is not an oversight that survived. See #68.
+  ///
+  /// ## Why this one reads through no wrappers
+  ///
+  /// #66 gave the five label describers one wrapper set, [NativeLabel], and
+  /// its table left this function out. It is a sixth describer asking the same
+  /// question, and it keeps a narrower answer — none — on purpose, which
+  /// [NativeLabel] asks a narrower describer to say.
+  ///
+  /// The others are safe to read through because the native control re-supplies
+  /// what the wrapper asked for, or because this package measures the caller's
+  /// own subtree and so keeps it. Neither holds here: the native bar is given
+  /// `iconSize`, resolved from the theme above and never from the icon's own
+  /// box, so a `SizedBox(width: 40, height: 40, child: Icon(...))` around a tab
+  /// icon is a size upstream's painter honours and `UITabBarItem` cannot be
+  /// told. Reading through it would be the silent drop the fallback machinery
+  /// exists to prevent, so a decorated tab icon keeps the painter instead.
   static List<NativeTabBarItem>? describe(List<BottomNavigationBarItem> items) {
     final List<NativeTabBarItem> described = <NativeTabBarItem>[];
     for (final BottomNavigationBarItem item in items) {
@@ -182,9 +201,24 @@ class NativeCupertinoTabBar extends StatefulWidget {
 
   /// Why this configuration cannot be rendered by a system tab bar, or null if
   /// it can.
+  ///
+  /// There used to be a `border` parameter here as well, `required` and read
+  /// by nothing, so a custom border passed with `borderIsDefault: true` came
+  /// back expressible and the border was then lost (#64). It is gone rather
+  /// than made the decision, which is the other way round from
+  /// [NativeCupertinoDatePicker.datePickerFallbackReason]'s `mode`: the value
+  /// [borderIsDefault] compares against is `_kDefaultTabBarBorder`, private to
+  /// `bottom_tab_bar.dart`, and a copy of it here would be a second constant
+  /// to keep in step with upstream's default. So the flag stays, and it is now
+  /// the only thing the caller passes about the border.
+  ///
+  /// The border reason below is a fixed sentence that names nothing from the
+  /// caller's tree, where [NativeCupertinoSegmentedControl.fallbackReason]
+  /// answers the same kind of question by naming the first offending child's
+  /// `runtimeType`. Two styles, deliberately, and neither string can be
+  /// treated like the other — see that function for the rest of it.
   static String? fallbackReason({
     required List<BottomNavigationBarItem> items,
-    required Border? border,
     required bool borderIsDefault,
   }) {
     return CupertinoNativeBackend.describeFallback(<String, bool>{

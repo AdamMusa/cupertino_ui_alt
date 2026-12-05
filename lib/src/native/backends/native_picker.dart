@@ -16,6 +16,7 @@ import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_measured_view.dart';
 import '../native_view.dart';
+import 'native_label.dart';
 
 /// Renders a [CupertinoPicker] as a real `UIPickerView`.
 ///
@@ -94,17 +95,35 @@ class NativeCupertinoPicker extends StatefulWidget {
   }) {
     // [describeTitles] refuses an empty list, so `titlesDescribed` is false
     // here for both an unreadable row and no rows at all. Told apart so that
-    // the reason a caller reads says which it was -- and so that only one of
-    // the two fires.
+    // the reason a caller reads says which it was, and so that the two cannot
+    // both fire -- see the gates on the four delegate-shaped entries below.
+    final bool listed = childDelegate is ListWheelChildListDelegate;
     final bool noRows =
         childDelegate is ListWheelChildListDelegate && childDelegate.children.isEmpty;
     return CupertinoNativeBackend.describeFallback(<String, bool>{
+      // Four delegate-shaped reasons, two of which used to fire for delegates
+      // they were not true of (#64).
+      //
+      // `ListWheelChildLoopingListDelegate` extends `ListWheelChildDelegate`
+      // rather than `ListWheelChildListDelegate`, so it failed the `listed`
+      // test and was told its rows "are built lazily" -- false, it is holding
+      // every one of them. Looping is its true reason, and now its only one.
+      // `looping` and the delegate's type are the same fact from two
+      // directions and the call site derives the flag from exactly this class,
+      // so the gate reads the flag rather than testing the type twice.
+      //
+      // The last entry was worse, because it fired for *every* delegate the
+      // type test refused. [describeTitles] answers null on the type alone, so
+      // `titlesDescribed` is false for a looping delegate and for a builder
+      // delegate whose every row may be a plain [Text] -- and both were told a
+      // row "holds a widget", which nothing here has looked at. It is gated on
+      // `listed` now, which is the only case where that is something known.
+      'UIPickerView does not loop': looping,
       'the rows are built lazily, and a UIPickerView needs them all up front':
-          childDelegate is! ListWheelChildListDelegate,
+          !listed && !looping,
       'there are no rows, and a UIPickerView with none has nothing to select': noRows,
       'a row holds a widget, and a UIPickerView row holds only a string':
-          !titlesDescribed && !noRows,
-      'UIPickerView does not loop': looping,
+          !titlesDescribed && !noRows && listed,
       'diameterRatio is not the default; UIPickerView has one cylinder':
           diameterRatio != 1.07,
       'offAxisFraction is set; UIPickerView has no off-axis mode': offAxisFraction != 0.0,
@@ -174,33 +193,19 @@ class NativeCupertinoPicker extends StatefulWidget {
     }
     final List<String> titles = <String>[];
     for (final Widget child in delegate.children) {
-      final String? title = NativeCodec.titleOf(child) ?? _titleOfWrapped(child);
+      // `Center(child: Text('Apple'))` is how the documentation itself writes
+      // a row, and a `UIPickerView` centres its rows anyway, so reading
+      // through the wrappers is not a liberty — it is reading the same intent
+      // the native row already expresses. The set is [NativeLabel]'s, shared
+      // with the four sibling describers since #66, and it is the same four
+      // this function used to spell out for itself.
+      final String? title = NativeLabel.titleOf(child);
       if (title == null) {
         return null;
       }
       titles.add(title);
     }
     return titles;
-  }
-
-  /// The text inside the one-child wrappers a row is normally written with.
-  ///
-  /// `Center(child: Text('Apple'))` is how the documentation itself writes a
-  /// row, and a `UIPickerView` centres its rows anyway, so unwrapping those is
-  /// not a liberty — it is reading the same intent the native row already
-  /// expresses.
-  static String? _titleOfWrapped(Widget child) {
-    final Widget? inner = switch (child) {
-      Center(:final Widget? child) => child,
-      Align(:final Widget? child) => child,
-      Padding(:final Widget? child) => child,
-      SizedBox(:final Widget? child) => child,
-      _ => null,
-    };
-    if (inner == null) {
-      return null;
-    }
-    return NativeCodec.titleOf(inner) ?? _titleOfWrapped(inner);
   }
 
   @override

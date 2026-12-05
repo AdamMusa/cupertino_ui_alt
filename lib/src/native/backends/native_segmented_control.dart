@@ -4,6 +4,7 @@
 
 /// @docImport '../../segmented_control.dart';
 /// @docImport '../../sliding_segmented_control.dart';
+/// @docImport 'native_tab_bar.dart';
 library;
 
 import 'package:flutter/widgets.dart';
@@ -19,6 +20,7 @@ import '../native_codec.dart';
 import '../native_control.dart';
 import '../native_measured_view.dart';
 import '../native_view.dart';
+import 'native_label.dart';
 
 /// Which of the two segmented-control looks a native control is standing in
 /// for.
@@ -71,11 +73,18 @@ class NativeSegment {
   /// Anything richer — a [Row], a [Container], a [Text.rich] — has no native
   /// form, and a control that dropped it would be showing something the
   /// caller did not ask for.
+  ///
+  /// Read through [NativeLabel]'s wrappers since #66: a system segment centres
+  /// and insets its own label, so a [Padding] or a [Center] around the
+  /// caller's [Text] says nothing the control is not doing anyway. This used
+  /// to read through nothing, which made
+  /// `CupertinoSegmentedControl(children: {0: Center(child: Text('Day'))})`
+  /// keep the painter while the same child in a dialog action went native.
   static NativeSegment? describe(Widget child, {required bool enabled}) {
-    if (NativeCodec.titleOf(child) case final String title) {
+    if (NativeLabel.titleOf(child) case final String title) {
       return NativeSegment(title: title, enabled: enabled);
     }
-    if (NativeCodec.symbolOf(child) case final String symbol) {
+    if (NativeLabel.symbolOf(child) case final String symbol) {
       return NativeSegment(symbol: symbol, enabled: enabled);
     }
     return null;
@@ -185,6 +194,23 @@ class NativeCupertinoSegmentedControl extends StatefulWidget {
   /// [CupertinoNativeBackend.shouldRenderNatively] so that a control whose
   /// segments hold arbitrary widgets keeps upstream's render object instead of
   /// losing them.
+  ///
+  /// ## This is the odd one of the reason-reporting styles (#64)
+  ///
+  /// Every other backend hands a map to
+  /// [CupertinoNativeBackend.describeFallback] and gets back every reason that
+  /// applies. This one loops, returns at the first offending child, and names
+  /// that child's `runtimeType` — so its answer is one sentence built from the
+  /// caller's own tree, while [NativeCupertinoTabBar.fallbackReason] answers
+  /// the same question about an icon with a fixed sentence that names nothing.
+  ///
+  /// Both are defensible on their own and neither is changing here: a
+  /// segmented control's children are the whole of what makes it
+  /// unexpressible, and naming the first one is the most useful thing a
+  /// developer can be told. What a reader needs to know is that the two
+  /// strings are not alike and nothing can treat them alike — this one varies
+  /// with the tree, stops at the first problem, and is not produced by
+  /// `describeFallback` at all.
   static String? fallbackReason({required Iterable<Widget> children}) {
     for (final Widget child in children) {
       if (NativeSegment.describe(child, enabled: true) == null) {

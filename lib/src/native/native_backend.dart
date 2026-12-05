@@ -300,6 +300,16 @@ abstract final class CupertinoNativeBackend {
   ///   'activeThumbImage is set': widget.activeThumbImage != null,
   /// })
   /// ```
+  ///
+  /// **The result cannot be parsed back.** It is for a human to read and for
+  /// [shouldRenderNatively]'s null test, and nothing else. The join is
+  /// `', '`, and individual reasons contain `', '` themselves — `'prefix is a
+  /// widget, and leftView cannot hold one'`, `'the rows are built lazily, and
+  /// a UIPickerView needs them all up front'` — so `split(', ')` yields more
+  /// pieces than there were reasons. Nothing consumes it that way today, and
+  /// nothing should start: a caller who needs the reasons apart should be
+  /// given the map, not the string. Pinned by the test 'a joined wheel reason
+  /// cannot be split back apart'.
   static String? describeFallback(Map<String, bool> reasons) {
     List<String>? present;
     for (final MapEntry<String, bool> reason in reasons.entries) {
