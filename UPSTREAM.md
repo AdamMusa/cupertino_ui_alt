@@ -27,10 +27,15 @@ against a fresh `cupertino_ui` checkout stays readable, and so re-syncing to a
 newer upstream release is a mechanical merge. Our own code lives in
 `lib/src/native/` — a directory upstream does not have.
 
-Edits to forked files are kept to the absolute minimum: a single guarded
-early-return at the top of `build()` that delegates to the native backend when
-it is enabled. Every such edit is marked with a `// cupertino_ui_alt:` comment
-so `grep -rn 'cupertino_ui_alt:' lib/src` lists the complete set of divergences.
+Edits to forked files are kept to the absolute minimum: in almost every case a
+single guarded early-return at the top of `build()` that delegates to the
+native backend when it is enabled. Most such edits are marked with a
+`// cupertino_ui_alt:` comment, and `grep -rn 'cupertino_ui_alt:' lib/src` is a
+quick way to find them — but it is not the complete set: 12 of the 19 edited
+files carry the marker, and the other 7 (`dialog.dart`, `menu_anchor.dart`,
+`picker.dart`, `route.dart`, `search_field.dart`, `segmented_control.dart`,
+`sliding_segmented_control.dart`) do not. The table at the end of this file is
+the authoritative list.
 
 Mechanical rewrites applied to the pristine upstream sources:
 
@@ -63,7 +68,7 @@ so that check is a step to run by hand before pushing.
 
 ## The divergences, in full
 
-Seventeen of the 54 files under `lib/src/` carry an edit; the other 37 are
+Nineteen of the 54 files under `lib/src/` carry an edit; the other 35 are
 upstream byte-for-byte apart from the mechanical rewrites above.
 
 | File | Edit |
@@ -72,6 +77,7 @@ upstream byte-for-byte apart from the mechanical rewrites above.
 | `bottom_tab_bar.dart` | native `UITabBar` branch; hoisted the default border constant |
 | `button.dart` | native `UIButton`/`NSButton` branch |
 | `checkbox.dart` | native `NSButton` branch |
+| `context_menu.dart` | a Mac opens the menu on a right-click or a Control-click, not only on a press and hold |
 | `date_picker.dart` | native `UIDatePicker`/`NSDatePicker` branch, shared by the date and timer pickers |
 | `dialog.dart` | `UIAlertController`/`NSAlert` branch in both the dialog and the action sheet |
 | `menu_anchor.dart` | native `NSMenu` branch in the menu overlay |
@@ -84,6 +90,7 @@ upstream byte-for-byte apart from the mechanical rewrites above.
 | `slider.dart` | native `UISlider`/`NSSlider` branch |
 | `sliding_segmented_control.dart` | native `UISegmentedControl`/`NSSegmentedControl` branch |
 | `switch.dart` | native `UISwitch`/`NSSwitch` branch |
+| `tab_scaffold.dart` | reserves the box a measured `UITabBar` occupies, through the same function `CupertinoTabBar` uses |
 | `text_field.dart` | native `UITextField`/`NSTextField` branch |
 
 One divergence is not an added branch and is worth calling out, because a
