@@ -48,8 +48,14 @@ abstract final class NativeCodec {
     final CupertinoThemeData theme = CupertinoTheme.of(context);
     return <String, Object?>{
       'brightness': (theme.brightness ?? MediaQuery.platformBrightnessOf(context)).name,
-      'primaryColor': encodeColor(theme.primaryColor, context),
       'textScaleFactor': MediaQuery.textScalerOf(context).scale(1.0),
+      // No primaryColor. Every control that takes a colour from the theme is
+      // given it already resolved -- CupertinoButton works out its own
+      // effectiveForegroundColor upstream and passes that down -- so sending
+      // the accent again would be encoding a colour on every rebuild of every
+      // control for nobody to read. Keeping upstream's resolution
+      // authoritative is also the only way a theme change means here exactly
+      // what it means there.
     };
   }
 

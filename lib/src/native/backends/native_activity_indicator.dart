@@ -132,7 +132,9 @@ class NativeCupertinoLinearActivityIndicator extends StatelessWidget {
         properties: <String, Object?>{
           ...NativeCodec.themeProperties(context),
           'progress': progress,
-          'height': height,
+          // No height: the SizedBox above already gives the platform view its
+          // box, and a second copy over the channel is one more thing that can
+          // disagree with the first.
           'color': NativeCodec.encodeColor(color, context),
           'trackColor': NativeCodec.encodeColor(trackColor, context),
         },
