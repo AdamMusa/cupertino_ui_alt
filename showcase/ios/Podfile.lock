@@ -1,0 +1,22 @@
+PODS:
+  - cupertino_ui_alt (0.2.0):
+    - Flutter
+  - Flutter (1.0.0)
+
+DEPENDENCIES:
+  - cupertino_ui_alt (from `.symlinks/plugins/cupertino_ui_alt/ios`)
+  - Flutter (from `Flutter`)
+
+EXTERNAL SOURCES:
+  cupertino_ui_alt:
+    :path: ".symlinks/plugins/cupertino_ui_alt/ios"
+  Flutter:
+    :path: Flutter
+
+SPEC CHECKSUMS:
+  cupertino_ui_alt: 7b5f7f708d1e69e6ce1e2dc52163b289990a27cd
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+
+PODFILE CHECKSUM: 3ba3a73b1b12adcf321a227a745625fe0888cc82
+
+COCOAPODS: 1.16.2

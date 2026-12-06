@@ -5,6 +5,13 @@ that renders **real UIKit and AppKit controls** behind the identical Cupertino
 API — and that adds the system controls and system interfaces upstream has no
 widget for at all.
 
+![The showcase app on macOS: a sidebar of categories beside the overview page](doc/showcase/overview.png)
+
+<sub>The showcase app in this repository, running on macOS 27. Its sidebar is an
+`NSVisualEffectView`, its switch is an `NSSwitch`, its segmented control is an
+`NSSegmentedControl`, and the numbers on that page are read out of the running
+process rather than written into it.</sub>
+
 ```dart
 // import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:cupertino_ui_alt/cupertino_ui_alt.dart';
@@ -31,8 +38,24 @@ than taken on trust:
   presented system interfaces, three framework views and a drawer that
   upstream has no counterpart for.
 
+| | |
+|---|---|
+| ![Controls: switches, checkboxes, radios, sliders and segmented controls](doc/showcase/controls.png) | ![Text fields in light appearance, with a secure field and two search fields](doc/showcase/text-fields-light.png) |
+| **Controls.** The switch thumb, the checkbox tick and the segment pill are drawn by AppKit. The accessibility tree reports `AXSwitch`, `AXCheckBox`, `AXRadioButton` and `AXSegment` — the real cells, not Flutter semantics. | **Text.** A real `NSTextField`, a real `NSSecureTextField` and two real `NSSearchField`s, so the caret, the selection, dictation, the spell checker and the password manager's AutoFill sheet are the system's. |
+| ![A date picker and two wheel pickers in light appearance](doc/showcase/pickers-light.png) | ![A real MKMapView with Apple Maps attribution and points of interest](doc/showcase/map.png) |
+| **Pickers, and an honest gap.** The date picker is a real `NSDatePicker`, which knows the user's calendar — Buddhist, Hebrew, Japanese — and the 12-or-24-hour setting without being told. The two drums under it are upstream's painting: AppKit has no wheel picker, and the card says so rather than inventing one. | **Framework views.** `MKMapView` with the system's own tiles, gestures and points of interest, and `WKWebView`, the only web engine either platform will run. The map's annotations are in the accessibility tree as buttons. |
+
+![A cluster of glass buttons and a slider merged into one Liquid Glass shape](doc/showcase/glass.png)
+
+<sub>`CupertinoGlassContainer`: the system only merges glass views that share a
+native view tree, and each platform view is its own surface — so the whole
+cluster is one view, the panels are placed from measured Flutter rects, and your
+widgets are composited on top. iOS 26 and macOS 26; older systems keep a painted
+panel each.</sub>
+
 ---
 
+* [Why not upstream `cupertino_ui`?](#why-not-upstream-cupertino_ui)
 * [Install](#install)
 * [Platform support](#platform-support)
 * [What "truly native" means here](#what-truly-native-means-here)
@@ -44,8 +67,60 @@ than taken on trust:
 * [Turning it off](#turning-it-off)
 * [What is not here, and why](#what-is-not-here-and-why)
 * [Known open problems](#known-open-problems)
+* [The showcase app](#the-showcase-app)
 * [Example app](#example-app)
 * [Licence](#licence)
+
+## Why not upstream `cupertino_ui`?
+
+Upstream is a good package, and this one is built from its source. The whole
+difference is a single decision taken in a different place: **where iOS or
+macOS ships the control, upstream draws a copy of it and this package embeds
+the original.** Every row below follows from that, and every row is something
+you can check in this repository rather than a claim about quality.
+
+| | `cupertino_ui` 1.1.7 | `cupertino_ui_alt` |
+|---|---|---|
+| **What a `CupertinoSwitch` is** | A `ToggleablePainter` drawing a switch onto a canvas ([`lib/src/switch.dart`](lib/src/switch.dart), `_SwitchPainter`) | `UISwitch` on iOS, `NSSwitch` on macOS |
+| **Where the metrics come from** | Constants in Dart, matched to a release of iOS | Read from the running OS through a synchronous FFI bridge, during `build()` |
+| **Alerts and action sheets** | A Flutter route that looks like one | `UIAlertController` and `NSAlert`, presented by the system |
+| **Share, colour, photo and file pickers** | No widget | `UIActivityViewController` / `NSSharingServicePicker`, `UIColorPickerViewController` / `NSColorPanel`, `PHPickerViewController`, `UIDocumentPickerViewController` / `NSOpenPanel` |
+| **Framework views** | No widget | `WKWebView` and `MKMapView`, embedded as platform views |
+| **Controls upstream has no widget for** | — | 19, including the stepper, page control, token field, combo box, combo button, colour well, level indicator, path control, paste button and calendar view |
+| **macOS** | The iOS idiom, painted | AppKit: `NSSwitch`, `NSButton` checkboxes and radios, `NSMenu`, `NSBox`, `NSPathControl`, `NSTokenField`, the real sidebar material |
+| **Accessibility** | Flutter semantics that describe a switch | The platform's own tree: `AXSwitch`, `AXCheckBox`, `AXSegment`, `AXSecureTextField`, `AXTextAttachment` |
+| **Text editing** | Flutter's editing stack, styled as Cupertino | The system field's: the edit menu, dictation, the magnifier, handwriting, the spell checker, AutoFill |
+| **SF Symbols** | `cupertino_icons`, a font frozen at SF Symbols 1.0 (2019) | The OS draws the symbol, at every weight and optical size, for every symbol Apple has shipped since |
+| **Liquid Glass (iOS 26 / macOS 26)** | Has to be redrawn, release by release | Arrives with the SDK: a `UITabBar` and a `UIButton` adopt it themselves |
+| **When the system control is missing** | — | Upstream's painting, per instance, with the reason readable at runtime from `describeFallback` |
+| **Public API** | — | Identical: 7828 declarations compared against 1.1.7 by `tool/api_parity.dart` |
+| **Upstream's test suite** | Passes | Passes — all 1964 of them, forked verbatim with no assertion weakened, plus 494 of this package's own |
+
+The last two rows are the point of the whole exercise. This is not a
+"native-looking" alternative with its own API to learn and its own bugs to file
+against: it is upstream's source, upstream's tests and upstream's API, with the
+drawing swapped for the thing being drawn. The code does not change, because
+there is nothing in it to change —
+
+```dart
+CupertinoSwitch(value: on, onChanged: (bool v) => setState(() => on = v))
+```
+
+— and that line is a painted switch on Android, a `UISwitch` on an iPhone and
+an `NSSwitch` on a Mac.
+
+### When upstream is the better choice
+
+* You ship to Android, the web or desktop Linux/Windows and want one painted
+  look everywhere. Native rendering is off on those platforms here, so you
+  would be carrying a plugin for nothing.
+* You need the control to look identical across iOS versions. A `UISwitch`
+  follows the OS; a painted switch does not, and that stability is sometimes
+  what a design system wants.
+* You golden-test your widgets against images of Cupertino controls. Goldens
+  still pass here — `flutter test` always takes the painted path — but a
+  platform view does not render into a screenshot taken by Flutter, so
+  integration-level image tests need the real device's screen.
 
 ## Install
 
@@ -108,8 +183,8 @@ entirely from a string in your own binary does not load either.
 
 | Platform | What renders |
 |---|---|
-| iOS 15+ | 27 of the 37 entries in `CupertinoNativeControl` as real UIKit views |
-| macOS 11+ | 29 of the 37 as real AppKit views |
+| iOS 15+ | 28 of the 38 entries in `CupertinoNativeControl` as real UIKit views |
+| macOS 11+ | 30 of the 38 as real AppKit views |
 | Android, web, Linux, Windows | upstream's painted implementation, unchanged |
 | `flutter test` | upstream's painted implementation, unchanged |
 
@@ -1034,9 +1109,45 @@ what it says is checkable.
 | #57 | Whether `CupertinoContextMenu` can be a real `UIContextMenuInteraction` |
 | #83 | `UISearchBar` tracks Dynamic Type, and only when installed in a window, which a detached read cannot see — so whether the composed bar's box still matches the system bar at large text sizes is not yet measured |
 
+## The showcase app
+
+[`showcase/`](showcase) is the app in the screenshots: a catalogue of all 38
+components, built out of this package rather than around it. Its sidebar is a
+`CupertinoDrawer` — an `NSVisualEffectView` in the sidebar material — its
+appearance switch is an `NSSegmentedControl`, and its buttons are `NSButton`s.
+The frame is the argument as much as the contents are.
+
+```sh
+cd showcase
+flutter run -d macos
+flutter run -d <your iPhone or simulator>
+```
+
+Each card carries four things, in this order: the control running, the class
+behind it on each platform, a measured note about that class, and the code that
+produced what you are looking at.
+
+![The Structure page: a real NSBox and a cluster of glass views](doc/showcase/glass.png)
+
+The badges are not decoration. A badge reads `macOS NSBox` where the control is
+a platform view and `iOS composed` where it is not, taken from the same
+`CupertinoNativeControl` table the runtime uses — so a card that cannot show
+you a system class says so on its face. The overview page goes further and
+reads `CupertinoNativeBackend.isAvailable`, `supportedControls` and
+`CupertinoNativeSystem.accentColor` out of the running process, which means the
+numbers at the top of this README are the ones the app would print on the
+machine you run it on.
+
+The quickest way to check the claim yourself needs no code at all: open
+**Accessibility Inspector**, point it at the Controls page, and read the roles.
+`AXSwitch`, `AXCheckBox`, `AXRadioButton`, `AXDisclosureTriangle`, `AXSegment`,
+`AXSecureTextField`, `AXTextAttachment` for a token, and a button per map
+annotation. Flutter semantics cannot produce those; they are the real cells
+answering for themselves.
+
 ## Example app
 
-[`example/lib/main.dart`](example/lib/main.dart) is the showcase: every control
+[`example/lib/main.dart`](example/lib/main.dart) is the parity harness: every control
 this package renders natively, grouped the way this document is — the upstream
 widgets, "Beyond cupertino_ui", the bars and views, the presenters, the editing
 model, the framework views, the AppKit controls, and the alerts and menus.
