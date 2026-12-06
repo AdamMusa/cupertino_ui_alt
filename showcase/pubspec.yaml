@@ -1,0 +1,29 @@
+name: cupertino_ui_alt_showcase
+description: >-
+  The showcase for cupertino_ui_alt: every component, running on the real
+  UIKit and AppKit classes, in an app built out of the package itself.
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  cupertino_ui_alt:
+    path: ../
+  # The glyph font CupertinoIcons names its icons in. An app supplies it; the
+  # package does not depend on it, and neither does package:cupertino_ui. It
+  # matters less here than it looks: CupertinoIcon draws the SF Symbol itself
+  # and needs no font at all, so this is only for the plain Icon call sites.
+  cupertino_icons: ^1.0.8
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: false
