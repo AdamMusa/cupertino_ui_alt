@@ -135,6 +135,50 @@ enum CupertinoSearchBarStyle {
 ///    which sends those instances to the composed bar instead, where
 ///    [enabled] does work.
 ///
+/// ## The composed bar is also what sizes the real one
+///
+/// That same composed subtree is handed to [NativeMeasuredView] as `sizedBy`,
+/// so it fixes the box on iOS too and the real `UISearchBar` fills it. The
+/// bar is therefore only ever as right as the composition is, and the
+/// composition was measured against the control rather than assumed.
+///
+/// Both were put on a screen and read at four text sizes, the Flutter box
+/// being the laid-out `RenderBox` and the UIKit one a `UISearchBar` in a
+/// window at the screen's width. Plain bar, then the bar with a cancel button
+/// and a two-title scope bar:
+///
+/// | runtime, device        | text size | `UISearchBar`   | this widget     |
+/// | ---------------------- | --------- | --------------- | --------------- |
+/// | 18.5, iPhone 16 Pro    | L         | 56.0 / 103.0    | 56.0 / 103.0    |
+/// | 18.5, iPhone 16 Pro    | AX XXXL   | 121.33 / 168.33 | 121.33 / 168.33 |
+/// | 26.0, iPhone 17 Pro    | S         | 60.0 / 107.0    | 60.0 / 107.0    |
+/// | 26.0, iPhone 17 Pro    | L         | 64.0 / 111.0    | 64.0 / 111.0    |
+/// | 26.0, iPhone 17 Pro    | XXXL      | 78.0 / 125.0    | 78.0 / 125.0    |
+/// | 26.0, iPhone 17 Pro    | AX XXXL   | 144.0 / 191.0   | 144.0 / 191.0   |
+/// | 27.0, iPhone 17e       | L         | 64.0 / 111.0    | 64.0 / 111.0    |
+/// | 27.0, iPhone 17e       | AX XXXL   | 144.0 / 191.0   | 144.0 / 191.0   |
+/// | 27.0, iPad Pro 11" M5  | L         | 64.0 / 111.0    | 64.0 / 111.0    |
+/// | 27.0, iPad Pro 11" M5  | AX XXXL   | 144.0 / 191.0   | 144.0 / 191.0   |
+///
+/// Exactly, the thirds included, across the 56 → 64 step the bar took at iOS
+/// 26 and across both idioms (#83). The composition tracks Dynamic Type
+/// because every piece of it does: the field is a [CupertinoSearchTextField]
+/// reading [MediaQuery.textScalerOf], and the insets around it are the fixed
+/// part the system also keeps fixed.
+///
+/// Two things about `UISearchBar` are worth recording here, because they are
+/// easy to measure wrongly:
+///
+///  * A **detached** bar does see the user's text size. It is only blind to a
+///    `traitOverrides.preferredContentSizeCategory` set on some *other* view,
+///    which cannot reach a bar that is in no hierarchy — the two are not the
+///    same thing, and a bar in no window still inherits the process's own
+///    trait collection, which is what a user changing their text size moves.
+///  * The height the bar takes as `navigationItem.searchController`'s bar is
+///    a different number again — 44 on iPad, and 54 rather than 60 on iOS
+///    27 — because the navigation bar lays it out itself. That configuration
+///    is not this one: here the bar is given a box and fills it.
+///
 /// See also:
 ///
 ///  * [CupertinoSearchTextField], the field on its own.
