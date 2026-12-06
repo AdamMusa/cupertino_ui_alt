@@ -89,7 +89,7 @@ class _Hero extends StatelessWidget {
             children: <Widget>[
               StatTile(value: '$componentCount', label: 'components here'),
               StatTile(value: '$nativeCount', label: 'on a real system class'),
-              const StatTile(value: '38', label: 'platform-view controls'),
+              const StatTile(value: '39', label: 'platform-view controls'),
               const StatTile(value: '7828', label: 'API declarations matched'),
               const StatTile(value: '1964', label: "upstream's own tests, passing"),
             ],

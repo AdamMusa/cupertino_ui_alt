@@ -825,6 +825,33 @@ CupertinoPathControl(
           'control rather than truncating the text. Both measured, and neither '
           'is in any header.',
     ),
+    ComponentEntry(
+      name: 'CupertinoScrubber',
+      summary: 'A row of choices that scrolls under a fixed selection.',
+      iosClass: null,
+      macosClass: 'NSScrubber',
+      wide: true,
+      wellHeight: 104.0,
+      code: '''
+CupertinoScrubber(
+  items: const <CupertinoScrubberItem>[
+    CupertinoScrubberItem.text('Mon'),
+    CupertinoScrubberItem.text('Tue'),
+  ],
+  selectedIndex: index,
+  selectionBackgroundStyle:
+      CupertinoScrubberSelectionStyle.roundedBackground,
+  onSelectedIndexChanged: (int i) => setState(() => index = i),
+)''',
+      demo: _scrubberDemo,
+      note:
+          'Four things measured on the real class shaped this widget: '
+          'reloadData clears the selection, so items are written before the '
+          'index; writing the index sends no delegate message, so there is no '
+          'echo to guard against; an out-of-range index is accepted verbatim, '
+          'so it is clamped here; and the intrinsic height of 30 is advice, '
+          'not a constraint.',
+    ),
   ],
 );
 
@@ -867,3 +894,4 @@ Widget _mapViewDemo(BuildContext context) => const MapViewDemo();
 Widget _webViewDemo(BuildContext context) => const WebViewDemo();
 Widget _macButtonsDemo(BuildContext context) => const MacButtonsDemo();
 Widget _pathControlDemo(BuildContext context) => const PathControlDemo();
+Widget _scrubberDemo(BuildContext context) => const ScrubberDemo();

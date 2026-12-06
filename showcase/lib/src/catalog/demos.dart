@@ -1446,6 +1446,50 @@ class _MacButtonsDemoState extends State<MacButtonsDemo> {
   }
 }
 
+/// `CupertinoScrubber`: a real `NSScrubber`, the control the Touch Bar was
+/// built out of and which AppKit kept for ordinary windows.
+class ScrubberDemo extends StatefulWidget {
+  /// Creates the demo.
+  const ScrubberDemo({super.key});
+
+  @override
+  State<ScrubberDemo> createState() => _ScrubberDemoState();
+}
+
+class _ScrubberDemoState extends State<ScrubberDemo> {
+  int _index = 2;
+
+  static const List<CupertinoScrubberItem> _items = <CupertinoScrubberItem>[
+    CupertinoScrubberItem.text('Mon'),
+    CupertinoScrubberItem.text('Tue'),
+    CupertinoScrubberItem.text('Wed'),
+    CupertinoScrubberItem.text('Thu'),
+    CupertinoScrubberItem.text('Fri'),
+    CupertinoScrubberItem.text('Sat'),
+    CupertinoScrubberItem.text('Sun'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          width: 260.0,
+          child: CupertinoScrubber(
+            items: _items,
+            selectedIndex: _index,
+            selectionBackgroundStyle: CupertinoScrubberSelectionStyle.roundedBackground,
+            onSelectedIndexChanged: (int i) => setState(() => _index = i),
+          ),
+        ),
+        const SizedBox(height: ShowcaseSpacing.sm),
+        DemoReadout('${_items[_index].title}, index $_index'),
+      ],
+    );
+  }
+}
+
 /// `CupertinoPathControl`: a real `NSPathControl`, which shows a file's place
 /// in the filesystem the way the Finder does.
 class PathControlDemo extends StatefulWidget {
