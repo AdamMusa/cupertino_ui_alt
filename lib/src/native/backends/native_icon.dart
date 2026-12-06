@@ -136,7 +136,13 @@ class _NativeCupertinoIconState extends State<NativeCupertinoIcon> {
         return;
       }
       if (!drawn) {
-        widget.onSymbolUnavailable();
+        // Only when the system really has no such symbol. Anything else that
+        // left this without an image — a raster that could not be made, a
+        // widget that moved on — must not condemn the symbol for the whole
+        // process, which is the mistake #126 was.
+        if (CupertinoSymbolImages.isUnavailable(widget.symbol)) {
+          widget.onSymbolUnavailable();
+        }
         return;
       }
       setState(() => _image = CupertinoSymbolImages.lookup(key));
