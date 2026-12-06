@@ -126,6 +126,12 @@ enum CupertinoScrubberSelectionStyle {
 
   /// `NSScrubberSelectionStyle.roundedBackground`, which fills behind the
   /// item.
+  ///
+  /// Touch Bar only, in practice: the view AppKit hands back for this style
+  /// draws nothing at all in a window, checked on screen with the row
+  /// selected, with and without `floatsSelectionViews`. It is here because it
+  /// is one of AppKit's two styles and a caller putting a scrubber in a real
+  /// Touch Bar wants it; it is not what [CupertinoScrubber] defaults to.
   roundedBackground,
 
   /// `NSScrubberSelectionStyle.outlineOverlay`, which rings it.
@@ -177,10 +183,41 @@ enum CupertinoScrubberItemAlignment {
 /// vocabulary; they are the whole of it, and a caller who wants an arbitrary
 /// widget in an item is asking for a third class AppKit does not ship.
 ///
+/// ## Three places this does not take AppKit's own drawing
+///
+/// `NSScrubber` is a Touch Bar control that AppKit also lets you put in a
+/// window, and three of its defaults only make sense on the strip. All three
+/// were measured, and each would ship a broken control if passed through:
+///
+///  * **The appearance.** A scrubber pins itself to the Touch Bar's own
+///    appearance — `effectiveAppearance` is `NSAppearanceNameFunctionRow` even
+///    inside an ordinary aqua window — so every system colour it resolves comes
+///    out of the Touch Bar's palette. The backend pins it to the window's
+///    instead.
+///  * **The label colour.** `NSScrubberTextItemView`'s text field is coloured
+///    `alternateSelectedControlTextColor`, which resolves to pure white under
+///    Aqua, Dark Aqua and Function Row alike. That is right on a dark strip and
+///    invisible in a window: the row lays out, the items are there, and nothing
+///    can be read. The backend sets `labelColor`.
+///  * **The selection mark.** AppKit offers two, a rounded fill behind the
+///    item and a ring over it, and defaults to neither. Of the two only the
+///    ring survives a window: checked on screen, a row asking for
+///    `NSScrubberSelectionStyle.roundedBackground` and nothing else shows no
+///    mark at all on the selected item, floating selection views or not, while
+///    the same row with `outlineOverlay` rings it. So the default this widget
+///    declares is the ring — see [CupertinoScrubber.selectionOverlayStyle].
+///
+/// A third is a correction rather than a departure:
+/// `NSScrubberImageItemView`'s image view arrives at
+/// `scaleProportionallyUpOrDown`, which enlarges a 16-point SF Symbol to the
+/// item's full width and then clips it to the row's height. The backend asks
+/// for `scaleProportionallyDown`, so a symbol draws at its own size, centred
+/// and whole.
+///
 /// ## Everywhere else
 ///
 /// A composed row: the items laid out the same way, the same size, scrolling
-/// horizontally, with the selected one filled or ringed. It is what `flutter
+/// horizontally, with the selected one ringed or filled. It is what `flutter
 /// test` sees and what iOS gets, and it is a drawing of the control rather than
 /// the control — it has no arrow buttons, no content indicators, and no
 /// free-scrubbing mode, because those are `NSScrubber`'s own chrome and a
@@ -198,8 +235,8 @@ class CupertinoScrubber extends StatelessWidget {
     this.itemSpacing = 0.0,
     this.visibleItems = 5,
     this.mode = CupertinoScrubberMode.fixed,
-    this.selectionBackgroundStyle = CupertinoScrubberSelectionStyle.roundedBackground,
-    this.selectionOverlayStyle = CupertinoScrubberSelectionStyle.hidden,
+    this.selectionBackgroundStyle = CupertinoScrubberSelectionStyle.hidden,
+    this.selectionOverlayStyle = CupertinoScrubberSelectionStyle.outlineOverlay,
     this.itemAlignment = CupertinoScrubberItemAlignment.unaligned,
     this.showsArrowButtons = false,
     this.showsAdditionalContentIndicators = false,
@@ -256,19 +293,30 @@ class CupertinoScrubber extends StatelessWidget {
 
   /// What fills behind the selected item.
   ///
-  /// Defaults to [CupertinoScrubberSelectionStyle.roundedBackground], which is
-  /// *not* AppKit's default — a fresh `NSScrubber` has nil for both selection
-  /// styles and marks the selection in no way at all, measured. That is a
-  /// sensible default for the Touch Bar, where the owning app always sets one,
-  /// and a poor one for a widget: a row that shows nothing when you pick an
-  /// item reads as broken. So this widget declares a default and says so here.
-  /// [CupertinoScrubberSelectionStyle.hidden] asks for AppKit's own back.
+  /// Defaults to [CupertinoScrubberSelectionStyle.hidden], which is also
+  /// AppKit's own default: a fresh `NSScrubber` has nil for both selection
+  /// styles, measured. The mark this widget declares is the overlay, not the
+  /// fill — see [selectionOverlayStyle].
   final CupertinoScrubberSelectionStyle selectionBackgroundStyle;
 
   /// What is drawn over the selected item.
   ///
   /// The two styles stack, which is why AppKit has both and why this does: a
   /// scrubber can fill behind the selected item and ring it at once.
+  ///
+  /// Defaults to [CupertinoScrubberSelectionStyle.outlineOverlay], which is
+  /// *not* AppKit's default — a fresh `NSScrubber` marks the selection in no
+  /// way at all. That is a sensible default for the Touch Bar, where the
+  /// owning app always sets one, and a poor one for a widget: a row that shows
+  /// nothing when you pick an item reads as broken. So this widget declares a
+  /// default and says so here.
+  ///
+  /// It is the ring and not the fill because the fill is the one of the two
+  /// that does not survive a window: checked on screen, the selected item of a
+  /// row with [CupertinoScrubberSelectionStyle.roundedBackground] and nothing
+  /// else is marked in no way at all, while the same row with the ring draws
+  /// it. [CupertinoScrubberSelectionStyle.hidden] asks for AppKit's own
+  /// nothing back.
   final CupertinoScrubberSelectionStyle selectionOverlayStyle;
 
   /// Where the selection comes to rest.
@@ -395,9 +443,15 @@ class CupertinoScrubber extends StatelessWidget {
         },
       ),
     };
+    // Height only. A width of `double.infinity` here would be a trap: this
+    // subtree is also what `NativeMeasuredView` lays out to size the platform
+    // view, and it has to survive an unbounded-width parent -- a
+    // `CupertinoListTile` trailing slot, a `Row` child, an intrinsic-width
+    // pass. Left to itself the horizontal scroll view takes the whole width
+    // where there is one and sizes to its items where there is not, which is
+    // what `NSScrubber` does too: it reports no intrinsic width at all.
     final Widget sized = SizedBox(
       height: itemHeight,
-      width: double.infinity,
       child: DecoratedBox(
         decoration: BoxDecoration(color: backgroundColor),
         child: row,

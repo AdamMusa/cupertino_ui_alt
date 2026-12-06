@@ -221,6 +221,49 @@ void main() {
       expect(sizes.map((Size s) => s.width).toSet(), <double>{76.0});
     });
 
+    testWidgets('an unbounded width is finite, not infinite', (WidgetTester tester) async {
+      // The regression this file was missing. `CupertinoScrubber` is laid out
+      // in whatever box its parent gives it, and that box is not always
+      // bounded: a `CupertinoListTile` trailing slot, a `Row` child and an
+      // intrinsic-width pass all offer an unbounded one. The first draft sized
+      // the composed row with `width: double.infinity`, which is finite under a
+      // tight parent and infinite under any of those -- and because this
+      // subtree is also what `NativeMeasuredView` lays out to size the platform
+      // view, an infinite width there silently truncated the list the widget
+      // was sitting in. Nothing in this suite caught it, because every case
+      // above hands the widget a bounded width.
+      await _pump(
+        tester,
+        const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[CupertinoScrubber(items: _items)],
+        ),
+      );
+      final Size size = tester.getSize(find.byType(CupertinoScrubber));
+      expect(size.width.isFinite, isTrue);
+      expect(size.height, kCupertinoScrubberHeight);
+      // Five items at the default 50 points, because an unbounded width leaves
+      // the row sized to its own content -- which is what NSScrubber does too:
+      // it reports no intrinsic width at all.
+      expect(size.width, 5 * kCupertinoScrubberItemWidth);
+    });
+
+    testWidgets('an unbounded width with no items is zero wide, not infinite', (
+      WidgetTester tester,
+    ) async {
+      await _pump(
+        tester,
+        const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[CupertinoScrubber(items: <CupertinoScrubberItem>[])],
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(CupertinoScrubber)),
+        const Size(0.0, kCupertinoScrubberHeight),
+      );
+    });
+
     testWidgets('an empty row is still itemHeight tall', (WidgetTester tester) async {
       await _pump(
         tester,
@@ -317,7 +360,7 @@ void main() {
           child: CupertinoScrubber(items: _items, selectedIndex: 99),
         ),
       );
-      expect(_filledCells(tester), 0);
+      expect(_markedCells(tester), 0);
       await _pump(
         tester,
         const SizedBox(
@@ -325,7 +368,7 @@ void main() {
           child: CupertinoScrubber(items: _items, selectedIndex: -5),
         ),
       );
-      expect(_filledCells(tester), 0);
+      expect(_markedCells(tester), 0);
     });
 
     testWidgets('a valid index marks exactly one item', (WidgetTester tester) async {
@@ -336,7 +379,7 @@ void main() {
           child: CupertinoScrubber(items: _items, selectedIndex: 2),
         ),
       );
-      expect(_filledCells(tester), 1);
+      expect(_markedCells(tester), 1);
     });
 
     testWidgets('the hidden style marks nothing, which is AppKit own default', (
@@ -350,10 +393,34 @@ void main() {
             items: _items,
             selectedIndex: 2,
             selectionBackgroundStyle: CupertinoScrubberSelectionStyle.hidden,
+            selectionOverlayStyle: CupertinoScrubberSelectionStyle.hidden,
           ),
         ),
       );
-      expect(_filledCells(tester), 0);
+      expect(_markedCells(tester), 0);
+    });
+
+    testWidgets('the rounded background still fills, when asked for', (
+      WidgetTester tester,
+    ) async {
+      // The style is no longer the default -- on macOS AppKit draws nothing
+      // for it in a window -- but the composed row still honours it, because
+      // the row is what iOS and `flutter test` get and a caller who asks for
+      // the fill there should see the fill.
+      await _pump(
+        tester,
+        const SizedBox(
+          width: 300.0,
+          child: CupertinoScrubber(
+            items: _items,
+            selectedIndex: 2,
+            selectionBackgroundStyle:
+                CupertinoScrubberSelectionStyle.roundedBackground,
+            selectionOverlayStyle: CupertinoScrubberSelectionStyle.hidden,
+          ),
+        ),
+      );
+      expect(_filledCells(tester), 1);
     });
 
     testWidgets('the two selection styles stack', (WidgetTester tester) async {
@@ -380,12 +447,20 @@ void main() {
       // of the box, measured, so a scrubber left alone marks nothing. This
       // widget chooses otherwise and the test records the choice so that
       // changing it is a decision rather than a drift.
+      //
+      // The ring and not the fill, because the fill is the Touch Bar's: a row
+      // asking for `roundedBackground` and nothing else was checked on screen
+      // with the row selected, floating selection views and not, and marked
+      // the selected item in no way at all. The ring draws.
       const CupertinoScrubber row = CupertinoScrubber(items: _items);
       expect(
-        row.selectionBackgroundStyle,
-        CupertinoScrubberSelectionStyle.roundedBackground,
+        row.selectionOverlayStyle,
+        CupertinoScrubberSelectionStyle.outlineOverlay,
       );
-      expect(row.selectionOverlayStyle, CupertinoScrubberSelectionStyle.hidden);
+      expect(
+        row.selectionBackgroundStyle,
+        CupertinoScrubberSelectionStyle.hidden,
+      );
     });
   });
 
@@ -462,6 +537,18 @@ List<Size> _cellSizes(WidgetTester tester) {
 /// How many cells in the composed row carry a selection fill.
 int _filledCells(WidgetTester tester) {
   return _decorations(tester).where((BoxDecoration d) => d.color != null).length;
+}
+
+/// The cells the composed row marks, by either style.
+///
+/// Separate from [_filledCells] because the two styles draw differently and
+/// the declared default is the ring: a test that means "one item is marked"
+/// must not be a test that means "one item is filled", or changing which style
+/// the widget defaults to breaks tests that were never about the fill.
+int _markedCells(WidgetTester tester) {
+  return _decorations(tester)
+      .where((BoxDecoration d) => d.color != null || d.border != null)
+      .length;
 }
 
 /// The decorations of the row's cells, leaving out the row's own background

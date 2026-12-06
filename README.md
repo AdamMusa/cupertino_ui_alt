@@ -461,6 +461,24 @@ an out-of-range index is accepted verbatim — 99 on a five-item scrubber stays
 99 — so it is clamped. One default is this package's own and declared as such:
 a fresh `NSScrubber` has nil for both selection styles and marks the selection
 in no way at all, which suits the Touch Bar and reads as broken in a widget.
+The declared default is the ring and not the fill, because only the ring
+survives a window: on screen, a row asking for
+`NSScrubberSelectionStyle.roundedBackground` and nothing else marked the
+selected item in no way at all, floating selection views or not, while the same
+row with `outlineOverlay` drew the ring.
+
+Two more Touch Bar defaults are overridden rather than passed through, and both
+were found by looking at the running app rather than by testing. A scrubber
+pins itself to the Touch Bar's appearance — `effectiveAppearance` is
+`NSAppearanceNameFunctionRow` inside an ordinary aqua window — so every system
+colour it resolves comes from that palette; and `NSScrubberTextItemView`'s
+label is `alternateSelectedControlTextColor`, which is pure white under Aqua,
+Dark Aqua and Function Row alike. Together those two render a text scrubber
+white-on-white in a light window: laid out, hit-testable, and completely
+unreadable. The backend pins the appearance to the window's and gives the label
+`labelColor`. Separately, the image item view enlarges a 16-point SF Symbol to
+the item's full width and clips it, so the backend asks for
+`scaleProportionallyDown` instead.
 
 Their two styles also do not point the same way, which is worth knowing before
 it looks like a bug. Read pixel by pixel from a button in a real window,

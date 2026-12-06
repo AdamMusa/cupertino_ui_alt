@@ -1490,11 +1490,16 @@ class _GalleryPageState extends State<GalleryPage> {
                   'a visible count. Note that a fresh NSScrubber marks its '
                   'selection in no way at all — both selection styles are nil '
                   'out of the box — so CupertinoScrubber declares a default '
-                  'of its own and says so. UIKit has no counterpart, so iOS '
+                  'of its own and says so. The default is the ring and not '
+                  'the fill, because the fill is the Touch Bar\'s: a row '
+                  'asking for roundedBackground and nothing else shows no '
+                  'mark at all in a window, checked on screen. UIKit has no '
+                  'counterpart, so iOS '
                   'and flutter test get the composed row, which has no arrow '
                   'buttons and no free-scrubbing mode.',
               rows: <_ShowcaseRow>[
                 _ShowcaseRow(
+                  wide: true,
                   label: 'Flow',
                   note: 'Fixed 56-point items, 4-point gaps. '
                       'Picked: day $_scrubberIndex.',
@@ -1516,8 +1521,10 @@ class _GalleryPageState extends State<GalleryPage> {
                   ),
                 ),
                 _ShowcaseRow(
+                  wide: true,
                   label: 'Symbols',
-                  note: 'SF Symbol items, ringed rather than filled.',
+                  note: 'SF Symbol items, five across a row that '
+                      'divides itself by the count.',
                   build: (BuildContext context) => CupertinoScrubber(
                     items: const <CupertinoScrubberItem>[
                       CupertinoScrubberItem.symbol('sun.max'),
@@ -1529,13 +1536,12 @@ class _GalleryPageState extends State<GalleryPage> {
                     layout: CupertinoScrubberLayout.proportional,
                     visibleItems: 5,
                     selectedIndex: _scrubberSymbol,
-                    selectionBackgroundStyle: CupertinoScrubberSelectionStyle.hidden,
-                    selectionOverlayStyle: CupertinoScrubberSelectionStyle.outlineOverlay,
                     onSelectedIndexChanged: (int index) =>
                         setState(() => _scrubberSymbol = index),
                   ),
                 ),
                 _ShowcaseRow(
+                  wide: true,
                   label: 'Free',
                   note: 'The row scrolls under the pointer, with the '
                       'selection held at the centre and the arrow buttons on.',
@@ -1565,6 +1571,7 @@ class _GalleryPageState extends State<GalleryPage> {
                   ),
                 ),
                 _ShowcaseRow(
+                  wide: true,
                   label: 'Tall',
                   note: 'The 30 points NSScrubber reports is advice, not a '
                       'constraint: this one is 56 and lays its items out to '

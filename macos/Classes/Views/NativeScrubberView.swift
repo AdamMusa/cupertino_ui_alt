@@ -50,6 +50,15 @@ final class NativeScrubberView: TypedNativeControlPlatformView<ScrubberPropertie
   /// store, read on the main thread only, as every AppKit callback is.
   private var items: [NativeScrubberItem] = []
 
+  /// The colour a text item's label is drawn in, already resolved.
+  ///
+  /// Resolved rather than left as the dynamic `labelColor`, because the item
+  /// views live inside the scrubber's own content hierarchy and a dynamic
+  /// colour there is resolved against whatever appearance that hierarchy
+  /// carries -- which is the Touch Bar's, where `labelColor` is white. The
+  /// value is recomputed on every push, so a brightness change still lands.
+  private var labelColor: NSColor = .labelColor
+
   /// Whether the row currently reports selections. False stops the delegate
   /// reporting and makes the container refuse the hit; see
   /// `ScrubberProperties.enabled` for why it changes nothing visually.
@@ -88,6 +97,18 @@ final class NativeScrubberView: TypedNativeControlPlatformView<ScrubberPropertie
 
   override func apply(_ properties: ScrubberProperties) {
     container.appearance = BrightnessCodec.appearance(properties.theme?.brightness)
+    // `NSScrubber` pins itself to the Touch Bar's own appearance: measured,
+    // `effectiveAppearance` is `NSAppearanceNameFunctionRow` even for a
+    // scrubber sitting in an ordinary aqua window. Every system colour it
+    // resolves then comes out of the Touch Bar's palette -- its
+    // `backgroundColor` is a near-black and `labelColor` is white -- which is
+    // right on a Touch Bar and invisible in a window. Pinning it to the
+    // container's own appearance puts it back in the window's world. It is
+    // re-pinned on every push rather than left to track, because an explicit
+    // appearance does not follow its ancestors and the Dart side pushes
+    // whenever the brightness changes.
+    scrubber.appearance = container.effectiveAppearance
+    labelColor = Self.resolve(.labelColor, in: container.effectiveAppearance)
     if let direction = TextDirectionCodec.userInterfaceLayoutDirection(
       properties.textDirection)
     {
@@ -278,13 +299,46 @@ extension NativeScrubberView: NSScrubberDataSource {
       // gap in the row is harder to diagnose than a blank item.
       view.image =
         NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage()
+      // Measured: the item view's image view comes set to
+      // `scaleProportionallyUpOrDown`, which takes a 16-point SF Symbol and
+      // blows it up to the item's full width -- a 50-wide item gave a 50x50
+      // image view inside a 30-point row, so the glyph was enlarged and then
+      // clipped top and bottom. That is reasonable on a Touch Bar, where the
+      // owning app supplies artwork already sized to the strip, and wrong for
+      // a symbol. `scaleProportionallyDown` never enlarges, so the symbol
+      // draws at its own size, centred, whole.
+      view.imageView.imageScaling = .scaleProportionallyDown
       return view
     }
     let view =
       scrubber.makeItem(withIdentifier: ItemIdentifier.text, owner: nil)
       as? NSScrubberTextItemView ?? NSScrubberTextItemView()
     view.title = item.title ?? ""
+    // Measured, and the one place this class overrides AppKit's own drawing:
+    // `NSScrubberTextItemView`'s text field comes coloured
+    // `alternateSelectedControlTextColor`, which resolves to pure white under
+    // Aqua, Dark Aqua *and* the Function Row appearance alike -- it is the
+    // colour for text on an accent fill, and on a Touch Bar's dark strip it is
+    // the right one. In a window it is white on white: the row renders, the
+    // items are laid out, and nothing is legible. Shipping that unchanged
+    // would be shipping an invisible control, so the label takes `labelColor`,
+    // which the pinned appearance above resolves to the window's own.
+    view.textField.textColor = labelColor
     return view
+  }
+
+  /// `color` as a plain sRGB value under `appearance`.
+  ///
+  /// A dynamic `NSColor` resolves when it is drawn, against the appearance of
+  /// the view drawing it -- which inside a scrubber is the Touch Bar's. This
+  /// pins the answer to the appearance the Dart side asked for, so the colour
+  /// cannot be re-resolved into the Touch Bar's palette further down.
+  private static func resolve(_ color: NSColor, in appearance: NSAppearance) -> NSColor {
+    var resolved = color
+    appearance.performAsCurrentDrawingAppearance {
+      resolved = color.usingColorSpace(.sRGB) ?? color
+    }
+    return resolved
   }
 }
 
