@@ -66,7 +66,6 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeCheckboxView.self, as: "cupertino_ui_alt/checkbox")
     register(NativeRadioView.self, as: "cupertino_ui_alt/radio")
     register(NativeButtonView.self, as: "cupertino_ui_alt/button")
-    register(NativeIconView.self, as: "cupertino_ui_alt/icon")
     register(NativeMaterialView.self, as: "cupertino_ui_alt/bar_material")
     register(NativeSegmentedControlView.self, as: "cupertino_ui_alt/segmented_control")
     register(

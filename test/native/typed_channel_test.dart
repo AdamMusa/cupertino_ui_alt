@@ -345,21 +345,6 @@ void main() {
       );
     });
 
-    test('IconProperties', () {
-      expectSurvives(
-        IconProperties(
-          theme: NativeTheme(textScaleFactor: 1.0),
-          textDirection: NativeTextDirection.ltr,
-          symbol: 'square.and.arrow.up',
-          pointSize: 22.0,
-          color: 0xFF007AFF,
-          weight: NativeSymbolWeight.semibold,
-          scale: NativeSymbolScale.large,
-        ),
-        fieldCount: 7,
-      );
-    });
-
     test('BarMaterialProperties', () {
       expectSurvives(
         BarMaterialProperties(
@@ -756,7 +741,6 @@ void main() {
       expectSurvives(ColorWellProperties(), fieldCount: 6);
       expectSurvives(PopUpButtonProperties(), fieldCount: 8);
       expectSurvives(ComboButtonProperties(), fieldCount: 8);
-      expectSurvives(IconProperties(), fieldCount: 7);
       expectSurvives(BarMaterialProperties(), fieldCount: 3);
       expectSurvives(GlassContainerProperties(), fieldCount: 5);
       expectSurvives(GlassPanelGeometry(), fieldCount: 5);

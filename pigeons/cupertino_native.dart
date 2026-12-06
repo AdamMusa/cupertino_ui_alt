@@ -1508,7 +1508,7 @@ abstract class ContentUnavailableEvents {
 }
 
 // ---------------------------------------------------------------------------
-// CupertinoIcon — an SF Symbol image
+// CupertinoIcon — the symbol enums the other controls share
 // ---------------------------------------------------------------------------
 
 /// The nine `UIImage.SymbolWeight` steps.
@@ -1527,40 +1527,12 @@ enum NativeSymbolWeight {
 /// `UIImage.SymbolScale`.
 enum NativeSymbolScale { small, medium, large }
 
-class IconProperties {
-  IconProperties({
-    this.theme,
-    this.textDirection,
-    this.symbol,
-    this.pointSize,
-    this.color,
-    this.weight,
-    this.scale,
-  });
-
-  NativeTheme? theme;
-  NativeTextDirection? textDirection;
-
-  /// The SF Symbol name.
-  String? symbol;
-
-  double? pointSize;
-  int? color;
-  NativeSymbolWeight? weight;
-  NativeSymbolScale? scale;
-}
-
-@HostApi()
-abstract class IconApi {
-  void setProperties(IconProperties properties);
-}
-
-@FlutterApi()
-abstract class IconEvents {
-  /// This release has no symbol by that name, so the Dart side should fall
-  /// back to upstream's glyph rather than show an empty box.
-  void onSymbolUnavailable(String symbol);
-}
+// `CupertinoIcon` has no schema of its own and no platform view. An icon is a
+// still picture, and a platform view per icon cost about 40% of the frame rate
+// on a control-dense screen (#44), so the symbol is rasterised through
+// `cupertino_ui_alt_rasterize_symbol` in the FFI bridge and drawn by Flutter.
+// The two enums above stay, because the controls that carry a symbol on a
+// label -- buttons, toolbar items, tab items -- still send them.
 
 // ---------------------------------------------------------------------------
 // The navigation and tab bar backdrop — UIGlassEffect / NSGlassEffectView,

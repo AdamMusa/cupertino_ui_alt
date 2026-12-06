@@ -27,8 +27,21 @@ import 'sf_symbols.dart';
 /// inside `package:cupertino_icons`, whose artwork was traced from SF Symbols
 /// 1.0 in 2019. This asks iOS or macOS to draw the symbol, which means the
 /// current artwork, the real optical sizing at the weight asked for, and the
-/// hierarchical rendering and localised variants the system has — none of which
-/// a static font can offer.
+/// localised and mirrored variants the system has — none of which a static
+/// font can offer.
+///
+/// The system draws it once, into pixels, and Flutter blits those from then
+/// on; this is not a platform view. It was one until #44 measured what a view
+/// per icon costs — a list showing 90 icons carried 90 embedded views and 367
+/// views in all, against 7 now — and an icon is a still picture, so a live
+/// view bought nothing. Everything that decides the picture is part of the
+/// cache key: the name, the point size, the weight, the scale, the device
+/// pixel ratio and the layout direction. Colour is not, because the raster is
+/// tinted as it is drawn.
+///
+/// The first icon of a given configuration draws as an [Icon] for one frame
+/// while the system rasterises it. Every icon after that — the rest of the
+/// screen, and every later screen — draws in the frame it is built in.
 ///
 /// Where the system cannot help, this falls back to [Icon] and looks exactly as
 /// it does in `package:cupertino_ui`. That happens when:
@@ -41,8 +54,8 @@ import 'sf_symbols.dart';
 ///  * [shadows] is set, which has no symbol-configuration equivalent,
 ///  * the running OS turns out not to have the symbol. The table of names is
 ///    built from the SF Symbols catalogue on the machine that built this
-///    package, so a device on an older OS can lack one. The native view reports
-///    that and this widget rebuilds as an [Icon].
+///    package, so a device on an older OS can lack one. The system says so when
+///    asked to draw it, and this widget rebuilds as an [Icon].
 ///
 /// To reach a symbol the icon font never had — anything Apple added after SF
 /// Symbols 1.0 — name it directly with [CupertinoIcon.symbol], and give a
@@ -250,6 +263,9 @@ class _CupertinoIconState extends State<CupertinoIcon> {
 
     return NativeCupertinoIcon(
       symbol: symbol,
+      // Drawn until the system has rasterised the symbol, which is one frame
+      // the first time this configuration is asked for and never again.
+      pending: (BuildContext context) => _buildFallback(),
       size: size,
       color: opacity == 1.0 ? color : color.withValues(alpha: color.a * opacity),
       weight: CupertinoSymbolWeight.fromFontWeight(

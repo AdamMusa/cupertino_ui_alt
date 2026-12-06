@@ -5,22 +5,33 @@
 /// @docImport '../cupertino_icon.dart';
 library;
 
-import 'package:flutter/rendering.dart';
+import 'dart:ui' as ui;
+
 import 'package:flutter/widgets.dart';
 
-import '../generated/cupertino_native.g.dart';
-import '../native_codec.dart';
-import '../native_control.dart';
-import '../native_view.dart';
+import '../ffi/symbol_images.dart';
 import '../sf_symbols.dart';
 
-/// Renders an SF Symbol with a real `UIImageView` (iOS) or `NSImageView`
-/// (macOS).
+/// Draws an SF Symbol the system rasterised, backing [CupertinoIcon].
 ///
-/// This is not a public widget; [CupertinoIcon] builds it. It reports back when
-/// the system does not have the symbol, which is the one failure the Dart side
-/// cannot predict: the table of names is built from this Mac's catalogue, while
-/// the device running the app may be older than the symbol.
+/// This is not a public widget. It is also not a platform view, which it was
+/// until #44: a `UIImageView` per icon cost about 40% of the frame rate on a
+/// control-dense screen, because the embedder commits every embedded view's
+/// surface and overlay on the platform thread each frame. An icon is a still
+/// picture, so it does not need a live view — it needs the system's pixels,
+/// which is what [CupertinoSymbolImages] gets and what this draws.
+///
+/// Until those pixels exist this draws [pending], the bundled font glyph the
+/// widget would otherwise fall back to. That is one frame the first time a
+/// given symbol, size, weight, scale, pixel ratio and layout direction are
+/// asked for together, and nothing at all afterwards: the raster is cached
+/// across the whole process, so the second icon with the same configuration —
+/// and every icon on every later screen — draws in the frame it is built in.
+///
+/// Reports back when the system turns out not to have the symbol, which is the
+/// one failure the Dart side cannot predict: the table of names is built from
+/// the catalogue on the machine that built this package, and the device can be
+/// older than the symbol.
 class NativeCupertinoIcon extends StatefulWidget {
   /// Creates the native backing for a [CupertinoIcon].
   const NativeCupertinoIcon({
@@ -30,6 +41,7 @@ class NativeCupertinoIcon extends StatefulWidget {
     required this.color,
     required this.weight,
     required this.scale,
+    required this.pending,
     required this.onSymbolUnavailable,
     this.semanticsLabel,
   });
@@ -50,8 +62,12 @@ class NativeCupertinoIcon extends StatefulWidget {
   /// The symbol's scale.
   final CupertinoSymbolScale scale;
 
+  /// What to draw until the system's pixels are ready: the [Icon] the widget
+  /// falls back to anyway, so a cold cache costs a frame rather than a hole.
+  final WidgetBuilder pending;
+
   /// Called when the running OS has no symbol by this name, so the caller can
-  /// fall back to the bundled font glyph.
+  /// fall back to the bundled font glyph for good.
   final VoidCallback onSymbolUnavailable;
 
   /// The label to publish for accessibility, if the Flutter widget had one.
@@ -61,78 +77,98 @@ class NativeCupertinoIcon extends StatefulWidget {
   State<NativeCupertinoIcon> createState() => _NativeCupertinoIconState();
 }
 
-/// Stateful only so that the object registered to receive the native view's
-/// events outlives a rebuild. The widget itself is replaced on every build,
-/// and the registration is made once, when the platform view is created.
-class _NativeCupertinoIconState extends State<NativeCupertinoIcon> implements IconEvents {
-  NativePropertyPush<IconProperties> _bind(String suffix) {
-    IconEvents.setUp(this, messageChannelSuffix: suffix);
-    return IconApi(messageChannelSuffix: suffix).setProperties;
-  }
+class _NativeCupertinoIconState extends State<NativeCupertinoIcon> {
+  /// The key the image in hand was made for, or the one being made.
+  String? _key;
 
-  void _unbind(String suffix) {
-    IconEvents.setUp(null, messageChannelSuffix: suffix);
+  /// The system's pixels, once there are any.
+  ui.Image? _image;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Here rather than in `build` because the pixel ratio and the layout
+    // direction are both inherited, and both are part of the raster.
+    _ensureImage();
   }
 
   @override
-  void onSymbolUnavailable(String symbol) {
-    // Which symbol is not in question -- this view draws one -- but the
-    // protocol carries the name, and the caller's job is to stop asking for
-    // this symbol natively.
-    widget.onSymbolUnavailable();
+  void didUpdateWidget(NativeCupertinoIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _ensureImage();
   }
 
-  /// The wire form of [CupertinoSymbolWeight].
-  ///
-  /// Both enums are the nine `UIImage.SymbolWeight` steps in the same order,
-  /// but a `switch` rather than an index keeps the two from drifting: a case
-  /// added to either stops this compiling.
-  static NativeSymbolWeight _weight(CupertinoSymbolWeight weight) {
-    return switch (weight) {
-      CupertinoSymbolWeight.ultraLight => NativeSymbolWeight.ultraLight,
-      CupertinoSymbolWeight.thin => NativeSymbolWeight.thin,
-      CupertinoSymbolWeight.light => NativeSymbolWeight.light,
-      CupertinoSymbolWeight.regular => NativeSymbolWeight.regular,
-      CupertinoSymbolWeight.medium => NativeSymbolWeight.medium,
-      CupertinoSymbolWeight.semibold => NativeSymbolWeight.semibold,
-      CupertinoSymbolWeight.bold => NativeSymbolWeight.bold,
-      CupertinoSymbolWeight.heavy => NativeSymbolWeight.heavy,
-      CupertinoSymbolWeight.black => NativeSymbolWeight.black,
-    };
+  /// The identity of the raster this widget wants right now.
+  String _currentKey() {
+    return CupertinoSymbolImages.keyFor(
+      symbol: widget.symbol,
+      pointSize: widget.size,
+      weight: widget.weight.index,
+      scale: widget.scale.index,
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+      rightToLeft: Directionality.of(context) == TextDirection.rtl,
+    );
   }
 
-  /// The wire form of [CupertinoSymbolScale].
-  static NativeSymbolScale _scale(CupertinoSymbolScale scale) {
-    return switch (scale) {
-      CupertinoSymbolScale.small => NativeSymbolScale.small,
-      CupertinoSymbolScale.medium => NativeSymbolScale.medium,
-      CupertinoSymbolScale.large => NativeSymbolScale.large,
-    };
+  void _ensureImage() {
+    final String key = _currentKey();
+    if (key == _key && _image != null) {
+      return;
+    }
+    _key = key;
+    final ui.Image? cached = CupertinoSymbolImages.lookup(key);
+    if (cached != null) {
+      _image = cached;
+      return;
+    }
+    // Not cached: the font glyph stays on screen while this runs.
+    _image = null;
+    CupertinoSymbolImages.resolve(
+      key: key,
+      symbol: widget.symbol,
+      pointSize: widget.size,
+      weight: widget.weight.index,
+      scale: widget.scale.index,
+      pixelRatio: MediaQuery.devicePixelRatioOf(context),
+      rightToLeft: Directionality.of(context) == TextDirection.rtl,
+    ).then((bool drawn) {
+      if (!mounted || key != _key) {
+        return;
+      }
+      if (!drawn) {
+        widget.onSymbolUnavailable();
+        return;
+      }
+      setState(() => _image = CupertinoSymbolImages.lookup(key));
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final IconProperties properties = IconProperties(
-      theme: NativeCodec.theme(context),
-      textDirection: NativeCodec.textDirection(Directionality.of(context)),
-      symbol: widget.symbol,
-      pointSize: widget.size,
-      color: NativeCodec.encodeColor(widget.color, context),
-      weight: _weight(widget.weight),
-      scale: _scale(widget.scale),
-    );
-
-    return SizedBox.square(
-      dimension: widget.size,
-      child: NativeControlView<IconProperties>(
-        control: CupertinoNativeControl.icon,
-        // An icon is decoration, not a control: it must not take touches away
-        // from whatever it sits inside -- a CupertinoButton, a list row.
-        hitTestBehavior: PlatformViewHitTestBehavior.transparent,
-        semanticsLabel: widget.semanticsLabel,
-        properties: properties,
-        bind: _bind,
-        unbind: _unbind,
+    final ui.Image? image = _image;
+    if (image == null) {
+      return widget.pending(context);
+    }
+    return Semantics(
+      label: widget.semanticsLabel,
+      excludeSemantics: widget.semanticsLabel != null,
+      child: SizedBox.square(
+        dimension: widget.size,
+        child: RawImage(
+          image: image,
+          // The box is the size an `Icon` would have taken and the symbol's
+          // own aspect is whatever the glyph is, so it is fitted rather than
+          // stretched — which is what `UIImageView`'s `.scaleAspectFit` did.
+          fit: BoxFit.contain,
+          // Only the alpha channel of the raster means anything; the colour
+          // comes from here. `srcIn` is `UIImageView`'s `.alwaysTemplate` with
+          // a tint colour, and it is why one raster serves every colour.
+          color: widget.color,
+          colorBlendMode: BlendMode.srcIn,
+          // Rasterised at this screen's pixel ratio, so it is already the
+          // right number of pixels and nothing has to be resampled.
+          filterQuality: FilterQuality.medium,
+        ),
       ),
     );
   }

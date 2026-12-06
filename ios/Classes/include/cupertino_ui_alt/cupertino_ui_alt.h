@@ -11,8 +11,11 @@
 // lib/src/native/ffi/native_bindings.dart.
 //
 // These are synchronous trait reads that a widget needs during build(), where
-// a MethodChannel round trip cannot be awaited. Rendering does not go through
-// here; platform views handle that.
+// a MethodChannel round trip cannot be awaited. Controls are rendered by the
+// platform views instead -- with one exception, at the bottom of this file:
+// an SF Symbol is rasterised through here and drawn by Flutter, because an
+// icon is a still picture and a platform view per icon is what made a
+// control-dense screen drop frames. See #44.
 
 #if defined(__cplusplus)
 extern "C" {
@@ -75,6 +78,31 @@ double cupertino_ui_alt_box_content_inset(int32_t box_type, int32_t title_positi
 // Plays a haptic. `style` is a CupertinoHapticStyle index:
 // 0 light, 1 medium, 2 heavy, 3 selection, 4 success, 5 warning, 6 error.
 void cupertino_ui_alt_trigger_haptic(int32_t style);
+
+// Rasterises the SF Symbol `name` at `point_size`, `weight` and `scale` into
+// premultiplied RGBA8888 pixels, top row first, and returns a buffer the
+// caller owns and must release with cupertino_ui_alt_free_symbol.
+//
+// `weight` is a NativeSymbolWeight index (0 ultraLight through 8 black) and
+// `scale` a NativeSymbolScale index (0 small, 1 medium, 2 large).
+// `pixel_ratio` is the device pixel ratio the pixels are wanted at.
+// `right_to_left` is 1 in a right-to-left layout, which is a different image
+// for a symbol that mirrors.
+//
+// Writes the buffer's dimensions in pixels to *out_width and *out_height.
+// Returns NULL when the running OS has no symbol by that name, in which case
+// nothing is written and there is nothing to free -- the caller draws the
+// bundled font glyph instead.
+uint8_t* cupertino_ui_alt_rasterize_symbol(const char* name, double point_size,
+                                           int32_t weight, int32_t scale,
+                                           double pixel_ratio,
+                                           int32_t right_to_left,
+                                           int32_t* out_width,
+                                           int32_t* out_height);
+
+// Releases a buffer returned by cupertino_ui_alt_rasterize_symbol. Does
+// nothing when given NULL.
+void cupertino_ui_alt_free_symbol(uint8_t* pixels);
 
 #if defined(__cplusplus)
 }  // extern "C"
