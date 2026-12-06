@@ -49,13 +49,39 @@ import 'sf_symbols.dart';
 ///  * the platform is not iOS or macOS, or the process is a `flutter test` run,
 ///  * the [IconData] is not a [CupertinoIcons] constant — an app's own icon
 ///    font has no symbol to map to,
-///  * the glyph is one of the 29 [CupertinoIcons] names
-///    [CupertinoSfSymbols.nameFor] cannot resolve,
+///  * the glyph is one of the 16 [CupertinoIcons] names
+///    [CupertinoSfSymbols.nameFor] cannot resolve — see below,
 ///  * [shadows] is set, which has no symbol-configuration equivalent,
 ///  * the running OS turns out not to have the symbol. The table of names is
 ///    built from the SF Symbols catalogue on the machine that built this
 ///    package, so a device on an older OS can lack one. The system says so when
 ///    asked to draw it, and this widget rebuilds as an [Icon].
+///
+/// ## 1306 of the 1322 names draw as real symbols
+///
+/// The other 16 are not a gap in this package: **Apple ships no symbol that
+/// draws those things**, checked against the whole catalogue on a Mac — 9524
+/// symbols in `CoreGlyphs.bundle` — by what each glyph draws rather than by
+/// its name.
+///
+/// | names | why there is no symbol |
+/// | ----- | ---------------------- |
+/// | `bluetooth` | no symbol anywhere contains "bluetooth" |
+/// | `rocket`, `rocket_fill` | no symbol contains "rocket" |
+/// | `floppy_disk` | no symbol contains "floppy" |
+/// | `chart_bar_circle`, `chart_bar_square` and their fills | the bar-chart family has no `.circle` or `.square` member |
+/// | `graph_square`, `graph_square_fill` | no symbol has both "square" and "chart" in its name |
+/// | `doc_checkmark`, `doc_person` and their fills | no symbol has both "doc" and "checkmark", or "doc" and "person" |
+/// | `location_solid`, `placemark_fill` | there is no `mappin.fill`; `mappin` is already solid and is what the unfilled twin uses |
+///
+/// Something close would be a different picture, and drawing a different
+/// picture is the imitation this package exists to avoid — so these keep the
+/// bundled font glyph, which is what `package:cupertino_ui` draws for every
+/// icon. 1234 distinct glyphs carry those 1322 names, and 1219 of them map.
+///
+/// `test/native/sf_symbol_coverage_test.dart` holds that list and the count,
+/// so coverage cannot quietly go down, and a symbol Apple adds later shows up
+/// as a failing test rather than as nothing.
 ///
 /// To reach a symbol the icon font never had — anything Apple added after SF
 /// Symbols 1.0 — name it directly with [CupertinoIcon.symbol], and give a
