@@ -45,9 +45,15 @@ abstract final class CupertinoSymbolImages {
   /// arbitrary one.
   static final Map<String, ui.Image> _images = <String, ui.Image>{};
 
-  /// Keys a raster is already being made for, so a symbol drawn twenty times
-  /// on one screen is rasterised once.
-  static final Set<String> _inFlight = <String>{};
+  /// The work in progress, by key, so a symbol drawn twenty times on one
+  /// screen is rasterised once and the other nineteen wait for that one.
+  ///
+  /// A `Set` of keys was not enough, and the difference was a bug: a second
+  /// caller has to be told *what happened*, and "someone else is already
+  /// doing this" is not the same answer as "this symbol does not exist".
+  /// Conflating them made every icon after the first fall back to the font
+  /// for good, which is the whole of #126.
+  static final Map<String, Future<bool>> _inFlight = <String, Future<bool>>{};
 
   /// Symbols this OS turned out not to have.
   ///
@@ -92,15 +98,43 @@ abstract final class CupertinoSymbolImages {
     required int scale,
     required double pixelRatio,
     required bool rightToLeft,
-  }) async {
+  }) {
     if (_images.containsKey(key)) {
-      return true;
+      return Future<bool>.value(true);
     }
-    if (_unavailable.contains(symbol) || !_inFlight.add(key)) {
-      return false;
+    if (_unavailable.contains(symbol)) {
+      return Future<bool>.value(false);
     }
+    // Every caller for a key gets the same future, so twenty icons showing one
+    // symbol rasterise it once and all twenty are told the same thing.
+    final Future<bool>? running = _inFlight[key];
+    if (running != null) {
+      return running;
+    }
+    final Future<bool> work = _rasterize(
+      key: key,
+      symbol: symbol,
+      pointSize: pointSize,
+      weight: weight,
+      scale: scale,
+      pixelRatio: pixelRatio,
+      rightToLeft: rightToLeft,
+    );
+    _inFlight[key] = work;
+    return work;
+  }
+
+  static Future<bool> _rasterize({
+    required String key,
+    required String symbol,
+    required double pointSize,
+    required int weight,
+    required int scale,
+    required double pixelRatio,
+    required bool rightToLeft,
+  }) async {
     try {
-      final SymbolRaster? raster = NativeBindings.rasterizeSymbol(
+      final SymbolRaster? raster = (debugRasterize ?? NativeBindings.rasterizeSymbol)(
         symbol: symbol,
         pointSize: pointSize,
         weight: weight,
@@ -149,6 +183,21 @@ abstract final class CupertinoSymbolImages {
       _images.remove(oldest)?.dispose();
     }
   }
+
+  /// Stands in for the native rasteriser. For tests, which have no native
+  /// side at all — `flutter test` links no plugin, so the real call always
+  /// reports the symbol missing and nothing about the caching can be
+  /// exercised through it.
+  @visibleForTesting
+  static SymbolRaster? Function({
+    required String symbol,
+    required double pointSize,
+    required int weight,
+    required int scale,
+    required double pixelRatio,
+    required bool rightToLeft,
+  })?
+  debugRasterize;
 
   /// Throws away every raster. For tests.
   @visibleForTesting
