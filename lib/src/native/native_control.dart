@@ -321,6 +321,17 @@ enum CupertinoNativeControl {
   /// again no counterpart in UIKit.
   disclosureButton('cupertino_ui_alt/disclosure_button'),
 
+  /// [CupertinoScrubber] -> `NSScrubber`.
+  ///
+  /// macOS only, and from 10.12.2 -- below this plugin's floor, so ungated.
+  /// The row of items you flick through, best known from the Touch Bar and
+  /// perfectly usable in a window. The only data-source-driven control in this
+  /// package, and it is here rather than with `NSTableView` because a
+  /// scrubber's item is one of exactly two AppKit classes carrying a string or
+  /// an image, where a table's row is any view the caller writes. UIKit has no
+  /// counterpart, so iOS gets the composed row.
+  scrubber('cupertino_ui_alt/scrubber'),
+
   /// [CupertinoGlassContainer] -> `UIGlassContainerEffect` /
   /// `NSGlassEffectContainerView`.
   ///

@@ -216,6 +216,8 @@ class _GalleryPageState extends State<GalleryPage> {
   String _lastHelp = 'none yet';
   bool _advancedOpen = false;
   double _glassSpacing = 0.0;
+  int _scrubberIndex = 2;
+  int _scrubberSymbol = 0;
 
   // The presenters. Each reports what came back so the row says what the
   // system actually did, which for these four is the whole point: there is no
@@ -1468,6 +1470,123 @@ class _GalleryPageState extends State<GalleryPage> {
                       const Icon(CupertinoIcons.plus, size: 18.0),
                       const Icon(CupertinoIcons.minus, size: 18.0),
                     ],
+                  ),
+                ),
+              ],
+            ),
+            _ShowcaseSection(
+              title: 'Scrubber',
+              footer:
+                  'A real NSScrubber on macOS: the row you flick through, '
+                  'best known from the Touch Bar and perfectly usable in a '
+                  'window. This is the only data-source-driven control in the '
+                  'package, which is the shape that keeps NSTableView out of '
+                  'it — the difference is that a scrubber item is one of '
+                  'exactly two AppKit classes holding a string or an image, '
+                  'where a table row is any view the caller writes, so the '
+                  'items reduce to a struct and the control does not. Both '
+                  'layouts are here: the flow layout gives every item a fixed '
+                  'width and scrolls, the proportional one divides the row by '
+                  'a visible count. Note that a fresh NSScrubber marks its '
+                  'selection in no way at all — both selection styles are nil '
+                  'out of the box — so CupertinoScrubber declares a default '
+                  'of its own and says so. The default is the ring and not '
+                  'the fill, because the fill is the Touch Bar\'s: a row '
+                  'asking for roundedBackground and nothing else shows no '
+                  'mark at all in a window, checked on screen. UIKit has no '
+                  'counterpart, so iOS '
+                  'and flutter test get the composed row, which has no arrow '
+                  'buttons and no free-scrubbing mode.',
+              rows: <_ShowcaseRow>[
+                _ShowcaseRow(
+                  wide: true,
+                  label: 'Flow',
+                  note: 'Fixed 56-point items, 4-point gaps. '
+                      'Picked: day $_scrubberIndex.',
+                  build: (BuildContext context) => CupertinoScrubber(
+                    items: const <CupertinoScrubberItem>[
+                      CupertinoScrubberItem.text('Sun'),
+                      CupertinoScrubberItem.text('Mon'),
+                      CupertinoScrubberItem.text('Tue'),
+                      CupertinoScrubberItem.text('Wed'),
+                      CupertinoScrubberItem.text('Thu'),
+                      CupertinoScrubberItem.text('Fri'),
+                      CupertinoScrubberItem.text('Sat'),
+                    ],
+                    itemWidth: 56.0,
+                    itemSpacing: 4.0,
+                    selectedIndex: _scrubberIndex,
+                    onSelectedIndexChanged: (int index) =>
+                        setState(() => _scrubberIndex = index),
+                  ),
+                ),
+                _ShowcaseRow(
+                  wide: true,
+                  label: 'Symbols',
+                  note: 'SF Symbol items, five across a row that '
+                      'divides itself by the count.',
+                  build: (BuildContext context) => CupertinoScrubber(
+                    items: const <CupertinoScrubberItem>[
+                      CupertinoScrubberItem.symbol('sun.max'),
+                      CupertinoScrubberItem.symbol('cloud'),
+                      CupertinoScrubberItem.symbol('cloud.rain'),
+                      CupertinoScrubberItem.symbol('snowflake'),
+                      CupertinoScrubberItem.symbol('wind'),
+                    ],
+                    layout: CupertinoScrubberLayout.proportional,
+                    visibleItems: 5,
+                    selectedIndex: _scrubberSymbol,
+                    onSelectedIndexChanged: (int index) =>
+                        setState(() => _scrubberSymbol = index),
+                  ),
+                ),
+                _ShowcaseRow(
+                  wide: true,
+                  label: 'Free',
+                  note: 'The row scrolls under the pointer, with the '
+                      'selection held at the centre and the arrow buttons on.',
+                  build: (BuildContext context) => CupertinoScrubber(
+                    items: const <CupertinoScrubberItem>[
+                      CupertinoScrubberItem.text('1'),
+                      CupertinoScrubberItem.text('2'),
+                      CupertinoScrubberItem.text('3'),
+                      CupertinoScrubberItem.text('4'),
+                      CupertinoScrubberItem.text('5'),
+                      CupertinoScrubberItem.text('6'),
+                      CupertinoScrubberItem.text('7'),
+                      CupertinoScrubberItem.text('8'),
+                      CupertinoScrubberItem.text('9'),
+                      CupertinoScrubberItem.text('10'),
+                      CupertinoScrubberItem.text('11'),
+                      CupertinoScrubberItem.text('12'),
+                    ],
+                    itemWidth: 36.0,
+                    mode: CupertinoScrubberMode.free,
+                    itemAlignment: CupertinoScrubberItemAlignment.center,
+                    showsArrowButtons: true,
+                    showsAdditionalContentIndicators: true,
+                    selectedIndex: _scrubberIndex,
+                    onSelectedIndexChanged: (int index) =>
+                        setState(() => _scrubberIndex = index),
+                  ),
+                ),
+                _ShowcaseRow(
+                  wide: true,
+                  label: 'Tall',
+                  note: 'The 30 points NSScrubber reports is advice, not a '
+                      'constraint: this one is 56 and lays its items out to '
+                      'match.',
+                  build: (BuildContext context) => CupertinoScrubber(
+                    items: const <CupertinoScrubberItem>[
+                      CupertinoScrubberItem.symbol('square.grid.2x2'),
+                      CupertinoScrubberItem.symbol('list.bullet'),
+                      CupertinoScrubberItem.symbol('rectangle.grid.1x2'),
+                    ],
+                    itemWidth: 72.0,
+                    itemHeight: 56.0,
+                    itemSpacing: 8.0,
+                    selectedIndex: 1,
+                    onSelectedIndexChanged: (int _) {},
                   ),
                 ),
               ],

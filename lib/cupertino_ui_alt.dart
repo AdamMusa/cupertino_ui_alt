@@ -119,6 +119,16 @@ export 'src/native/cupertino_font_picker.dart'
     show CupertinoFontPicker, CupertinoFontPickerHandle, CupertinoFontSelection;
 export 'src/native/cupertino_glass_container.dart'
     show CupertinoGlassContainer, CupertinoGlassStyle, kCupertinoGlassPanelCornerRadius;
+export 'src/native/cupertino_scrubber.dart'
+    show
+        CupertinoScrubber,
+        CupertinoScrubberItem,
+        CupertinoScrubberItemAlignment,
+        CupertinoScrubberLayout,
+        CupertinoScrubberMode,
+        CupertinoScrubberSelectionStyle,
+        kCupertinoScrubberHeight,
+        kCupertinoScrubberItemWidth;
 export 'src/native/cupertino_help_button.dart' show CupertinoHelpButton;
 export 'src/native/cupertino_keyboard_accessory.dart'
     show CupertinoKeyboardAccessory, CupertinoKeyboardAccessoryHandle;

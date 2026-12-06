@@ -251,6 +251,7 @@ abstract final class CupertinoNativeBackend {
     CupertinoNativeControl.box,
     CupertinoNativeControl.helpButton,
     CupertinoNativeControl.disclosureButton,
+    CupertinoNativeControl.scrubber,
     CupertinoNativeControl.glassContainer,
     CupertinoNativeControl.stepper,
     CupertinoNativeControl.colorWell,

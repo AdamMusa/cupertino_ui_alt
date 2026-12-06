@@ -416,15 +416,17 @@ list of this package's additions to upstream's API surface.
 | `CupertinoBox` | — (painted) | `NSBox` |
 | `CupertinoHelpButton` | — (painted) | `NSButton` (help bezel) |
 | `CupertinoDisclosureButton` | — (painted) | `NSButton` (disclosure bezel) |
+| `CupertinoScrubber` | — (composed) | `NSScrubber` |
 
-The macOS-only seven at the bottom are not iOS work outstanding. There is no
+The macOS-only eight at the bottom are not iOS work outstanding. There is no
 `UIComboBox`, no token field, no path control, no level indicator, no grouping
-box, no help button and no disclosure control: an iPhone picks from a sheet
+box, no help button, no disclosure control and no scrubber: an iPhone picks from a sheet
 rather than a drop-down attached to a field, addresses a file through a
 document picker rather than a clickable path, shows a level with a progress
 view, groups controls in an inset list section rather than in a titled frame,
-puts help in a navigation bar item, and expands a row in place. So on iOS — and
-on Android, the web and Linux — these seven are this package's own
+puts help in a navigation bar item, expands a row in place, and flicks through a
+row of choices with a scroll view rather than a scrubber. So on iOS — and
+on Android, the web and Linux — these eight are this package's own
 implementation *always*, which makes that
 implementation the control rather than a fallback, and it is the one the test
 suite covers. Each is still shaped by the real class:
@@ -442,6 +444,41 @@ accessibility label and the size is the system's — 24 points for the help
 button, a flat 13 for the bare chevron, and 24 for the bezeled one. The chevron
 turns under the click rather than a frame later, because AppKit flips the state
 itself and the push that follows finds the control already there.
+
+`CupertinoScrubber` is the one data-source-driven control here, and the reason
+it is here while `NSTableView` and `NSOutlineView` are not. Both ask a delegate
+for the view at an index, and a view written in Dart does not exist as far as
+AppKit is concerned — but a table row holds anything, where a scrubber item is
+one of exactly two shipped classes: `NSScrubberTextItemView`, whose whole
+content is a string, and `NSScrubberImageItemView`, whose whole content is an
+image. Both measured as `NSScrubberArrangedView` subclasses carrying nothing
+else. So `CupertinoScrubberItem`'s two fields are not a reduction of the
+control's vocabulary, they are the whole of it, and the data-source shape is no
+obstacle. Three measured facts shape the backend: `reloadData()` clears
+`selectedIndex` to -1, so the selection is always written after a reload;
+writing `selectedIndex` sends no delegate message, so an echo cannot loop; and
+an out-of-range index is accepted verbatim — 99 on a five-item scrubber stays
+99 — so it is clamped. One default is this package's own and declared as such:
+a fresh `NSScrubber` has nil for both selection styles and marks the selection
+in no way at all, which suits the Touch Bar and reads as broken in a widget.
+The declared default is the ring and not the fill, because only the ring
+survives a window: on screen, a row asking for
+`NSScrubberSelectionStyle.roundedBackground` and nothing else marked the
+selected item in no way at all, floating selection views or not, while the same
+row with `outlineOverlay` drew the ring.
+
+Two more Touch Bar defaults are overridden rather than passed through, and both
+were found by looking at the running app rather than by testing. A scrubber
+pins itself to the Touch Bar's appearance — `effectiveAppearance` is
+`NSAppearanceNameFunctionRow` inside an ordinary aqua window — so every system
+colour it resolves comes from that palette; and `NSScrubberTextItemView`'s
+label is `alternateSelectedControlTextColor`, which is pure white under Aqua,
+Dark Aqua and Function Row alike. Together those two render a text scrubber
+white-on-white in a light window: laid out, hit-testable, and completely
+unreadable. The backend pins the appearance to the window's and gives the label
+`labelColor`. Separately, the image item view enlarges a 16-point SF Symbol to
+the item's full width and clips it, so the backend asks for
+`scaleProportionallyDown` instead.
 
 Their two styles also do not point the same way, which is worth knowing before
 it looks like a bug. Read pixel by pixel from a button in a real window,

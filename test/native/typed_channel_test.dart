@@ -415,6 +415,45 @@ void main() {
       );
     });
 
+    test('ScrubberProperties carries its items', () {
+      // Nineteen fields and a nested list, which makes this the widest struct
+      // in the macOS half. The items are the point: #94 turned on whether a
+      // scrubber's items reduce to a struct at all, and this is that struct
+      // going through the real codec.
+      expectSurvives(
+        ScrubberProperties(
+          theme: NativeTheme(brightness: NativeBrightness.dark),
+          textDirection: NativeTextDirection.ltr,
+          items: <NativeScrubberItem>[
+            NativeScrubberItem(title: 'Sun'),
+            NativeScrubberItem(symbol: 'cloud'),
+            NativeScrubberItem(title: 'both', symbol: 'sun.max'),
+          ],
+          selectedIndex: 2,
+          layout: NativeScrubberLayout.proportional,
+          itemWidth: 50.0,
+          itemHeight: 30.0,
+          itemSpacing: 6.0,
+          visibleItems: 5,
+          mode: NativeScrubberMode.free,
+          selectionBackgroundStyle: NativeScrubberSelectionStyle.roundedBackground,
+          selectionOverlayStyle: NativeScrubberSelectionStyle.outlineOverlay,
+          itemAlignment: NativeScrubberItemAlignment.center,
+          showsArrowButtons: true,
+          showsAdditionalContentIndicators: true,
+          floatsSelectionViews: true,
+          continuous: true,
+          backgroundColor: 0xFF1C1C1E,
+          enabled: false,
+        ),
+        fieldCount: 19,
+      );
+    });
+
+    test('NativeScrubberItem', () {
+      expectSurvives(NativeScrubberItem(title: 'Mon', symbol: 'moon'), fieldCount: 2);
+    });
+
     test('HelpButtonProperties and DisclosureButtonProperties', () {
       expectSurvives(
         HelpButtonProperties(
@@ -735,6 +774,8 @@ void main() {
       expectSurvives(NativeAlertRequest(), fieldCount: 6);
       expectSurvives(NativeMenuItem(), fieldCount: 6);
       expectSurvives(NativeMenuRequest(), fieldCount: 4);
+      expectSurvives(NativeScrubberItem(), fieldCount: 2);
+      expectSurvives(ScrubberProperties(), fieldCount: 19);
     });
 
     test('an empty nested list is not a null one', () {

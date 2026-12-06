@@ -86,6 +86,7 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
     register(NativeBoxView.self, as: "cupertino_ui_alt/box")
     register(NativeHelpButtonView.self, as: "cupertino_ui_alt/help_button")
     register(NativeDisclosureButtonView.self, as: "cupertino_ui_alt/disclosure_button")
+    register(NativeScrubberView.self, as: "cupertino_ui_alt/scrubber")
     // NSGlassEffectContainerView is macOS 26, and there is no older class
     // that merges glass, so the factory exists only where the class does --
     // the same arrangement as NSComboButton below.
