@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../ffi/symbol_images.dart';
+import '../sf_symbol_composites.dart';
 import '../sf_symbols.dart';
 
 /// Draws an SF Symbol the system rasterised, backing [CupertinoIcon].
@@ -31,12 +32,14 @@ import '../sf_symbols.dart';
 /// Reports back when the system turns out not to have the symbol, which is the
 /// one failure the Dart side cannot predict: the table of names is built from
 /// the catalogue on the machine that built this package, and the device can be
-/// older than the symbol.
+/// older than the symbol. A [composite] needs both of its halves, so a missing
+/// half reports the whole recipe as unavailable rather than the half.
 class NativeCupertinoIcon extends StatefulWidget {
   /// Creates the native backing for a [CupertinoIcon].
   const NativeCupertinoIcon({
     super.key,
     required this.symbol,
+    required this.composite,
     required this.size,
     required this.color,
     required this.weight,
@@ -46,8 +49,17 @@ class NativeCupertinoIcon extends StatefulWidget {
     this.semanticsLabel,
   });
 
-  /// The SF Symbol name, as `UIImage(systemName:)` takes it.
-  final String symbol;
+  /// The SF Symbol name, as `UIImage(systemName:)` takes it, or null when this
+  /// icon is drawn from a [composite] instead.
+  final String? symbol;
+
+  /// The two symbols this icon is drawn from, or null when one symbol draws
+  /// it. Exactly one of this and [symbol] is non-null.
+  final CupertinoSymbolComposite? composite;
+
+  /// What identifies this icon to the cache and to the unavailable list: the
+  /// symbol's name, or the recipe's.
+  String get identity => composite?.cacheKey ?? symbol!;
 
   /// The side of the square box the symbol is drawn in, which is the size an
   /// [Icon] would have occupied.
@@ -101,7 +113,8 @@ class _NativeCupertinoIconState extends State<NativeCupertinoIcon> {
   /// The identity of the raster this widget wants right now.
   String _currentKey() {
     return CupertinoSymbolImages.keyFor(
-      symbol: widget.symbol,
+      symbol: widget.symbol ?? '',
+      composite: widget.composite,
       pointSize: widget.size,
       weight: widget.weight.index,
       scale: widget.scale.index,
@@ -125,7 +138,8 @@ class _NativeCupertinoIconState extends State<NativeCupertinoIcon> {
     _image = null;
     CupertinoSymbolImages.resolve(
       key: key,
-      symbol: widget.symbol,
+      symbol: widget.symbol ?? '',
+      composite: widget.composite,
       pointSize: widget.size,
       weight: widget.weight.index,
       scale: widget.scale.index,
@@ -140,7 +154,10 @@ class _NativeCupertinoIconState extends State<NativeCupertinoIcon> {
         // left this without an image — a raster that could not be made, a
         // widget that moved on — must not condemn the symbol for the whole
         // process, which is the mistake #126 was.
-        if (CupertinoSymbolImages.isUnavailable(widget.symbol)) {
+        if (CupertinoSymbolImages.isUnavailable(
+          widget.symbol ?? '',
+          composite: widget.composite,
+        )) {
           widget.onSymbolUnavailable();
         }
         return;

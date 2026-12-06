@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'backends/native_icon.dart';
 import 'native_backend.dart';
 import 'native_control.dart';
+import 'sf_symbol_composites.dart';
 import 'sf_symbols.dart';
 
 /// An icon drawn by the system as a real SF Symbol.
@@ -49,7 +50,7 @@ import 'sf_symbols.dart';
 ///  * the platform is not iOS or macOS, or the process is a `flutter test` run,
 ///  * the [IconData] is not a [CupertinoIcons] constant — an app's own icon
 ///    font has no symbol to map to,
-///  * the glyph is one of the 16 [CupertinoIcons] names
+///  * the glyph is one of the 6 [CupertinoIcons] names
 ///    [CupertinoSfSymbols.nameFor] cannot resolve — see below,
 ///  * [shadows] is set, which has no symbol-configuration equivalent,
 ///  * the running OS turns out not to have the symbol. The table of names is
@@ -57,31 +58,36 @@ import 'sf_symbols.dart';
 ///    package, so a device on an older OS can lack one. The system says so when
 ///    asked to draw it, and this widget rebuilds as an [Icon].
 ///
-/// ## 1306 of the 1322 names draw as real symbols
+/// ## 1316 of the 1322 names draw as real symbols
 ///
-/// The other 16 are not a gap in this package: **Apple ships no symbol that
-/// draws those things**, checked against the whole catalogue on a Mac — 9524
-/// symbols in `CoreGlyphs.bundle` — by what each glyph draws rather than by
-/// its name.
+/// 1306 of them are one symbol. Ten more are two: a glyph like
+/// `chart_bar_square` is a bar chart *inside* a square, and Apple ships the
+/// chart and the square but never drew them as one symbol. Those are composed
+/// from both halves — see [CupertinoSymbolComposite] — so every stroke is
+/// still the running system's own artwork, and the filled variants knock the
+/// inner glyph out of the solid shape the way `mappin.circle.fill` does.
+///
+/// The last 6 names, 5 glyphs, are not a gap in this package: **Apple ships no
+/// symbol that draws those things, and none that draws either half**, checked
+/// against the whole catalogue on a Mac — 9524 symbols in `CoreGlyphs.bundle`
+/// — by what each glyph draws rather than by its name.
 ///
 /// | names | why there is no symbol |
 /// | ----- | ---------------------- |
 /// | `bluetooth` | no symbol anywhere contains "bluetooth" |
-/// | `rocket`, `rocket_fill` | no symbol contains "rocket" |
-/// | `floppy_disk` | no symbol contains "floppy" |
-/// | `chart_bar_circle`, `chart_bar_square` and their fills | the bar-chart family has no `.circle` or `.square` member |
-/// | `graph_square`, `graph_square_fill` | no symbol has both "square" and "chart" in its name |
-/// | `doc_checkmark`, `doc_person` and their fills | no symbol has both "doc" and "checkmark", or "doc" and "person" |
-/// | `location_solid`, `placemark_fill` | there is no `mappin.fill`; `mappin` is already solid and is what the unfilled twin uses |
+/// | `rocket`, `rocket_fill` | no symbol contains "rocket"; `paperplane` and `airplane` are other pictures |
+/// | `floppy_disk` | no symbol contains "floppy"; `externaldrive` is another picture |
+/// | `location_solid`, `placemark_fill` | a filled teardrop pin. SF Symbols has no teardrop pin; `mappin` is a needle pin |
 ///
 /// Something close would be a different picture, and drawing a different
 /// picture is the imitation this package exists to avoid — so these keep the
 /// bundled font glyph, which is what `package:cupertino_ui` draws for every
-/// icon. 1234 distinct glyphs carry those 1322 names, and 1219 of them map.
+/// icon. 1234 distinct glyphs carry those 1322 names: 1219 map to one symbol,
+/// 10 are composed, and 5 have neither.
 ///
-/// `test/native/sf_symbol_coverage_test.dart` holds that list and the count,
-/// so coverage cannot quietly go down, and a symbol Apple adds later shows up
-/// as a failing test rather than as nothing.
+/// `test/native/sf_symbol_coverage_test.dart` holds that list, the counts and
+/// every composite recipe, so coverage cannot quietly go down, and a symbol
+/// Apple adds later shows up as a failing test rather than as nothing.
 ///
 /// To reach a symbol the icon font never had — anything Apple added after SF
 /// Symbols 1.0 — name it directly with [CupertinoIcon.symbol], and give a
@@ -196,13 +202,22 @@ class CupertinoIcon extends StatefulWidget implements CupertinoIconLabel {
 
   /// The SF Symbol this icon would ask the system for, or null if there is
   /// none.
+  ///
+  /// Null for the ten glyphs drawn from two symbols: those have no single
+  /// name, and a native control that can only take one -- a `UIButton`'s image
+  /// -- has nothing to put there. [nativeComposite] is what draws them.
   @override
   String? get symbolName => symbol ?? CupertinoSfSymbols.nameFor(icon);
+
+  /// The pair of symbols this icon is drawn from, or null if one symbol draws
+  /// it or none does. Never set by [CupertinoIcon.symbol], which names one.
+  CupertinoSymbolComposite? get nativeComposite =>
+      symbol != null ? null : CupertinoSfSymbols.compositeFor(icon);
 
   /// Why this configuration cannot be drawn as a symbol, or null if it can.
   String? get nativeFallbackReason {
     return CupertinoNativeBackend.describeFallback(<String, bool>{
-      'no SF Symbol draws this glyph': symbolName == null,
+      'no SF Symbol draws this glyph': symbolName == null && nativeComposite == null,
       'shadows has no symbol-configuration equivalent': shadows != null,
       'blendMode has no symbol-configuration equivalent': blendMode != null,
       'the fill axis is a separate symbol, not a configuration': fill != null,
@@ -225,7 +240,7 @@ class CupertinoIcon extends StatefulWidget implements CupertinoIconLabel {
 }
 
 class _CupertinoIconState extends State<CupertinoIcon> {
-  /// Symbols this OS turned out not to have.
+  /// Symbols -- and composite recipes -- this OS turned out not to have.
   ///
   /// Static because the answer is a property of the running OS, not of one
   /// widget: once a symbol is known to be missing, every other icon asking for
@@ -233,8 +248,9 @@ class _CupertinoIconState extends State<CupertinoIcon> {
   static final Set<String> _unavailable = <String>{};
 
   void _handleSymbolUnavailable() {
-    final String? symbol = widget.symbolName;
-    if (symbol == null || !_unavailable.add(symbol)) {
+    final String? identity =
+        widget.nativeComposite?.cacheKey ?? widget.symbolName;
+    if (identity == null || !_unavailable.add(identity)) {
       return;
     }
     if (mounted) {
@@ -264,8 +280,10 @@ class _CupertinoIconState extends State<CupertinoIcon> {
   @override
   Widget build(BuildContext context) {
     final String? symbol = widget.symbolName;
-    if (symbol == null ||
-        _unavailable.contains(symbol) ||
+    final CupertinoSymbolComposite? composite = widget.nativeComposite;
+    final String? identity = composite?.cacheKey ?? symbol;
+    if (identity == null ||
+        _unavailable.contains(identity) ||
         !CupertinoNativeBackend.shouldRenderNatively(
           context,
           CupertinoNativeControl.icon,
@@ -288,7 +306,8 @@ class _CupertinoIconState extends State<CupertinoIcon> {
     final double opacity = iconTheme.opacity ?? 1.0;
 
     return NativeCupertinoIcon(
-      symbol: symbol,
+      symbol: composite == null ? symbol : null,
+      composite: composite,
       // Drawn until the system has rasterised the symbol, which is one frame
       // the first time this configuration is asked for and never again.
       pending: (BuildContext context) => _buildFallback(),
