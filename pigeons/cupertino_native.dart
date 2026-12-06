@@ -3557,3 +3557,202 @@ class BoxProperties {
 abstract class BoxApi {
   void setProperties(BoxProperties properties);
 }
+
+// ---------------------------------------------------------------------------
+// CupertinoScrubber — NSScrubber, macOS only
+// ---------------------------------------------------------------------------
+
+/// One item in a scrubber, reduced to what AppKit's own item views can hold.
+///
+/// This struct is the answer to #94, and the answer is that a scrubber's items
+/// *are* describable. `NSScrubber` is data-source-driven, which is the shape
+/// that keeps `NSTableView` and `NSOutlineView` out of this package -- but a
+/// table row can hold any view a caller writes, where a scrubber item is one
+/// of exactly two AppKit classes: `NSScrubberTextItemView`, whose whole
+/// content is a `title`, and `NSScrubberImageItemView`, whose whole content is
+/// an `image`. Both measured as subclasses of `NSScrubberArrangedView` with
+/// nothing else on them. So the two fields below are not a reduction of the
+/// control's vocabulary; they are the whole of it.
+class NativeScrubberItem {
+  NativeScrubberItem({this.title, this.symbol});
+
+  /// The item's text, rendered by an `NSScrubberTextItemView`.
+  ///
+  /// Measured: that view's text field is the system font at 15 points, and the
+  /// view reports no intrinsic size of its own -- the layout decides its width,
+  /// so a title wider than the item is clipped rather than widening it. See
+  /// [ScrubberProperties.itemWidth].
+  String? title;
+
+  /// An SF Symbol name, rendered by an `NSScrubberImageItemView`.
+  ///
+  /// When both this and [title] are set the symbol wins, because the two item
+  /// views are different classes and one item is one view. A caller who wants
+  /// both in one item is asking for a third view class that AppKit does not
+  /// ship.
+  String? symbol;
+}
+
+/// Which `NSScrubberLayout` arranges the items.
+enum NativeScrubberLayout {
+  /// `NSScrubberFlowLayout`: every item is [ScrubberProperties.itemWidth]
+  /// wide, laid end to end, and the row scrolls when it overflows. AppKit's
+  /// own default layout, measured, with an item size of 50 by 30 and zero
+  /// spacing.
+  flow,
+
+  /// `NSScrubberProportionalLayout`: the width is divided by
+  /// [ScrubberProperties.visibleItems] and every item gets an equal share.
+  /// Measured: five visible items across 380 points gave each one exactly 76.
+  proportional,
+}
+
+/// `NSScrubber.Mode`, in AppKit's own order.
+enum NativeScrubberMode {
+  /// `NSScrubber.Mode.fixed`. The default, measured. Items hold still and a
+  /// click selects the one under the pointer.
+  fixed,
+
+  /// `NSScrubber.Mode.free`. The row scrolls under the pointer and the
+  /// selection follows it.
+  free,
+}
+
+/// What marks the selected item. Both of AppKit's shipped styles, plus the
+/// absence of either.
+enum NativeScrubberSelectionStyle {
+  /// No marking at all. `nil`, which is AppKit's own default for both
+  /// `selectionBackgroundStyle` and `selectionOverlayStyle` -- measured, and
+  /// the reason the widget declares a default of its own rather than passing
+  /// this one through.
+  hidden,
+
+  /// `NSScrubberSelectionStyle.roundedBackground`, which fills behind the
+  /// item.
+  roundedBackground,
+
+  /// `NSScrubberSelectionStyle.outlineOverlay`, which draws a ring over it.
+  outlineOverlay,
+}
+
+/// `NSScrubber.ItemAlignment`, in AppKit's own order. Where the selected item
+/// comes to rest.
+///
+/// `unaligned` rather than `none` for the Swift reason given at
+/// [NativeTextFieldChrome]: `case .none` against an optional enum binds
+/// `Optional.none` and never the enum's own `none`, and the compiler says so
+/// only by calling the switch non-exhaustive. AppKit's own case *is* `none`,
+/// and it is the default, measured.
+enum NativeScrubberItemAlignment { unaligned, leading, center, trailing }
+
+class ScrubberProperties {
+  ScrubberProperties({
+    this.theme,
+    this.textDirection,
+    this.items,
+    this.selectedIndex,
+    this.layout,
+    this.itemWidth,
+    this.itemHeight,
+    this.itemSpacing,
+    this.visibleItems,
+    this.mode,
+    this.selectionBackgroundStyle,
+    this.selectionOverlayStyle,
+    this.itemAlignment,
+    this.showsArrowButtons,
+    this.showsAdditionalContentIndicators,
+    this.floatsSelectionViews,
+    this.continuous,
+    this.backgroundColor,
+    this.enabled,
+  });
+
+  NativeTheme? theme;
+  NativeTextDirection? textDirection;
+
+  /// The row's items, in order.
+  List<NativeScrubberItem>? items;
+
+  /// The selected item, or -1 for none.
+  ///
+  /// -1 rather than null for the same reason `SegmentedControlProperties`
+  /// spells it that way: `NSScrubber.selectedIndex` is -1 when nothing is
+  /// selected -- measured -- and a null here would be indistinguishable from
+  /// "unchanged".
+  int? selectedIndex;
+
+  /// Which layout to install. `NSScrubber.scrubberLayout`.
+  NativeScrubberLayout? layout;
+
+  /// The flow layout's item size and gap. `NSScrubberFlowLayout.itemSize` and
+  /// `.itemSpacing`.
+  ///
+  /// Read only by [NativeScrubberLayout.flow]; the proportional layout
+  /// computes its own widths and has no spacing. Both layouts take the height
+  /// from [itemHeight], which is also the scrubber's own height, because
+  /// `NSScrubber` reports an intrinsic height of 30 and an unconstrained
+  /// width -- measured -- so there is one vertical number and the Dart side
+  /// owns it.
+  double? itemWidth;
+  double? itemHeight;
+  double? itemSpacing;
+
+  /// How many items the proportional layout shows at once.
+  /// `NSScrubberProportionalLayout.numberOfVisibleItems`.
+  int? visibleItems;
+
+  /// Whether the items hold still or scroll under the pointer.
+  /// `NSScrubber.mode`.
+  NativeScrubberMode? mode;
+
+  /// What marks the selection. `NSScrubber.selectionBackgroundStyle` and
+  /// `.selectionOverlayStyle`.
+  ///
+  /// Two properties rather than one because AppKit has two and they stack: a
+  /// scrubber can fill behind the selected item *and* ring it.
+  NativeScrubberSelectionStyle? selectionBackgroundStyle;
+  NativeScrubberSelectionStyle? selectionOverlayStyle;
+
+  /// Where the selection comes to rest. `NSScrubber.itemAlignment`.
+  NativeScrubberItemAlignment? itemAlignment;
+
+  /// `NSScrubber.showsArrowButtons`, false by default, measured.
+  bool? showsArrowButtons;
+
+  /// `NSScrubber.showsAdditionalContentIndicators`, false by default,
+  /// measured.
+  bool? showsAdditionalContentIndicators;
+
+  /// `NSScrubber.floatsSelectionViews`, false by default, measured.
+  bool? floatsSelectionViews;
+
+  /// `NSScrubber.isContinuous`, false by default, measured. True reports every
+  /// item the pointer crosses rather than only the one it stops on.
+  bool? continuous;
+
+  /// `NSScrubber.backgroundColor`, which is non-nil out of the box --
+  /// measured -- so null here means "keep AppKit's" and not "no background".
+  int? backgroundColor;
+
+  /// Whether the row responds to the pointer at all.
+  ///
+  /// `NSScrubber` has no disabled state: measured, it is not an `NSControl`
+  /// and responds to neither `isEnabled` nor `setEnabled:`. So false here
+  /// stops the row responding -- the container refuses the hit and no
+  /// selection is reported -- and changes nothing about how it is drawn,
+  /// because AppKit has no dimmed scrubber to copy and this package does not
+  /// invent one. A caller who wants the row to *look* unavailable says so in
+  /// Flutter, around the widget.
+  bool? enabled;
+}
+
+@HostApi()
+abstract class ScrubberApi {
+  void setProperties(ScrubberProperties properties);
+}
+
+@FlutterApi()
+abstract class ScrubberEvents {
+  void onSelectedIndexChanged(int index);
+}

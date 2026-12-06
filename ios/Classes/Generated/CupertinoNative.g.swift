@@ -653,6 +653,59 @@ enum NativeBoxTitlePosition: Int {
   case belowBottom = 6
 }
 
+/// Which `NSScrubberLayout` arranges the items.
+enum NativeScrubberLayout: Int {
+  /// `NSScrubberFlowLayout`: every item is [ScrubberProperties.itemWidth]
+  /// wide, laid end to end, and the row scrolls when it overflows. AppKit's
+  /// own default layout, measured, with an item size of 50 by 30 and zero
+  /// spacing.
+  case flow = 0
+  /// `NSScrubberProportionalLayout`: the width is divided by
+  /// [ScrubberProperties.visibleItems] and every item gets an equal share.
+  /// Measured: five visible items across 380 points gave each one exactly 76.
+  case proportional = 1
+}
+
+/// `NSScrubber.Mode`, in AppKit's own order.
+enum NativeScrubberMode: Int {
+  /// `NSScrubber.Mode.fixed`. The default, measured. Items hold still and a
+  /// click selects the one under the pointer.
+  case fixed = 0
+  /// `NSScrubber.Mode.free`. The row scrolls under the pointer and the
+  /// selection follows it.
+  case free = 1
+}
+
+/// What marks the selected item. Both of AppKit's shipped styles, plus the
+/// absence of either.
+enum NativeScrubberSelectionStyle: Int {
+  /// No marking at all. `nil`, which is AppKit's own default for both
+  /// `selectionBackgroundStyle` and `selectionOverlayStyle` -- measured, and
+  /// the reason the widget declares a default of its own rather than passing
+  /// this one through.
+  case hidden = 0
+  /// `NSScrubberSelectionStyle.roundedBackground`, which fills behind the
+  /// item.
+  case roundedBackground = 1
+  /// `NSScrubberSelectionStyle.outlineOverlay`, which draws a ring over it.
+  case outlineOverlay = 2
+}
+
+/// `NSScrubber.ItemAlignment`, in AppKit's own order. Where the selected item
+/// comes to rest.
+///
+/// `unaligned` rather than `none` for the Swift reason given at
+/// [NativeTextFieldChrome]: `case .none` against an optional enum binds
+/// `Optional.none` and never the enum's own `none`, and the compiler says so
+/// only by calling the switch non-exhaustive. AppKit's own case *is* `none`,
+/// and it is the default, measured.
+enum NativeScrubberItemAlignment: Int {
+  case unaligned = 0
+  case leading = 1
+  case center = 2
+  case trailing = 3
+}
+
 /// Insets in logical pixels.
 ///
 /// A struct rather than the four-element `List<double>` the untyped layer
@@ -5153,6 +5206,231 @@ struct BoxProperties: Hashable {
   }
 }
 
+/// One item in a scrubber, reduced to what AppKit's own item views can hold.
+///
+/// This struct is the answer to #94, and the answer is that a scrubber's items
+/// *are* describable. `NSScrubber` is data-source-driven, which is the shape
+/// that keeps `NSTableView` and `NSOutlineView` out of this package -- but a
+/// table row can hold any view a caller writes, where a scrubber item is one
+/// of exactly two AppKit classes: `NSScrubberTextItemView`, whose whole
+/// content is a `title`, and `NSScrubberImageItemView`, whose whole content is
+/// an `image`. Both measured as subclasses of `NSScrubberArrangedView` with
+/// nothing else on them. So the two fields below are not a reduction of the
+/// control's vocabulary; they are the whole of it.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NativeScrubberItem: Hashable {
+  /// The item's text, rendered by an `NSScrubberTextItemView`.
+  ///
+  /// Measured: that view's text field is the system font at 15 points, and the
+  /// view reports no intrinsic size of its own -- the layout decides its width,
+  /// so a title wider than the item is clipped rather than widening it. See
+  /// [ScrubberProperties.itemWidth].
+  var title: String? = nil
+  /// An SF Symbol name, rendered by an `NSScrubberImageItemView`.
+  ///
+  /// When both this and [title] are set the symbol wins, because the two item
+  /// views are different classes and one item is one view. A caller who wants
+  /// both in one item is asking for a third view class that AppKit does not
+  /// ship.
+  var symbol: String? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NativeScrubberItem? {
+    let title: String? = nilOrValue(pigeonVar_list[0])
+    let symbol: String? = nilOrValue(pigeonVar_list[1])
+
+    return NativeScrubberItem(
+      title: title,
+      symbol: symbol
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      title,
+      symbol,
+    ]
+  }
+  static func == (lhs: NativeScrubberItem, rhs: NativeScrubberItem) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.title, rhs.title) && deepEqualsCupertinoNative(lhs.symbol, rhs.symbol)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NativeScrubberItem")
+    deepHashCupertinoNative(value: title, hasher: &hasher)
+    deepHashCupertinoNative(value: symbol, hasher: &hasher)
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct ScrubberProperties: Hashable {
+  var theme: NativeTheme? = nil
+  var textDirection: NativeTextDirection? = nil
+  /// The row's items, in order.
+  var items: [NativeScrubberItem]? = nil
+  /// The selected item, or -1 for none.
+  ///
+  /// -1 rather than null for the same reason `SegmentedControlProperties`
+  /// spells it that way: `NSScrubber.selectedIndex` is -1 when nothing is
+  /// selected -- measured -- and a null here would be indistinguishable from
+  /// "unchanged".
+  var selectedIndex: Int64? = nil
+  /// Which layout to install. `NSScrubber.scrubberLayout`.
+  var layout: NativeScrubberLayout? = nil
+  /// The flow layout's item size and gap. `NSScrubberFlowLayout.itemSize` and
+  /// `.itemSpacing`.
+  ///
+  /// Read only by [NativeScrubberLayout.flow]; the proportional layout
+  /// computes its own widths and has no spacing. Both layouts take the height
+  /// from [itemHeight], which is also the scrubber's own height, because
+  /// `NSScrubber` reports an intrinsic height of 30 and an unconstrained
+  /// width -- measured -- so there is one vertical number and the Dart side
+  /// owns it.
+  var itemWidth: Double? = nil
+  var itemHeight: Double? = nil
+  var itemSpacing: Double? = nil
+  /// How many items the proportional layout shows at once.
+  /// `NSScrubberProportionalLayout.numberOfVisibleItems`.
+  var visibleItems: Int64? = nil
+  /// Whether the items hold still or scroll under the pointer.
+  /// `NSScrubber.mode`.
+  var mode: NativeScrubberMode? = nil
+  /// What marks the selection. `NSScrubber.selectionBackgroundStyle` and
+  /// `.selectionOverlayStyle`.
+  ///
+  /// Two properties rather than one because AppKit has two and they stack: a
+  /// scrubber can fill behind the selected item *and* ring it.
+  var selectionBackgroundStyle: NativeScrubberSelectionStyle? = nil
+  var selectionOverlayStyle: NativeScrubberSelectionStyle? = nil
+  /// Where the selection comes to rest. `NSScrubber.itemAlignment`.
+  var itemAlignment: NativeScrubberItemAlignment? = nil
+  /// `NSScrubber.showsArrowButtons`, false by default, measured.
+  var showsArrowButtons: Bool? = nil
+  /// `NSScrubber.showsAdditionalContentIndicators`, false by default,
+  /// measured.
+  var showsAdditionalContentIndicators: Bool? = nil
+  /// `NSScrubber.floatsSelectionViews`, false by default, measured.
+  var floatsSelectionViews: Bool? = nil
+  /// `NSScrubber.isContinuous`, false by default, measured. True reports every
+  /// item the pointer crosses rather than only the one it stops on.
+  var continuous: Bool? = nil
+  /// `NSScrubber.backgroundColor`, which is non-nil out of the box --
+  /// measured -- so null here means "keep AppKit's" and not "no background".
+  var backgroundColor: Int64? = nil
+  /// Whether the row responds to the pointer at all.
+  ///
+  /// `NSScrubber` has no disabled state: measured, it is not an `NSControl`
+  /// and responds to neither `isEnabled` nor `setEnabled:`. So false here
+  /// stops the row responding -- the container refuses the hit and no
+  /// selection is reported -- and changes nothing about how it is drawn,
+  /// because AppKit has no dimmed scrubber to copy and this package does not
+  /// invent one. A caller who wants the row to *look* unavailable says so in
+  /// Flutter, around the widget.
+  var enabled: Bool? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> ScrubberProperties? {
+    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
+    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
+    let items: [NativeScrubberItem]? = nilOrValue(pigeonVar_list[2])
+    let selectedIndex: Int64? = nilOrValue(pigeonVar_list[3])
+    let layout: NativeScrubberLayout? = nilOrValue(pigeonVar_list[4])
+    let itemWidth: Double? = nilOrValue(pigeonVar_list[5])
+    let itemHeight: Double? = nilOrValue(pigeonVar_list[6])
+    let itemSpacing: Double? = nilOrValue(pigeonVar_list[7])
+    let visibleItems: Int64? = nilOrValue(pigeonVar_list[8])
+    let mode: NativeScrubberMode? = nilOrValue(pigeonVar_list[9])
+    let selectionBackgroundStyle: NativeScrubberSelectionStyle? = nilOrValue(pigeonVar_list[10])
+    let selectionOverlayStyle: NativeScrubberSelectionStyle? = nilOrValue(pigeonVar_list[11])
+    let itemAlignment: NativeScrubberItemAlignment? = nilOrValue(pigeonVar_list[12])
+    let showsArrowButtons: Bool? = nilOrValue(pigeonVar_list[13])
+    let showsAdditionalContentIndicators: Bool? = nilOrValue(pigeonVar_list[14])
+    let floatsSelectionViews: Bool? = nilOrValue(pigeonVar_list[15])
+    let continuous: Bool? = nilOrValue(pigeonVar_list[16])
+    let backgroundColor: Int64? = nilOrValue(pigeonVar_list[17])
+    let enabled: Bool? = nilOrValue(pigeonVar_list[18])
+
+    return ScrubberProperties(
+      theme: theme,
+      textDirection: textDirection,
+      items: items,
+      selectedIndex: selectedIndex,
+      layout: layout,
+      itemWidth: itemWidth,
+      itemHeight: itemHeight,
+      itemSpacing: itemSpacing,
+      visibleItems: visibleItems,
+      mode: mode,
+      selectionBackgroundStyle: selectionBackgroundStyle,
+      selectionOverlayStyle: selectionOverlayStyle,
+      itemAlignment: itemAlignment,
+      showsArrowButtons: showsArrowButtons,
+      showsAdditionalContentIndicators: showsAdditionalContentIndicators,
+      floatsSelectionViews: floatsSelectionViews,
+      continuous: continuous,
+      backgroundColor: backgroundColor,
+      enabled: enabled
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      theme,
+      textDirection,
+      items,
+      selectedIndex,
+      layout,
+      itemWidth,
+      itemHeight,
+      itemSpacing,
+      visibleItems,
+      mode,
+      selectionBackgroundStyle,
+      selectionOverlayStyle,
+      itemAlignment,
+      showsArrowButtons,
+      showsAdditionalContentIndicators,
+      floatsSelectionViews,
+      continuous,
+      backgroundColor,
+      enabled,
+    ]
+  }
+  static func == (lhs: ScrubberProperties, rhs: ScrubberProperties) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.items, rhs.items) && deepEqualsCupertinoNative(lhs.selectedIndex, rhs.selectedIndex) && deepEqualsCupertinoNative(lhs.layout, rhs.layout) && deepEqualsCupertinoNative(lhs.itemWidth, rhs.itemWidth) && deepEqualsCupertinoNative(lhs.itemHeight, rhs.itemHeight) && deepEqualsCupertinoNative(lhs.itemSpacing, rhs.itemSpacing) && deepEqualsCupertinoNative(lhs.visibleItems, rhs.visibleItems) && deepEqualsCupertinoNative(lhs.mode, rhs.mode) && deepEqualsCupertinoNative(lhs.selectionBackgroundStyle, rhs.selectionBackgroundStyle) && deepEqualsCupertinoNative(lhs.selectionOverlayStyle, rhs.selectionOverlayStyle) && deepEqualsCupertinoNative(lhs.itemAlignment, rhs.itemAlignment) && deepEqualsCupertinoNative(lhs.showsArrowButtons, rhs.showsArrowButtons) && deepEqualsCupertinoNative(lhs.showsAdditionalContentIndicators, rhs.showsAdditionalContentIndicators) && deepEqualsCupertinoNative(lhs.floatsSelectionViews, rhs.floatsSelectionViews) && deepEqualsCupertinoNative(lhs.continuous, rhs.continuous) && deepEqualsCupertinoNative(lhs.backgroundColor, rhs.backgroundColor) && deepEqualsCupertinoNative(lhs.enabled, rhs.enabled)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("ScrubberProperties")
+    deepHashCupertinoNative(value: theme, hasher: &hasher)
+    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
+    deepHashCupertinoNative(value: items, hasher: &hasher)
+    deepHashCupertinoNative(value: selectedIndex, hasher: &hasher)
+    deepHashCupertinoNative(value: layout, hasher: &hasher)
+    deepHashCupertinoNative(value: itemWidth, hasher: &hasher)
+    deepHashCupertinoNative(value: itemHeight, hasher: &hasher)
+    deepHashCupertinoNative(value: itemSpacing, hasher: &hasher)
+    deepHashCupertinoNative(value: visibleItems, hasher: &hasher)
+    deepHashCupertinoNative(value: mode, hasher: &hasher)
+    deepHashCupertinoNative(value: selectionBackgroundStyle, hasher: &hasher)
+    deepHashCupertinoNative(value: selectionOverlayStyle, hasher: &hasher)
+    deepHashCupertinoNative(value: itemAlignment, hasher: &hasher)
+    deepHashCupertinoNative(value: showsArrowButtons, hasher: &hasher)
+    deepHashCupertinoNative(value: showsAdditionalContentIndicators, hasher: &hasher)
+    deepHashCupertinoNative(value: floatsSelectionViews, hasher: &hasher)
+    deepHashCupertinoNative(value: continuous, hasher: &hasher)
+    deepHashCupertinoNative(value: backgroundColor, hasher: &hasher)
+    deepHashCupertinoNative(value: enabled, hasher: &hasher)
+  }
+}
+
 private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -5397,119 +5675,147 @@ private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 169:
-      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeScrubberLayout(rawValue: enumResultAsInt)
+      }
+      return nil
     case 170:
-      return NativeRect.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeScrubberMode(rawValue: enumResultAsInt)
+      }
+      return nil
     case 171:
-      return NativeTheme.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeScrubberSelectionStyle(rawValue: enumResultAsInt)
+      }
+      return nil
     case 172:
-      return SwitchProperties.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return NativeScrubberItemAlignment(rawValue: enumResultAsInt)
+      }
+      return nil
     case 173:
-      return ToggleProperties.fromList(self.readValue() as! [Any?])
+      return NativeEdgeInsets.fromList(self.readValue() as! [Any?])
     case 174:
-      return SliderProperties.fromList(self.readValue() as! [Any?])
+      return NativeRect.fromList(self.readValue() as! [Any?])
     case 175:
-      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return NativeTheme.fromList(self.readValue() as! [Any?])
     case 176:
-      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return SwitchProperties.fromList(self.readValue() as! [Any?])
     case 177:
-      return ButtonProperties.fromList(self.readValue() as! [Any?])
+      return ToggleProperties.fromList(self.readValue() as! [Any?])
     case 178:
-      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
+      return SliderProperties.fromList(self.readValue() as! [Any?])
     case 179:
-      return StepperProperties.fromList(self.readValue() as! [Any?])
+      return ActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 180:
-      return PageControlProperties.fromList(self.readValue() as! [Any?])
+      return LinearActivityIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 181:
-      return ColorWellProperties.fromList(self.readValue() as! [Any?])
+      return ButtonProperties.fromList(self.readValue() as! [Any?])
     case 182:
-      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
+      return ComboButtonProperties.fromList(self.readValue() as! [Any?])
     case 183:
-      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
+      return StepperProperties.fromList(self.readValue() as! [Any?])
     case 184:
-      return ToolbarProperties.fromList(self.readValue() as! [Any?])
+      return PageControlProperties.fromList(self.readValue() as! [Any?])
     case 185:
-      return SearchBarProperties.fromList(self.readValue() as! [Any?])
+      return ColorWellProperties.fromList(self.readValue() as! [Any?])
     case 186:
-      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
+      return PopUpButtonProperties.fromList(self.readValue() as! [Any?])
     case 187:
-      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
+      return NativeToolbarItem.fromList(self.readValue() as! [Any?])
     case 188:
-      return PathControlProperties.fromList(self.readValue() as! [Any?])
+      return ToolbarProperties.fromList(self.readValue() as! [Any?])
     case 189:
-      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
+      return SearchBarProperties.fromList(self.readValue() as! [Any?])
     case 190:
-      return HelpButtonProperties.fromList(self.readValue() as! [Any?])
+      return ComboBoxProperties.fromList(self.readValue() as! [Any?])
     case 191:
-      return DisclosureButtonProperties.fromList(self.readValue() as! [Any?])
+      return TokenFieldProperties.fromList(self.readValue() as! [Any?])
     case 192:
-      return PasteControlProperties.fromList(self.readValue() as! [Any?])
+      return PathControlProperties.fromList(self.readValue() as! [Any?])
     case 193:
-      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
+      return LevelIndicatorProperties.fromList(self.readValue() as! [Any?])
     case 194:
-      return IconProperties.fromList(self.readValue() as! [Any?])
+      return HelpButtonProperties.fromList(self.readValue() as! [Any?])
     case 195:
-      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
+      return DisclosureButtonProperties.fromList(self.readValue() as! [Any?])
     case 196:
-      return GlassPanelGeometry.fromList(self.readValue() as! [Any?])
+      return PasteControlProperties.fromList(self.readValue() as! [Any?])
     case 197:
-      return GlassContainerProperties.fromList(self.readValue() as! [Any?])
+      return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
     case 198:
-      return PickerProperties.fromList(self.readValue() as! [Any?])
+      return IconProperties.fromList(self.readValue() as! [Any?])
     case 199:
-      return DatePickerProperties.fromList(self.readValue() as! [Any?])
+      return BarMaterialProperties.fromList(self.readValue() as! [Any?])
     case 200:
-      return NativeSegment.fromList(self.readValue() as! [Any?])
+      return GlassPanelGeometry.fromList(self.readValue() as! [Any?])
     case 201:
-      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
+      return GlassContainerProperties.fromList(self.readValue() as! [Any?])
     case 202:
-      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
+      return PickerProperties.fromList(self.readValue() as! [Any?])
     case 203:
-      return TabBarProperties.fromList(self.readValue() as! [Any?])
+      return DatePickerProperties.fromList(self.readValue() as! [Any?])
     case 204:
-      return TextFieldProperties.fromList(self.readValue() as! [Any?])
+      return NativeSegment.fromList(self.readValue() as! [Any?])
     case 205:
-      return NativeAlertAction.fromList(self.readValue() as! [Any?])
+      return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
     case 206:
-      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
+      return NativeTabBarItem.fromList(self.readValue() as! [Any?])
     case 207:
-      return NativeMenuItem.fromList(self.readValue() as! [Any?])
+      return TabBarProperties.fromList(self.readValue() as! [Any?])
     case 208:
-      return NativeMenuRequest.fromList(self.readValue() as! [Any?])
+      return TextFieldProperties.fromList(self.readValue() as! [Any?])
     case 209:
-      return NativeShareItem.fromList(self.readValue() as! [Any?])
+      return NativeAlertAction.fromList(self.readValue() as! [Any?])
     case 210:
-      return NativeShareRequest.fromList(self.readValue() as! [Any?])
+      return NativeAlertRequest.fromList(self.readValue() as! [Any?])
     case 211:
-      return NativeShareResult.fromList(self.readValue() as! [Any?])
+      return NativeMenuItem.fromList(self.readValue() as! [Any?])
     case 212:
-      return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeMenuRequest.fromList(self.readValue() as! [Any?])
     case 213:
-      return NativeFontSelection.fromList(self.readValue() as! [Any?])
+      return NativeShareItem.fromList(self.readValue() as! [Any?])
     case 214:
-      return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeShareRequest.fromList(self.readValue() as! [Any?])
     case 215:
-      return NativeFilePickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeShareResult.fromList(self.readValue() as! [Any?])
     case 216:
-      return WebViewProperties.fromList(self.readValue() as! [Any?])
+      return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
     case 217:
-      return NativeCoordinate.fromList(self.readValue() as! [Any?])
+      return NativeFontSelection.fromList(self.readValue() as! [Any?])
     case 218:
-      return NativeMapRegion.fromList(self.readValue() as! [Any?])
+      return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
     case 219:
-      return NativeMapAnnotation.fromList(self.readValue() as! [Any?])
+      return NativeFilePickerRequest.fromList(self.readValue() as! [Any?])
     case 220:
-      return MapViewProperties.fromList(self.readValue() as! [Any?])
+      return WebViewProperties.fromList(self.readValue() as! [Any?])
     case 221:
-      return NativePhotoPickerRequest.fromList(self.readValue() as! [Any?])
+      return NativeCoordinate.fromList(self.readValue() as! [Any?])
     case 222:
-      return TextViewProperties.fromList(self.readValue() as! [Any?])
+      return NativeMapRegion.fromList(self.readValue() as! [Any?])
     case 223:
-      return NativeCalendarDate.fromList(self.readValue() as! [Any?])
+      return NativeMapAnnotation.fromList(self.readValue() as! [Any?])
     case 224:
-      return CalendarViewProperties.fromList(self.readValue() as! [Any?])
+      return MapViewProperties.fromList(self.readValue() as! [Any?])
     case 225:
+      return NativePhotoPickerRequest.fromList(self.readValue() as! [Any?])
+    case 226:
+      return TextViewProperties.fromList(self.readValue() as! [Any?])
+    case 227:
+      return NativeCalendarDate.fromList(self.readValue() as! [Any?])
+    case 228:
+      return CalendarViewProperties.fromList(self.readValue() as! [Any?])
+    case 229:
       return BoxProperties.fromList(self.readValue() as! [Any?])
+    case 230:
+      return NativeScrubberItem.fromList(self.readValue() as! [Any?])
+    case 231:
+      return ScrubberProperties.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -5638,176 +5944,194 @@ private class CupertinoNativePigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? NativeBoxTitlePosition {
       super.writeByte(168)
       super.writeValue(value.rawValue)
-    } else if let value = value as? NativeEdgeInsets {
+    } else if let value = value as? NativeScrubberLayout {
       super.writeByte(169)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeRect {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeScrubberMode {
       super.writeByte(170)
-      super.writeValue(value.toList())
-    } else if let value = value as? NativeTheme {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeScrubberSelectionStyle {
       super.writeByte(171)
-      super.writeValue(value.toList())
-    } else if let value = value as? SwitchProperties {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeScrubberItemAlignment {
       super.writeByte(172)
-      super.writeValue(value.toList())
-    } else if let value = value as? ToggleProperties {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? NativeEdgeInsets {
       super.writeByte(173)
       super.writeValue(value.toList())
-    } else if let value = value as? SliderProperties {
+    } else if let value = value as? NativeRect {
       super.writeByte(174)
       super.writeValue(value.toList())
-    } else if let value = value as? ActivityIndicatorProperties {
+    } else if let value = value as? NativeTheme {
       super.writeByte(175)
       super.writeValue(value.toList())
-    } else if let value = value as? LinearActivityIndicatorProperties {
+    } else if let value = value as? SwitchProperties {
       super.writeByte(176)
       super.writeValue(value.toList())
-    } else if let value = value as? ButtonProperties {
+    } else if let value = value as? ToggleProperties {
       super.writeByte(177)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboButtonProperties {
+    } else if let value = value as? SliderProperties {
       super.writeByte(178)
       super.writeValue(value.toList())
-    } else if let value = value as? StepperProperties {
+    } else if let value = value as? ActivityIndicatorProperties {
       super.writeByte(179)
       super.writeValue(value.toList())
-    } else if let value = value as? PageControlProperties {
+    } else if let value = value as? LinearActivityIndicatorProperties {
       super.writeByte(180)
       super.writeValue(value.toList())
-    } else if let value = value as? ColorWellProperties {
+    } else if let value = value as? ButtonProperties {
       super.writeByte(181)
       super.writeValue(value.toList())
-    } else if let value = value as? PopUpButtonProperties {
+    } else if let value = value as? ComboButtonProperties {
       super.writeByte(182)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeToolbarItem {
+    } else if let value = value as? StepperProperties {
       super.writeByte(183)
       super.writeValue(value.toList())
-    } else if let value = value as? ToolbarProperties {
+    } else if let value = value as? PageControlProperties {
       super.writeByte(184)
       super.writeValue(value.toList())
-    } else if let value = value as? SearchBarProperties {
+    } else if let value = value as? ColorWellProperties {
       super.writeByte(185)
       super.writeValue(value.toList())
-    } else if let value = value as? ComboBoxProperties {
+    } else if let value = value as? PopUpButtonProperties {
       super.writeByte(186)
       super.writeValue(value.toList())
-    } else if let value = value as? TokenFieldProperties {
+    } else if let value = value as? NativeToolbarItem {
       super.writeByte(187)
       super.writeValue(value.toList())
-    } else if let value = value as? PathControlProperties {
+    } else if let value = value as? ToolbarProperties {
       super.writeByte(188)
       super.writeValue(value.toList())
-    } else if let value = value as? LevelIndicatorProperties {
+    } else if let value = value as? SearchBarProperties {
       super.writeByte(189)
       super.writeValue(value.toList())
-    } else if let value = value as? HelpButtonProperties {
+    } else if let value = value as? ComboBoxProperties {
       super.writeByte(190)
       super.writeValue(value.toList())
-    } else if let value = value as? DisclosureButtonProperties {
+    } else if let value = value as? TokenFieldProperties {
       super.writeByte(191)
       super.writeValue(value.toList())
-    } else if let value = value as? PasteControlProperties {
+    } else if let value = value as? PathControlProperties {
       super.writeByte(192)
       super.writeValue(value.toList())
-    } else if let value = value as? ContentUnavailableProperties {
+    } else if let value = value as? LevelIndicatorProperties {
       super.writeByte(193)
       super.writeValue(value.toList())
-    } else if let value = value as? IconProperties {
+    } else if let value = value as? HelpButtonProperties {
       super.writeByte(194)
       super.writeValue(value.toList())
-    } else if let value = value as? BarMaterialProperties {
+    } else if let value = value as? DisclosureButtonProperties {
       super.writeByte(195)
       super.writeValue(value.toList())
-    } else if let value = value as? GlassPanelGeometry {
+    } else if let value = value as? PasteControlProperties {
       super.writeByte(196)
       super.writeValue(value.toList())
-    } else if let value = value as? GlassContainerProperties {
+    } else if let value = value as? ContentUnavailableProperties {
       super.writeByte(197)
       super.writeValue(value.toList())
-    } else if let value = value as? PickerProperties {
+    } else if let value = value as? IconProperties {
       super.writeByte(198)
       super.writeValue(value.toList())
-    } else if let value = value as? DatePickerProperties {
+    } else if let value = value as? BarMaterialProperties {
       super.writeByte(199)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeSegment {
+    } else if let value = value as? GlassPanelGeometry {
       super.writeByte(200)
       super.writeValue(value.toList())
-    } else if let value = value as? SegmentedControlProperties {
+    } else if let value = value as? GlassContainerProperties {
       super.writeByte(201)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTabBarItem {
+    } else if let value = value as? PickerProperties {
       super.writeByte(202)
       super.writeValue(value.toList())
-    } else if let value = value as? TabBarProperties {
+    } else if let value = value as? DatePickerProperties {
       super.writeByte(203)
       super.writeValue(value.toList())
-    } else if let value = value as? TextFieldProperties {
+    } else if let value = value as? NativeSegment {
       super.writeByte(204)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertAction {
+    } else if let value = value as? SegmentedControlProperties {
       super.writeByte(205)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertRequest {
+    } else if let value = value as? NativeTabBarItem {
       super.writeByte(206)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuItem {
+    } else if let value = value as? TabBarProperties {
       super.writeByte(207)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuRequest {
+    } else if let value = value as? TextFieldProperties {
       super.writeByte(208)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareItem {
+    } else if let value = value as? NativeAlertAction {
       super.writeByte(209)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareRequest {
+    } else if let value = value as? NativeAlertRequest {
       super.writeByte(210)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareResult {
+    } else if let value = value as? NativeMenuItem {
       super.writeByte(211)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeColorPickerRequest {
+    } else if let value = value as? NativeMenuRequest {
       super.writeByte(212)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontSelection {
+    } else if let value = value as? NativeShareItem {
       super.writeByte(213)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontPickerRequest {
+    } else if let value = value as? NativeShareRequest {
       super.writeByte(214)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFilePickerRequest {
+    } else if let value = value as? NativeShareResult {
       super.writeByte(215)
       super.writeValue(value.toList())
-    } else if let value = value as? WebViewProperties {
+    } else if let value = value as? NativeColorPickerRequest {
       super.writeByte(216)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeCoordinate {
+    } else if let value = value as? NativeFontSelection {
       super.writeByte(217)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMapRegion {
+    } else if let value = value as? NativeFontPickerRequest {
       super.writeByte(218)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMapAnnotation {
+    } else if let value = value as? NativeFilePickerRequest {
       super.writeByte(219)
       super.writeValue(value.toList())
-    } else if let value = value as? MapViewProperties {
+    } else if let value = value as? WebViewProperties {
       super.writeByte(220)
       super.writeValue(value.toList())
-    } else if let value = value as? NativePhotoPickerRequest {
+    } else if let value = value as? NativeCoordinate {
       super.writeByte(221)
       super.writeValue(value.toList())
-    } else if let value = value as? TextViewProperties {
+    } else if let value = value as? NativeMapRegion {
       super.writeByte(222)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeCalendarDate {
+    } else if let value = value as? NativeMapAnnotation {
       super.writeByte(223)
       super.writeValue(value.toList())
-    } else if let value = value as? CalendarViewProperties {
+    } else if let value = value as? MapViewProperties {
       super.writeByte(224)
       super.writeValue(value.toList())
-    } else if let value = value as? BoxProperties {
+    } else if let value = value as? NativePhotoPickerRequest {
       super.writeByte(225)
+      super.writeValue(value.toList())
+    } else if let value = value as? TextViewProperties {
+      super.writeByte(226)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeCalendarDate {
+      super.writeByte(227)
+      super.writeValue(value.toList())
+    } else if let value = value as? CalendarViewProperties {
+      super.writeByte(228)
+      super.writeValue(value.toList())
+    } else if let value = value as? BoxProperties {
+      super.writeByte(229)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeScrubberItem {
+      super.writeByte(230)
+      super.writeValue(value.toList())
+    } else if let value = value as? ScrubberProperties {
+      super.writeByte(231)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -9465,6 +9789,67 @@ class BoxApiSetup {
       }
     } else {
       setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
+protocol ScrubberApi {
+  func setProperties(properties: ScrubberProperties) throws
+}
+
+/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
+class ScrubberApiSetup {
+  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
+  /// Sets up an instance of `ScrubberApi` to handle messages through the `binaryMessenger`.
+  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: ScrubberApi?, messageChannelSuffix: String = "") {
+    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.ScrubberApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setPropertiesChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let propertiesArg = args[0] as! ScrubberProperties
+        do {
+          try api.setProperties(properties: propertiesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setPropertiesChannel.setMessageHandler(nil)
+    }
+  }
+}
+/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
+protocol ScrubberEventsProtocol {
+  func onSelectedIndexChanged(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void)
+}
+class ScrubberEvents: ScrubberEventsProtocol {
+  private let binaryMessenger: FlutterBinaryMessenger
+  private let messageChannelSuffix: String
+  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
+    self.binaryMessenger = binaryMessenger
+    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
+  }
+  var codec: CupertinoNativePigeonCodec {
+    return CupertinoNativePigeonCodec.shared
+  }
+  func onSelectedIndexChanged(index indexArg: Int64, completion: @escaping (Result<Void, PigeonError>) -> Void) {
+    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.ScrubberEvents.onSelectedIndexChanged\(messageChannelSuffix)"
+    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+    channel.sendMessage([indexArg] as [Any?]) { response in
+      guard let listResponse = response as? [Any?] else {
+        completion(.failure(createConnectionError(withChannelName: channelName)))
+        return
+      }
+      if listResponse.count > 1 {
+        let code: String = listResponse[0] as! String
+        let message: String? = nilOrValue(listResponse[1])
+        let details: String? = nilOrValue(listResponse[2])
+        completion(.failure(PigeonError(code: code, message: message, details: details)))
+      } else {
+        completion(.success(()))
+      }
     }
   }
 }
