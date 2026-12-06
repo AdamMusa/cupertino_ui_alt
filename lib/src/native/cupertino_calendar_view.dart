@@ -9,6 +9,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../colors.dart';
@@ -34,6 +35,37 @@ import 'native_measured_view.dart';
 /// that width — a calendar in a full-width column would be taller than the
 /// screen. It shrinks in a narrower or shorter box, and nowhere else.
 const double _kNaturalWidth = 252.0;
+
+/// The box an `NSDatePicker` in its calendar style occupies, and draws in.
+///
+/// `intrinsicContentSize` on macOS 27, for `.clockAndCalendar` with
+/// `.yearMonthDay`: 138.5 x 148, the same at `mini`, `small`, `regular` and
+/// `large`. Adding `.hourMinute` widens it to 275.5 and leaves the height
+/// alone, which is the clock drawn beside the month rather than a bigger
+/// month.
+///
+/// **The control draws at this size whatever frame it is given.** Measured:
+/// installing the picker stretched to the Flutter box rather than centred in
+/// it -- `fill: .both` against `fill: .intrinsic` -- moves nothing on screen,
+/// because `NSDatePicker` lays its month grid out at its own size and ignores
+/// the rest. So on macOS the box has to come down to the control; the control
+/// will not come up to the box.
+///
+/// That is why this widget is the one place where [NativeMeasuredView] is not
+/// handed the painted subtree. Everywhere else the painted tree is upstream's
+/// and the system control matches it to within a point. Here the painted
+/// metrics are this package's own (see [_kNaturalWidth]) and nothing obliges
+/// them to agree, so sizing the native path from them left a 138.5 x 148
+/// calendar adrift in a 252 x 272 hole with the caller's next widget pushed a
+/// hundred points below it.
+///
+/// There is no counterpart on iOS: `UICalendarView` publishes no intrinsic
+/// size and does fill the box it is given, so that path still measures from
+/// the painted grid.
+const double kCupertinoMacCalendarWidth = 138.5;
+
+/// The height of that box. See [kCupertinoMacCalendarWidth].
+const double kCupertinoMacCalendarHeight = 148.0;
 
 /// The height of the month title and its two paging chevrons.
 const double _kHeaderHeight = 36.0;
@@ -346,8 +378,16 @@ class _CupertinoCalendarViewState extends State<CupertinoCalendarView> {
     // The measuring copy is the non-interactive one: the geometry is the same,
     // and it is never painted or hit-tested, so giving it callbacks would only
     // be a second calendar listening for taps that cannot reach it.
+    //
+    // Except on macOS, where the real control has a size of its own and does
+    // not take the one it is offered: see [kCupertinoMacCalendarWidth].
     return NativeMeasuredView(
-      sizedBy: painted(interactive: false),
+      sizedBy: defaultTargetPlatform == TargetPlatform.macOS
+          ? const SizedBox(
+              width: kCupertinoMacCalendarWidth,
+              height: kCupertinoMacCalendarHeight,
+            )
+          : painted(interactive: false),
       child: NativeCupertinoCalendarView(
         selected: selected,
         minimum: minimum,
