@@ -839,18 +839,17 @@ CupertinoScrubber(
     CupertinoScrubberItem.text('Tue'),
   ],
   selectedIndex: index,
-  selectionBackgroundStyle:
-      CupertinoScrubberSelectionStyle.roundedBackground,
   onSelectedIndexChanged: (int i) => setState(() => index = i),
 )''',
       demo: _scrubberDemo,
       note:
-          'Four things measured on the real class shaped this widget: '
-          'reloadData clears the selection, so items are written before the '
-          'index; writing the index sends no delegate message, so there is no '
-          'echo to guard against; an out-of-range index is accepted verbatim, '
-          'so it is clamped here; and the intrinsic height of 30 is advice, '
-          'not a constraint.',
+          'The ring is the widget’s own default, not AppKit’s: a scrubber '
+          'arrives marking its selection in no way at all, and of the two '
+          'styles it offers only the ring survives a window — the rounded '
+          'fill draws nothing outside a Touch Bar, checked on screen. Also '
+          'measured: reloadData clears the selection, so items are written '
+          'before the index, and an out-of-range index is accepted verbatim, '
+          'so it is clamped here.',
     ),
   ],
 );

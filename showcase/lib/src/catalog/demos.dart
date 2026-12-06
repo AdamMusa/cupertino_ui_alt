@@ -1476,10 +1476,12 @@ class _ScrubberDemoState extends State<ScrubberDemo> {
       children: <Widget>[
         SizedBox(
           width: 260.0,
+          // No selection style passed, deliberately: the ring below is the
+          // widget's declared default, and the other of AppKit's two styles
+          // draws nothing in a window.
           child: CupertinoScrubber(
             items: _items,
             selectedIndex: _index,
-            selectionBackgroundStyle: CupertinoScrubberSelectionStyle.roundedBackground,
             onSelectedIndexChanged: (int i) => setState(() => _index = i),
           ),
         ),
