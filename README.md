@@ -94,7 +94,7 @@ you can check in this repository rather than a claim about quality.
 | **Liquid Glass (iOS 26 / macOS 26)** | Has to be redrawn, release by release | Arrives with the SDK: a `UITabBar` and a `UIButton` adopt it themselves |
 | **When the system control is missing** | — | Upstream's painting, per instance, with the reason readable at runtime from `describeFallback` |
 | **Public API** | — | Identical: 7828 declarations compared against 1.1.7 by `tool/api_parity.dart` |
-| **Upstream's test suite** | Passes | Passes — all 1964 of them, forked verbatim with no assertion weakened, plus 494 of this package's own |
+| **Upstream's test suite** | Passes | Passes — all 1964 of them, forked verbatim with no assertion weakened, plus 548 of this package's own |
 
 The last two rows are the point of the whole exercise. This is not a
 "native-looking" alternative with its own API to learn and its own bugs to file
@@ -907,10 +907,10 @@ skipped or deleted.
 
 ```
 $ flutter analyze lib test example   ->  No issues found!
-$ flutter test                       ->  2458 passed, 6 skipped, 0 failed
+$ flutter test                       ->  2512 passed, 6 skipped, 0 failed
 ```
 
-1964 of those are upstream's. The other 494 — `test/native/` plus
+1964 of those are upstream's. The other 548 — `test/native/` plus
 `test/api_parity_test.dart` — are this package's own, and they cover what
 upstream's cannot see: upstream's suite runs with the native backend off, so it
 tests the Flutter-painted half of every widget and never reaches the other one.
