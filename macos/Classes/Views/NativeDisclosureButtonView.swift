@@ -17,8 +17,10 @@ import AppKit
 /// * `.disclosure` is a flat 13 by 13 at every `controlSize`, where
 ///   `.pushDisclosure` runs the usual 16/20/24/28 ladder. So the first is the
 ///   bare chevron and the second is a push button with one in it.
-/// * Both ignore the title, reporting the same size for 0, 1, 8 and 40
-///   characters, so the string this sets is a label.
+/// * Both ignore the title *for size*, reporting the same 13 or 24 for 0, 1, 8
+///   and 40 characters. They do not ignore it for drawing: `.disclosure`
+///   draws the title where the chevron goes, so the label reaches the control
+///   through `setAccessibilityLabel` and the title stays empty (#118).
 /// * The state is the control's meaning and it really is drawn: `.off` and
 ///   `.on` produce different bitmaps. Which way it points is not the same
 ///   answer for the two styles, read pixel by pixel from a button in a real
@@ -74,7 +76,13 @@ final class NativeDisclosureButtonView: TypedNativeControlPlatformView<
 
   override func apply(_ properties: DisclosureButtonProperties) {
     applyStyle(properties.style)
-    button.title = properties.label ?? ""
+    // The accessibility label, and not `title`. `NSBezelStyleDisclosure`
+    // *draws* its title in place of the chevron -- measured on screen in the
+    // showcase, where the glyph a 13 by 13 control shows is the first letter
+    // of whatever string this is given: "Show more" draws S, "Zebra" draws Z,
+    // "Code" draws C. `intrinsicContentSize` ignoring the title is a separate
+    // fact from the bezel not drawing it, and only the first was checked.
+    button.setAccessibilityLabel(properties.label)
     if let expanded = properties.expanded {
       let state: NSControl.StateValue = expanded ? .on : .off
       // Writing `state` sends no action, so the value Dart echoes back after

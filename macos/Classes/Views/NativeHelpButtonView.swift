@@ -64,10 +64,10 @@ final class NativeHelpButtonView: TypedNativeControlPlatformView<HelpButtonPrope
   }
 
   override func apply(_ properties: HelpButtonProperties) {
-    // Unconditionally, including the empty string: this never reaches the
-    // screen, and an unset title would leave the button announcing AppKit's
-    // own "Button" to VoiceOver.
-    button.title = properties.label ?? ""
+    // The accessibility label, and not `title`: a bezel style is free to draw
+    // its title, and `NSBezelStyleDisclosure` does (#118). The help bezel's
+    // "?" artwork happens to cover it, which is luck rather than a contract.
+    button.setAccessibilityLabel(properties.label)
     if let enabled = properties.enabled {
       button.isEnabled = enabled
     }

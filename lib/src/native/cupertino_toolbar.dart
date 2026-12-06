@@ -50,6 +50,14 @@ const double _kToolbarHeight = kMinInteractiveDimensionCupertino;
 double _toolbarHeight() =>
     CupertinoNativeSystem.systemBarHeight(CupertinoSystemBar.toolbar) ?? _kToolbarHeight;
 
+/// How far an item's content sits from the next item, and from the bar's end.
+///
+/// `UIBarButtonItem` publishes no inset, so this is [CupertinoButton]'s own
+/// large-size horizontal padding rounded to the 16 a bar's leading item sits
+/// at on iOS. Only the horizontal half of that padding survives here: see
+/// [_ComposedToolbar._slot].
+const double _kItemHorizontalPadding = 16.0;
+
 /// The weight the painted bar draws a [CupertinoToolbarItemStyle.done] label
 /// in.
 ///
@@ -366,6 +374,15 @@ class _ComposedToolbar extends StatelessWidget {
       case CupertinoToolbarItemKind.button:
         return CupertinoButton(
           foregroundColor: itemColor,
+          // Bar-item metrics, not button metrics. A `CupertinoButton` left to
+          // its defaults is 16 points of padding above and below its label
+          // plus a 44-point minimum box, so its own height lands at about 58 --
+          // taller than the 44-point bar it sits in, which left a label item
+          // sliced in half across the glyphs. A `UIBarButtonItem` has no
+          // vertical padding of its own: the bar's height is the item's
+          // height, and the horizontal inset is all that is left.
+          padding: const EdgeInsets.symmetric(horizontal: _kItemHorizontalPadding),
+          minimumSize: Size.zero,
           onPressed: measuring ? null : item.onPressed,
           // A Row even for a label-only item, which is also what keeps these
           // buttons painted: CupertinoButton reaches a real UIButton only for

@@ -81,7 +81,10 @@ const double _kDisabledOpacity = 0.5;
 ///
 /// Like the help button, this carries no title: measured, both bezels report
 /// the same size for a title of 0, 1, 8 and 40 characters. [semanticsLabel]
-/// goes to the accessibility tree, nowhere else.
+/// goes to the accessibility tree, nowhere else — through
+/// `setAccessibilityLabel` and not `NSButton.title`, because the size
+/// ignoring the title does not mean the bezel refuses to draw it, and this
+/// one draws it (#118).
 ///
 /// ## Where there is no `NSButton`
 ///
@@ -141,7 +144,11 @@ class CupertinoDisclosureButton extends StatelessWidget {
 
   /// What the button announces itself as.
   ///
-  /// Sent to the system button as `NSButton.title`, which neither bezel draws.
+  /// Set on the system button with `setAccessibilityLabel`, which draws
+  /// nothing. Not `NSButton.title`: `NSBezelStyleDisclosure` draws its title
+  /// in place of the chevron, so a label sent that way shows up on screen as
+  /// its own first letter (#118).
+  ///
   /// Defaults to `'Show more'`; pass a translated string in a localised app.
   final String semanticsLabel;
 
