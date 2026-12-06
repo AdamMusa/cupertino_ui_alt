@@ -214,3 +214,133 @@ public func cupertinoUiAltTriggerHaptic(_ style: Int32) {
     )
   }
 }
+
+// MARK: - Rasterising a symbol
+
+/// Draws an SF Symbol into a buffer of premultiplied RGBA8888 pixels, top row
+/// first, and hands the buffer to Dart. The iOS file carries the reasoning;
+/// this is the AppKit half of the same call.
+///
+/// One difference, and it is a real one: AppKit has no
+/// `NSImage(systemSymbolName:compatibleWith:)`. A mirrorable symbol is flipped
+/// by the *view* drawing it -- `NSImageView.userInterfaceLayoutDirection` --
+/// not by the image, so there is no trait collection to resolve against here.
+/// `rightToLeft` is therefore taken by flipping the whole raster horizontally,
+/// which is what AppKit does to the symbols that mirror; a symbol that does
+/// not mirror would be flipped wrongly, so it is only applied to the ones
+/// whose name says they point somewhere.
+@_cdecl("cupertino_ui_alt_rasterize_symbol")
+public func cupertinoUiAltRasterizeSymbol(
+  _ name: UnsafePointer<CChar>,
+  _ pointSize: Double,
+  _ weight: Int32,
+  _ scale: Int32,
+  _ pixelRatio: Double,
+  _ rightToLeft: Int32,
+  _ outWidth: UnsafeMutablePointer<Int32>,
+  _ outHeight: UnsafeMutablePointer<Int32>
+) -> UnsafeMutablePointer<UInt8>? {
+  let symbol = String(cString: name)
+  return onMainThread(default: nil) {
+    guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) else {
+      return nil
+    }
+    let configuration = NSImage.SymbolConfiguration(
+      pointSize: CGFloat(pointSize),
+      weight: SymbolCodec.weight(NativeSymbolWeight(rawValue: Int(weight))),
+      scale: SymbolCodec.scale(NativeSymbolScale(rawValue: Int(scale)))
+    )
+    guard let image = base.withSymbolConfiguration(configuration) else { return nil }
+    image.isTemplate = true
+    return SymbolRaster.draw(
+      image,
+      pixelRatio: pixelRatio,
+      mirrored: rightToLeft != 0 && SymbolRaster.mirrors(symbol),
+      width: outWidth,
+      height: outHeight)
+  }
+}
+
+@_cdecl("cupertino_ui_alt_free_symbol")
+public func cupertinoUiAltFreeSymbol(_ pixels: UnsafeMutablePointer<UInt8>?) {
+  free(pixels)
+}
+
+/// Turns a configured symbol image into the bytes above.
+enum SymbolRaster {
+  /// Whether a symbol is one of the directional ones AppKit mirrors.
+  ///
+  /// A list rather than an API call because AppKit exposes none: the flipping
+  /// happens inside `NSImageView`'s drawing, keyed off a flag on the symbol
+  /// that is not published. These are the name stems Apple documents as
+  /// mirroring, which is every symbol whose meaning is "that way".
+  static func mirrors(_ symbol: String) -> Bool {
+    let directional = [
+      "chevron.forward", "chevron.backward", "chevron.left", "chevron.right",
+      "arrow.left", "arrow.right", "arrow.forward", "arrow.backward",
+      "arrow.turn", "arrow.uturn.left", "arrow.uturn.right",
+      "arrowtriangle.left", "arrowtriangle.right",
+      "text.alignleft", "text.alignright", "increase.indent", "decrease.indent",
+      "arrowshape.turn.up.left", "arrowshape.turn.up.right",
+      "arrowshape.left", "arrowshape.right",
+    ]
+    return directional.contains { symbol.hasPrefix($0) }
+  }
+
+  static func draw(
+    _ image: NSImage,
+    pixelRatio: Double,
+    mirrored: Bool,
+    width outWidth: UnsafeMutablePointer<Int32>,
+    height outHeight: UnsafeMutablePointer<Int32>
+  ) -> UnsafeMutablePointer<UInt8>? {
+    let size = image.size
+    guard size.width > 0, size.height > 0, pixelRatio > 0 else { return nil }
+    let widthPixels = Int((size.width * CGFloat(pixelRatio)).rounded(.up))
+    let heightPixels = Int((size.height * CGFloat(pixelRatio)).rounded(.up))
+    guard widthPixels > 0, heightPixels > 0 else { return nil }
+
+    let bytesPerRow = widthPixels * 4
+    guard let raw = calloc(heightPixels, bytesPerRow) else { return nil }
+    let buffer = raw.bindMemory(to: UInt8.self, capacity: bytesPerRow * heightPixels)
+    guard
+      let context = CGContext(
+        data: buffer,
+        width: widthPixels,
+        height: heightPixels,
+        bitsPerComponent: 8,
+        bytesPerRow: bytesPerRow,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+      )
+    else {
+      free(buffer)
+      return nil
+    }
+
+    // Core Graphics counts from the bottom left and Flutter reads rows from
+    // the top, so the context is flipped once here rather than the rows being
+    // reversed afterwards. The horizontal flip, when there is one, is folded
+    // into the same transform.
+    context.translateBy(x: mirrored ? CGFloat(widthPixels) : 0, y: CGFloat(heightPixels))
+    context.scaleBy(
+      x: (mirrored ? -1 : 1) * CGFloat(pixelRatio),
+      y: -CGFloat(pixelRatio))
+
+    let graphics = NSGraphicsContext(cgContext: context, flipped: true)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = graphics
+    image.draw(
+      in: CGRect(origin: .zero, size: size),
+      from: .zero,
+      operation: .sourceOver,
+      fraction: 1.0,
+      respectFlipped: true,
+      hints: nil)
+    NSGraphicsContext.restoreGraphicsState()
+
+    outWidth.pointee = Int32(widthPixels)
+    outHeight.pointee = Int32(heightPixels)
+    return buffer
+  }
+}

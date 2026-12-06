@@ -2618,68 +2618,6 @@ struct ContentUnavailableProperties: Hashable {
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
-struct IconProperties: Hashable {
-  var theme: NativeTheme? = nil
-  var textDirection: NativeTextDirection? = nil
-  /// The SF Symbol name.
-  var symbol: String? = nil
-  var pointSize: Double? = nil
-  var color: Int64? = nil
-  var weight: NativeSymbolWeight? = nil
-  var scale: NativeSymbolScale? = nil
-
-
-  // swift-format-ignore: AlwaysUseLowerCamelCase
-  static func fromList(_ pigeonVar_list: [Any?]) -> IconProperties? {
-    let theme: NativeTheme? = nilOrValue(pigeonVar_list[0])
-    let textDirection: NativeTextDirection? = nilOrValue(pigeonVar_list[1])
-    let symbol: String? = nilOrValue(pigeonVar_list[2])
-    let pointSize: Double? = nilOrValue(pigeonVar_list[3])
-    let color: Int64? = nilOrValue(pigeonVar_list[4])
-    let weight: NativeSymbolWeight? = nilOrValue(pigeonVar_list[5])
-    let scale: NativeSymbolScale? = nilOrValue(pigeonVar_list[6])
-
-    return IconProperties(
-      theme: theme,
-      textDirection: textDirection,
-      symbol: symbol,
-      pointSize: pointSize,
-      color: color,
-      weight: weight,
-      scale: scale
-    )
-  }
-  func toList() -> [Any?] {
-    return [
-      theme,
-      textDirection,
-      symbol,
-      pointSize,
-      color,
-      weight,
-      scale,
-    ]
-  }
-  static func == (lhs: IconProperties, rhs: IconProperties) -> Bool {
-    if Swift.type(of: lhs) != Swift.type(of: rhs) {
-      return false
-    }
-    return deepEqualsCupertinoNative(lhs.theme, rhs.theme) && deepEqualsCupertinoNative(lhs.textDirection, rhs.textDirection) && deepEqualsCupertinoNative(lhs.symbol, rhs.symbol) && deepEqualsCupertinoNative(lhs.pointSize, rhs.pointSize) && deepEqualsCupertinoNative(lhs.color, rhs.color) && deepEqualsCupertinoNative(lhs.weight, rhs.weight) && deepEqualsCupertinoNative(lhs.scale, rhs.scale)
-  }
-
-  func hash(into hasher: inout Hasher) {
-    hasher.combine("IconProperties")
-    deepHashCupertinoNative(value: theme, hasher: &hasher)
-    deepHashCupertinoNative(value: textDirection, hasher: &hasher)
-    deepHashCupertinoNative(value: symbol, hasher: &hasher)
-    deepHashCupertinoNative(value: pointSize, hasher: &hasher)
-    deepHashCupertinoNative(value: color, hasher: &hasher)
-    deepHashCupertinoNative(value: weight, hasher: &hasher)
-    deepHashCupertinoNative(value: scale, hasher: &hasher)
-  }
-}
-
-/// Generated class from Pigeon that represents data sent in messages.
 struct BarMaterialProperties: Hashable {
   var theme: NativeTheme? = nil
   var material: NativeBarMaterial? = nil
@@ -5749,72 +5687,70 @@ private class CupertinoNativePigeonCodecReader: FlutterStandardReader {
     case 197:
       return ContentUnavailableProperties.fromList(self.readValue() as! [Any?])
     case 198:
-      return IconProperties.fromList(self.readValue() as! [Any?])
-    case 199:
       return BarMaterialProperties.fromList(self.readValue() as! [Any?])
-    case 200:
+    case 199:
       return GlassPanelGeometry.fromList(self.readValue() as! [Any?])
-    case 201:
+    case 200:
       return GlassContainerProperties.fromList(self.readValue() as! [Any?])
-    case 202:
+    case 201:
       return PickerProperties.fromList(self.readValue() as! [Any?])
-    case 203:
+    case 202:
       return DatePickerProperties.fromList(self.readValue() as! [Any?])
-    case 204:
+    case 203:
       return NativeSegment.fromList(self.readValue() as! [Any?])
-    case 205:
+    case 204:
       return SegmentedControlProperties.fromList(self.readValue() as! [Any?])
-    case 206:
+    case 205:
       return NativeTabBarItem.fromList(self.readValue() as! [Any?])
-    case 207:
+    case 206:
       return TabBarProperties.fromList(self.readValue() as! [Any?])
-    case 208:
+    case 207:
       return TextFieldProperties.fromList(self.readValue() as! [Any?])
-    case 209:
+    case 208:
       return NativeAlertAction.fromList(self.readValue() as! [Any?])
-    case 210:
+    case 209:
       return NativeAlertRequest.fromList(self.readValue() as! [Any?])
-    case 211:
+    case 210:
       return NativeMenuItem.fromList(self.readValue() as! [Any?])
-    case 212:
+    case 211:
       return NativeMenuRequest.fromList(self.readValue() as! [Any?])
-    case 213:
+    case 212:
       return NativeShareItem.fromList(self.readValue() as! [Any?])
-    case 214:
+    case 213:
       return NativeShareRequest.fromList(self.readValue() as! [Any?])
-    case 215:
+    case 214:
       return NativeShareResult.fromList(self.readValue() as! [Any?])
-    case 216:
+    case 215:
       return NativeColorPickerRequest.fromList(self.readValue() as! [Any?])
-    case 217:
+    case 216:
       return NativeFontSelection.fromList(self.readValue() as! [Any?])
-    case 218:
+    case 217:
       return NativeFontPickerRequest.fromList(self.readValue() as! [Any?])
-    case 219:
+    case 218:
       return NativeFilePickerRequest.fromList(self.readValue() as! [Any?])
-    case 220:
+    case 219:
       return WebViewProperties.fromList(self.readValue() as! [Any?])
-    case 221:
+    case 220:
       return NativeCoordinate.fromList(self.readValue() as! [Any?])
-    case 222:
+    case 221:
       return NativeMapRegion.fromList(self.readValue() as! [Any?])
-    case 223:
+    case 222:
       return NativeMapAnnotation.fromList(self.readValue() as! [Any?])
-    case 224:
+    case 223:
       return MapViewProperties.fromList(self.readValue() as! [Any?])
-    case 225:
+    case 224:
       return NativePhotoPickerRequest.fromList(self.readValue() as! [Any?])
-    case 226:
+    case 225:
       return TextViewProperties.fromList(self.readValue() as! [Any?])
-    case 227:
+    case 226:
       return NativeCalendarDate.fromList(self.readValue() as! [Any?])
-    case 228:
+    case 227:
       return CalendarViewProperties.fromList(self.readValue() as! [Any?])
-    case 229:
+    case 228:
       return BoxProperties.fromList(self.readValue() as! [Any?])
-    case 230:
+    case 229:
       return NativeScrubberItem.fromList(self.readValue() as! [Any?])
-    case 231:
+    case 230:
       return ScrubberProperties.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -6031,107 +5967,104 @@ private class CupertinoNativePigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? ContentUnavailableProperties {
       super.writeByte(197)
       super.writeValue(value.toList())
-    } else if let value = value as? IconProperties {
+    } else if let value = value as? BarMaterialProperties {
       super.writeByte(198)
       super.writeValue(value.toList())
-    } else if let value = value as? BarMaterialProperties {
+    } else if let value = value as? GlassPanelGeometry {
       super.writeByte(199)
       super.writeValue(value.toList())
-    } else if let value = value as? GlassPanelGeometry {
+    } else if let value = value as? GlassContainerProperties {
       super.writeByte(200)
       super.writeValue(value.toList())
-    } else if let value = value as? GlassContainerProperties {
+    } else if let value = value as? PickerProperties {
       super.writeByte(201)
       super.writeValue(value.toList())
-    } else if let value = value as? PickerProperties {
+    } else if let value = value as? DatePickerProperties {
       super.writeByte(202)
       super.writeValue(value.toList())
-    } else if let value = value as? DatePickerProperties {
+    } else if let value = value as? NativeSegment {
       super.writeByte(203)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeSegment {
+    } else if let value = value as? SegmentedControlProperties {
       super.writeByte(204)
       super.writeValue(value.toList())
-    } else if let value = value as? SegmentedControlProperties {
+    } else if let value = value as? NativeTabBarItem {
       super.writeByte(205)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeTabBarItem {
+    } else if let value = value as? TabBarProperties {
       super.writeByte(206)
       super.writeValue(value.toList())
-    } else if let value = value as? TabBarProperties {
+    } else if let value = value as? TextFieldProperties {
       super.writeByte(207)
       super.writeValue(value.toList())
-    } else if let value = value as? TextFieldProperties {
+    } else if let value = value as? NativeAlertAction {
       super.writeByte(208)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertAction {
+    } else if let value = value as? NativeAlertRequest {
       super.writeByte(209)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeAlertRequest {
+    } else if let value = value as? NativeMenuItem {
       super.writeByte(210)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuItem {
+    } else if let value = value as? NativeMenuRequest {
       super.writeByte(211)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMenuRequest {
+    } else if let value = value as? NativeShareItem {
       super.writeByte(212)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareItem {
+    } else if let value = value as? NativeShareRequest {
       super.writeByte(213)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareRequest {
+    } else if let value = value as? NativeShareResult {
       super.writeByte(214)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeShareResult {
+    } else if let value = value as? NativeColorPickerRequest {
       super.writeByte(215)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeColorPickerRequest {
+    } else if let value = value as? NativeFontSelection {
       super.writeByte(216)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontSelection {
+    } else if let value = value as? NativeFontPickerRequest {
       super.writeByte(217)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFontPickerRequest {
+    } else if let value = value as? NativeFilePickerRequest {
       super.writeByte(218)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeFilePickerRequest {
+    } else if let value = value as? WebViewProperties {
       super.writeByte(219)
       super.writeValue(value.toList())
-    } else if let value = value as? WebViewProperties {
+    } else if let value = value as? NativeCoordinate {
       super.writeByte(220)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeCoordinate {
+    } else if let value = value as? NativeMapRegion {
       super.writeByte(221)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMapRegion {
+    } else if let value = value as? NativeMapAnnotation {
       super.writeByte(222)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeMapAnnotation {
+    } else if let value = value as? MapViewProperties {
       super.writeByte(223)
       super.writeValue(value.toList())
-    } else if let value = value as? MapViewProperties {
+    } else if let value = value as? NativePhotoPickerRequest {
       super.writeByte(224)
       super.writeValue(value.toList())
-    } else if let value = value as? NativePhotoPickerRequest {
+    } else if let value = value as? TextViewProperties {
       super.writeByte(225)
       super.writeValue(value.toList())
-    } else if let value = value as? TextViewProperties {
+    } else if let value = value as? NativeCalendarDate {
       super.writeByte(226)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeCalendarDate {
+    } else if let value = value as? CalendarViewProperties {
       super.writeByte(227)
       super.writeValue(value.toList())
-    } else if let value = value as? CalendarViewProperties {
+    } else if let value = value as? BoxProperties {
       super.writeByte(228)
       super.writeValue(value.toList())
-    } else if let value = value as? BoxProperties {
+    } else if let value = value as? NativeScrubberItem {
       super.writeByte(229)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeScrubberItem {
-      super.writeByte(230)
-      super.writeValue(value.toList())
     } else if let value = value as? ScrubberProperties {
-      super.writeByte(231)
+      super.writeByte(230)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -7793,71 +7726,6 @@ class ContentUnavailableEvents: ContentUnavailableEventsProtocol {
     let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.ContentUnavailableEvents.onSecondaryButtonPressed\(messageChannelSuffix)"
     let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
     channel.sendMessage(nil) { response in
-      guard let listResponse = response as? [Any?] else {
-        completion(.failure(createConnectionError(withChannelName: channelName)))
-        return
-      }
-      if listResponse.count > 1 {
-        let code: String = listResponse[0] as! String
-        let message: String? = nilOrValue(listResponse[1])
-        let details: String? = nilOrValue(listResponse[2])
-        completion(.failure(PigeonError(code: code, message: message, details: details)))
-      } else {
-        completion(.success(()))
-      }
-    }
-  }
-}
-/// Generated protocol from Pigeon that represents a handler of messages from Flutter.
-protocol IconApi {
-  func setProperties(properties: IconProperties) throws
-}
-
-/// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
-class IconApiSetup {
-  static var codec: FlutterStandardMessageCodec { CupertinoNativePigeonCodec.shared }
-  /// Sets up an instance of `IconApi` to handle messages through the `binaryMessenger`.
-  static func setUp(binaryMessenger: FlutterBinaryMessenger, api: IconApi?, messageChannelSuffix: String = "") {
-    let channelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
-    let setPropertiesChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.cupertino_ui_alt.IconApi.setProperties\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
-    if let api = api {
-      setPropertiesChannel.setMessageHandler { message, reply in
-        let args = message as! [Any?]
-        let propertiesArg = args[0] as! IconProperties
-        do {
-          try api.setProperties(properties: propertiesArg)
-          reply(wrapResult(nil))
-        } catch {
-          reply(wrapError(error))
-        }
-      }
-    } else {
-      setPropertiesChannel.setMessageHandler(nil)
-    }
-  }
-}
-/// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
-protocol IconEventsProtocol {
-  /// This release has no symbol by that name, so the Dart side should fall
-  /// back to upstream's glyph rather than show an empty box.
-  func onSymbolUnavailable(symbol symbolArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void)
-}
-class IconEvents: IconEventsProtocol {
-  private let binaryMessenger: FlutterBinaryMessenger
-  private let messageChannelSuffix: String
-  init(binaryMessenger: FlutterBinaryMessenger, messageChannelSuffix: String = "") {
-    self.binaryMessenger = binaryMessenger
-    self.messageChannelSuffix = messageChannelSuffix.count > 0 ? ".\(messageChannelSuffix)" : ""
-  }
-  var codec: CupertinoNativePigeonCodec {
-    return CupertinoNativePigeonCodec.shared
-  }
-  /// This release has no symbol by that name, so the Dart side should fall
-  /// back to upstream's glyph rather than show an empty box.
-  func onSymbolUnavailable(symbol symbolArg: String, completion: @escaping (Result<Void, PigeonError>) -> Void) {
-    let channelName: String = "dev.flutter.pigeon.cupertino_ui_alt.IconEvents.onSymbolUnavailable\(messageChannelSuffix)"
-    let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
-    channel.sendMessage([symbolArg] as [Any?]) { response in
       guard let listResponse = response as? [Any?] else {
         completion(.failure(createConnectionError(withChannelName: channelName)))
         return

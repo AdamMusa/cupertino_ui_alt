@@ -326,3 +326,123 @@ private final class HapticEngine {
     }
   }
 }
+
+// MARK: - Rasterising a symbol
+
+/// Draws an SF Symbol into a buffer of premultiplied RGBA8888 pixels, top row
+/// first, and hands the buffer to Dart.
+///
+/// This is the one thing in this bridge that is not a trait read, and the
+/// header's "rendering does not go through here" stopped being true when it
+/// was added. The reason is #44: every embedded view splits Flutter's layer
+/// tree into another surface plus an overlay, and the iOS embedder commits all
+/// of them on the platform thread each frame, so the cost scales with how many
+/// platform views are on screen rather than with how hard any one of them
+/// works. An icon is the worst possible shape for that -- a screen has dozens,
+/// each a `UIImageView` doing nothing but holding still.
+///
+/// Nothing is imitated here. The pixels are the ones `UIImage(systemName:)`
+/// produces, at the configuration asked for, rendered by UIKit; Flutter only
+/// blits them. A traced font glyph would be an imitation, and this package
+/// still refuses that -- when a symbol cannot be had, the widget falls back to
+/// `Icon` and says so, exactly as it did before.
+///
+/// Only the alpha channel matters to the caller. The symbol is drawn in its
+/// own colours and Dart tints it with `BlendMode.srcIn`, which is what
+/// `UIImageView` did with `.alwaysTemplate` and a tint colour. That also means
+/// one raster serves every colour the same symbol is ever drawn in, which is
+/// what makes the cache worth having.
+///
+/// Returns nil when this OS has no symbol by that name -- the one failure the
+/// Dart side cannot predict, since the name table is built from the SF Symbols
+/// catalogue on the machine that built the package. The caller frees the
+/// buffer with `cupertino_ui_alt_free_symbol`.
+@_cdecl("cupertino_ui_alt_rasterize_symbol")
+public func cupertinoUiAltRasterizeSymbol(
+  _ name: UnsafePointer<CChar>,
+  _ pointSize: Double,
+  _ weight: Int32,
+  _ scale: Int32,
+  _ pixelRatio: Double,
+  _ rightToLeft: Int32,
+  _ outWidth: UnsafeMutablePointer<Int32>,
+  _ outHeight: UnsafeMutablePointer<Int32>
+) -> UnsafeMutablePointer<UInt8>? {
+  let symbol = String(cString: name)
+  return onMainThread(default: nil) {
+    // The layout direction is a trait rather than an argument to the symbol,
+    // because a mirrorable symbol -- `chevron.forward`, `arrow.turn.up.left`
+    // -- is a *different image* in a right-to-left context. Resolving against
+    // a trait collection is how the old `UIImageView` got that for free from
+    // `semanticContentAttribute`, so it has to be part of the raster, and part
+    // of the key the Dart side caches under.
+    let traits = UITraitCollection(layoutDirection: rightToLeft != 0 ? .rightToLeft : .leftToRight)
+    guard let base = UIImage(systemName: symbol, compatibleWith: traits) else {
+      return nil
+    }
+    let configuration = UIImage.SymbolConfiguration(
+      pointSize: CGFloat(pointSize),
+      weight: SymbolCodec.weight(NativeSymbolWeight(rawValue: Int(weight))),
+      scale: SymbolCodec.scale(NativeSymbolScale(rawValue: Int(scale)))
+    )
+    guard let image = base.applyingSymbolConfiguration(configuration) else {
+      return nil
+    }
+    return SymbolRaster.draw(image, pixelRatio: pixelRatio, width: outWidth, height: outHeight)
+  }
+}
+
+@_cdecl("cupertino_ui_alt_free_symbol")
+public func cupertinoUiAltFreeSymbol(_ pixels: UnsafeMutablePointer<UInt8>?) {
+  free(pixels)
+}
+
+/// Turns a configured symbol image into the bytes above.
+enum SymbolRaster {
+  static func draw(
+    _ image: UIImage,
+    pixelRatio: Double,
+    width outWidth: UnsafeMutablePointer<Int32>,
+    height outHeight: UnsafeMutablePointer<Int32>
+  ) -> UnsafeMutablePointer<UInt8>? {
+    let size = image.size
+    guard size.width > 0, size.height > 0, pixelRatio > 0 else { return nil }
+    let widthPixels = Int((size.width * CGFloat(pixelRatio)).rounded(.up))
+    let heightPixels = Int((size.height * CGFloat(pixelRatio)).rounded(.up))
+    guard widthPixels > 0, heightPixels > 0 else { return nil }
+
+    let bytesPerRow = widthPixels * 4
+    guard let raw = calloc(heightPixels, bytesPerRow) else { return nil }
+    let buffer = raw.bindMemory(to: UInt8.self, capacity: bytesPerRow * heightPixels)
+    guard
+      let context = CGContext(
+        data: buffer,
+        width: widthPixels,
+        height: heightPixels,
+        bitsPerComponent: 8,
+        bytesPerRow: bytesPerRow,
+        space: CGColorSpaceCreateDeviceRGB(),
+        // What `ui.PixelFormat.rgba8888` means on the other side, premultiplied
+        // because that is the only thing Flutter takes.
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+      )
+    else {
+      free(buffer)
+      return nil
+    }
+
+    // Core Graphics counts from the bottom left and Flutter reads rows from
+    // the top, so the context is flipped once here rather than the rows being
+    // reversed afterwards.
+    context.translateBy(x: 0, y: CGFloat(heightPixels))
+    context.scaleBy(x: CGFloat(pixelRatio), y: -CGFloat(pixelRatio))
+
+    UIGraphicsPushContext(context)
+    image.draw(in: CGRect(origin: .zero, size: size))
+    UIGraphicsPopContext()
+
+    outWidth.pointee = Int32(widthPixels)
+    outHeight.pointee = Int32(heightPixels)
+    return buffer
+  }
+}

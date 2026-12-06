@@ -67,7 +67,6 @@ public final class CupertinoUiAltPlugin: NSObject, FlutterPlugin {
       as: "cupertino_ui_alt/linear_activity_indicator"
     )
     register(NativeButtonView.self, as: "cupertino_ui_alt/button")
-    register(NativeIconView.self, as: "cupertino_ui_alt/icon")
     register(NativeTabBarView.self, as: "cupertino_ui_alt/tab_bar")
     register(NativeMaterialView.self, as: "cupertino_ui_alt/bar_material")
     register(NativeSegmentedControlView.self, as: "cupertino_ui_alt/segmented_control")

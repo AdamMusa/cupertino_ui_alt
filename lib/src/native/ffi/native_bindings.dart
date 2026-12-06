@@ -5,6 +5,7 @@
 import 'dart:ffi';
 import 'dart:io' show Platform;
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 
 import '../native_control.dart';
@@ -17,8 +18,10 @@ import '../native_control.dart';
 /// where awaiting a channel round trip is not an option — you cannot await
 /// inside `build`, and a one-frame-late accent colour is a visible flicker.
 ///
-/// Rendering never goes through here; that is what the platform views in
-/// `native_view.dart` are for.
+/// Rendering goes through the platform views in `native_view.dart` instead —
+/// with one exception, [rasterizeSymbol], which is there because an icon is a
+/// still picture and a platform view per icon is what made a control-dense
+/// screen drop frames (#44).
 typedef _BoolQuery = int Function();
 typedef _IntQuery = int Function();
 typedef _ColorQuery = int Function();
@@ -27,6 +30,29 @@ typedef _DoubleQueryOf = double Function(int which);
 typedef _DoubleQueryOfDouble = double Function(double value);
 typedef _DoubleQueryOf3 = double Function(int a, int b, int c);
 typedef _HapticCall = void Function(int style);
+typedef _RasterizeNative =
+    Pointer<Uint8> Function(
+      Pointer<Utf8> name,
+      Double pointSize,
+      Int32 weight,
+      Int32 scale,
+      Double pixelRatio,
+      Int32 rightToLeft,
+      Pointer<Int32> outWidth,
+      Pointer<Int32> outHeight,
+    );
+typedef _Rasterize =
+    Pointer<Uint8> Function(
+      Pointer<Utf8> name,
+      double pointSize,
+      int weight,
+      int scale,
+      double pixelRatio,
+      int rightToLeft,
+      Pointer<Int32> outWidth,
+      Pointer<Int32> outHeight,
+    );
+typedef _FreeSymbol = void Function(Pointer<Uint8> pixels);
 
 /// Lazily resolved handles to the native symbols.
 ///
@@ -79,6 +105,12 @@ abstract final class NativeBindings {
             ),
         triggerHaptic: process.lookupFunction<Void Function(Int32), _HapticCall>(
           'cupertino_ui_alt_trigger_haptic',
+        ),
+        rasterizeSymbol: process.lookupFunction<_RasterizeNative, _Rasterize>(
+          'cupertino_ui_alt_rasterize_symbol',
+        ),
+        freeSymbol: process.lookupFunction<Void Function(Pointer<Uint8>), _FreeSymbol>(
+          'cupertino_ui_alt_free_symbol',
         ),
       );
     } on ArgumentError {
@@ -243,6 +275,92 @@ abstract final class NativeBindings {
   /// Does nothing when the bridge is unavailable, and nothing on macOS, which
   /// has no Taptic Engine outside the trackpad.
   static void triggerHaptic(int style) => _symbols?.triggerHaptic(style);
+
+  /// Draws an SF Symbol and returns its pixels, or null if this OS has no
+  /// symbol by that name.
+  ///
+  /// The bytes are premultiplied RGBA8888, top row first, [SymbolRaster.width]
+  /// by [SymbolRaster.height] pixels — [ui.PixelFormat.rgba8888], ready for
+  /// `ui.decodeImageFromPixels`. Only the alpha channel is meaningful: the
+  /// caller tints with [BlendMode.srcIn], which is what `UIImageView` did with
+  /// `.alwaysTemplate`.
+  ///
+  /// Synchronous and not cheap — this rasterises — so callers cache. The
+  /// native buffer is copied into Dart's heap and released here, so the
+  /// returned list outlives nothing.
+  static SymbolRaster? rasterizeSymbol({
+    required String symbol,
+    required double pointSize,
+    required int weight,
+    required int scale,
+    required double pixelRatio,
+    required bool rightToLeft,
+  }) {
+    final _Symbols? symbols = _symbols;
+    if (symbols == null) {
+      return null;
+    }
+    final Pointer<Utf8> name = symbol.toNativeUtf8();
+    final Pointer<Int32> outWidth = calloc<Int32>();
+    final Pointer<Int32> outHeight = calloc<Int32>();
+    try {
+      final Pointer<Uint8> pixels = symbols.rasterizeSymbol(
+        name,
+        pointSize,
+        weight,
+        scale,
+        pixelRatio,
+        rightToLeft ? 1 : 0,
+        outWidth,
+        outHeight,
+      );
+      if (pixels == nullptr) {
+        return null;
+      }
+      final int width = outWidth.value;
+      final int height = outHeight.value;
+      if (width <= 0 || height <= 0) {
+        symbols.freeSymbol(pixels);
+        return null;
+      }
+      try {
+        // Copied rather than viewed: `asTypedList` is a window onto memory
+        // this function is about to free, and `ui.decodeImageFromPixels` reads
+        // it on another thread.
+        final Uint8List bytes = Uint8List.fromList(
+          pixels.asTypedList(width * height * 4),
+        );
+        return SymbolRaster(bytes: bytes, width: width, height: height);
+      } finally {
+        symbols.freeSymbol(pixels);
+      }
+    } finally {
+      calloc.free(name);
+      calloc.free(outWidth);
+      calloc.free(outHeight);
+    }
+  }
+}
+
+/// The pixels of one rasterised SF Symbol. See [NativeBindings.rasterizeSymbol].
+@immutable
+class SymbolRaster {
+  /// Wraps the bytes the native side drew.
+  const SymbolRaster({
+    required this.bytes,
+    required this.width,
+    required this.height,
+  });
+
+  /// Premultiplied RGBA8888, top row first.
+  final Uint8List bytes;
+
+  /// The raster's width in pixels, which is [width] / the device pixel ratio
+  /// in logical pixels.
+  final int width;
+
+  /// The raster's height in pixels.
+  final int height;
 }
 
 class _Symbols {
@@ -258,6 +376,8 @@ class _Symbols {
     required this.tabBarHeight,
     required this.boxContentInset,
     required this.triggerHaptic,
+    required this.rasterizeSymbol,
+    required this.freeSymbol,
   });
 
   final _IntQuery osVersion;
@@ -271,4 +391,6 @@ class _Symbols {
   final _DoubleQueryOfDouble tabBarHeight;
   final _DoubleQueryOf3 boxContentInset;
   final _HapticCall triggerHaptic;
+  final _Rasterize rasterizeSymbol;
+  final _FreeSymbol freeSymbol;
 }

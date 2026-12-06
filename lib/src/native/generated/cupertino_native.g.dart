@@ -2726,76 +2726,6 @@ class ContentUnavailableProperties {
   int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
 }
 
-class IconProperties {
-  IconProperties({
-    this.theme,
-    this.textDirection,
-    this.symbol,
-    this.pointSize,
-    this.color,
-    this.weight,
-    this.scale,
-  });
-
-  NativeTheme? theme;
-
-  NativeTextDirection? textDirection;
-
-  /// The SF Symbol name.
-  String? symbol;
-
-  double? pointSize;
-
-  int? color;
-
-  NativeSymbolWeight? weight;
-
-  NativeSymbolScale? scale;
-
-  List<Object?> _toList() {
-    return <Object?>[theme, textDirection, symbol, pointSize, color, weight, scale];
-  }
-
-  Object encode() {
-    return _toList();
-  }
-
-  static IconProperties decode(Object result) {
-    result as List<Object?>;
-    return IconProperties(
-      theme: result[0] as NativeTheme?,
-      textDirection: result[1] as NativeTextDirection?,
-      symbol: result[2] as String?,
-      pointSize: result[3] as double?,
-      color: result[4] as int?,
-      weight: result[5] as NativeSymbolWeight?,
-      scale: result[6] as NativeSymbolScale?,
-    );
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  bool operator ==(Object other) {
-    if (other is! IconProperties || other.runtimeType != runtimeType) {
-      return false;
-    }
-    if (identical(this, other)) {
-      return true;
-    }
-    return _deepEquals(theme, other.theme) &&
-        _deepEquals(textDirection, other.textDirection) &&
-        _deepEquals(symbol, other.symbol) &&
-        _deepEquals(pointSize, other.pointSize) &&
-        _deepEquals(color, other.color) &&
-        _deepEquals(weight, other.weight) &&
-        _deepEquals(scale, other.scale);
-  }
-
-  @override
-  // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
-}
-
 class BarMaterialProperties {
   BarMaterialProperties({this.theme, this.material, this.tintColor});
 
@@ -6124,107 +6054,104 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is ContentUnavailableProperties) {
       buffer.putUint8(197);
       writeValue(buffer, value.encode());
-    } else if (value is IconProperties) {
+    } else if (value is BarMaterialProperties) {
       buffer.putUint8(198);
       writeValue(buffer, value.encode());
-    } else if (value is BarMaterialProperties) {
+    } else if (value is GlassPanelGeometry) {
       buffer.putUint8(199);
       writeValue(buffer, value.encode());
-    } else if (value is GlassPanelGeometry) {
+    } else if (value is GlassContainerProperties) {
       buffer.putUint8(200);
       writeValue(buffer, value.encode());
-    } else if (value is GlassContainerProperties) {
+    } else if (value is PickerProperties) {
       buffer.putUint8(201);
       writeValue(buffer, value.encode());
-    } else if (value is PickerProperties) {
+    } else if (value is DatePickerProperties) {
       buffer.putUint8(202);
       writeValue(buffer, value.encode());
-    } else if (value is DatePickerProperties) {
+    } else if (value is NativeSegment) {
       buffer.putUint8(203);
       writeValue(buffer, value.encode());
-    } else if (value is NativeSegment) {
+    } else if (value is SegmentedControlProperties) {
       buffer.putUint8(204);
       writeValue(buffer, value.encode());
-    } else if (value is SegmentedControlProperties) {
+    } else if (value is NativeTabBarItem) {
       buffer.putUint8(205);
       writeValue(buffer, value.encode());
-    } else if (value is NativeTabBarItem) {
+    } else if (value is TabBarProperties) {
       buffer.putUint8(206);
       writeValue(buffer, value.encode());
-    } else if (value is TabBarProperties) {
+    } else if (value is TextFieldProperties) {
       buffer.putUint8(207);
       writeValue(buffer, value.encode());
-    } else if (value is TextFieldProperties) {
+    } else if (value is NativeAlertAction) {
       buffer.putUint8(208);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertAction) {
+    } else if (value is NativeAlertRequest) {
       buffer.putUint8(209);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAlertRequest) {
+    } else if (value is NativeMenuItem) {
       buffer.putUint8(210);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuItem) {
+    } else if (value is NativeMenuRequest) {
       buffer.putUint8(211);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMenuRequest) {
+    } else if (value is NativeShareItem) {
       buffer.putUint8(212);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareItem) {
+    } else if (value is NativeShareRequest) {
       buffer.putUint8(213);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareRequest) {
+    } else if (value is NativeShareResult) {
       buffer.putUint8(214);
       writeValue(buffer, value.encode());
-    } else if (value is NativeShareResult) {
+    } else if (value is NativeColorPickerRequest) {
       buffer.putUint8(215);
       writeValue(buffer, value.encode());
-    } else if (value is NativeColorPickerRequest) {
+    } else if (value is NativeFontSelection) {
       buffer.putUint8(216);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFontSelection) {
+    } else if (value is NativeFontPickerRequest) {
       buffer.putUint8(217);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFontPickerRequest) {
+    } else if (value is NativeFilePickerRequest) {
       buffer.putUint8(218);
       writeValue(buffer, value.encode());
-    } else if (value is NativeFilePickerRequest) {
+    } else if (value is WebViewProperties) {
       buffer.putUint8(219);
       writeValue(buffer, value.encode());
-    } else if (value is WebViewProperties) {
+    } else if (value is NativeCoordinate) {
       buffer.putUint8(220);
       writeValue(buffer, value.encode());
-    } else if (value is NativeCoordinate) {
+    } else if (value is NativeMapRegion) {
       buffer.putUint8(221);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMapRegion) {
+    } else if (value is NativeMapAnnotation) {
       buffer.putUint8(222);
       writeValue(buffer, value.encode());
-    } else if (value is NativeMapAnnotation) {
+    } else if (value is MapViewProperties) {
       buffer.putUint8(223);
       writeValue(buffer, value.encode());
-    } else if (value is MapViewProperties) {
+    } else if (value is NativePhotoPickerRequest) {
       buffer.putUint8(224);
       writeValue(buffer, value.encode());
-    } else if (value is NativePhotoPickerRequest) {
+    } else if (value is TextViewProperties) {
       buffer.putUint8(225);
       writeValue(buffer, value.encode());
-    } else if (value is TextViewProperties) {
+    } else if (value is NativeCalendarDate) {
       buffer.putUint8(226);
       writeValue(buffer, value.encode());
-    } else if (value is NativeCalendarDate) {
+    } else if (value is CalendarViewProperties) {
       buffer.putUint8(227);
       writeValue(buffer, value.encode());
-    } else if (value is CalendarViewProperties) {
+    } else if (value is BoxProperties) {
       buffer.putUint8(228);
       writeValue(buffer, value.encode());
-    } else if (value is BoxProperties) {
+    } else if (value is NativeScrubberItem) {
       buffer.putUint8(229);
       writeValue(buffer, value.encode());
-    } else if (value is NativeScrubberItem) {
-      buffer.putUint8(230);
-      writeValue(buffer, value.encode());
     } else if (value is ScrubberProperties) {
-      buffer.putUint8(231);
+      buffer.putUint8(230);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -6417,72 +6344,70 @@ class _PigeonCodec extends StandardMessageCodec {
       case 197:
         return ContentUnavailableProperties.decode(readValue(buffer)!);
       case 198:
-        return IconProperties.decode(readValue(buffer)!);
-      case 199:
         return BarMaterialProperties.decode(readValue(buffer)!);
-      case 200:
+      case 199:
         return GlassPanelGeometry.decode(readValue(buffer)!);
-      case 201:
+      case 200:
         return GlassContainerProperties.decode(readValue(buffer)!);
-      case 202:
+      case 201:
         return PickerProperties.decode(readValue(buffer)!);
-      case 203:
+      case 202:
         return DatePickerProperties.decode(readValue(buffer)!);
-      case 204:
+      case 203:
         return NativeSegment.decode(readValue(buffer)!);
-      case 205:
+      case 204:
         return SegmentedControlProperties.decode(readValue(buffer)!);
-      case 206:
+      case 205:
         return NativeTabBarItem.decode(readValue(buffer)!);
-      case 207:
+      case 206:
         return TabBarProperties.decode(readValue(buffer)!);
-      case 208:
+      case 207:
         return TextFieldProperties.decode(readValue(buffer)!);
-      case 209:
+      case 208:
         return NativeAlertAction.decode(readValue(buffer)!);
-      case 210:
+      case 209:
         return NativeAlertRequest.decode(readValue(buffer)!);
-      case 211:
+      case 210:
         return NativeMenuItem.decode(readValue(buffer)!);
-      case 212:
+      case 211:
         return NativeMenuRequest.decode(readValue(buffer)!);
-      case 213:
+      case 212:
         return NativeShareItem.decode(readValue(buffer)!);
-      case 214:
+      case 213:
         return NativeShareRequest.decode(readValue(buffer)!);
-      case 215:
+      case 214:
         return NativeShareResult.decode(readValue(buffer)!);
-      case 216:
+      case 215:
         return NativeColorPickerRequest.decode(readValue(buffer)!);
-      case 217:
+      case 216:
         return NativeFontSelection.decode(readValue(buffer)!);
-      case 218:
+      case 217:
         return NativeFontPickerRequest.decode(readValue(buffer)!);
-      case 219:
+      case 218:
         return NativeFilePickerRequest.decode(readValue(buffer)!);
-      case 220:
+      case 219:
         return WebViewProperties.decode(readValue(buffer)!);
-      case 221:
+      case 220:
         return NativeCoordinate.decode(readValue(buffer)!);
-      case 222:
+      case 221:
         return NativeMapRegion.decode(readValue(buffer)!);
-      case 223:
+      case 222:
         return NativeMapAnnotation.decode(readValue(buffer)!);
-      case 224:
+      case 223:
         return MapViewProperties.decode(readValue(buffer)!);
-      case 225:
+      case 224:
         return NativePhotoPickerRequest.decode(readValue(buffer)!);
-      case 226:
+      case 225:
         return TextViewProperties.decode(readValue(buffer)!);
-      case 227:
+      case 226:
         return NativeCalendarDate.decode(readValue(buffer)!);
-      case 228:
+      case 227:
         return CalendarViewProperties.decode(readValue(buffer)!);
-      case 229:
+      case 228:
         return BoxProperties.decode(readValue(buffer)!);
-      case 230:
+      case 229:
         return NativeScrubberItem.decode(readValue(buffer)!);
-      case 231:
+      case 230:
         return ScrubberProperties.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -8316,77 +8241,6 @@ abstract class ContentUnavailableEvents {
         pigeonVar_channel.setMessageHandler((Object? message) async {
           try {
             api.onSecondaryButtonPressed();
-            return wrapResponse(empty: true);
-          } on PlatformException catch (e) {
-            return wrapResponse(error: e);
-          } catch (e) {
-            return wrapResponse(
-              error: PlatformException(code: 'error', message: e.toString()),
-            );
-          }
-        });
-      }
-    }
-  }
-}
-
-class IconApi {
-  /// Constructor for [IconApi].  The [binaryMessenger] named argument is
-  /// available for dependency injection.  If it is left null, the default
-  /// BinaryMessenger will be used which routes to the host platform.
-  IconApi({BinaryMessenger? binaryMessenger, String messageChannelSuffix = ''})
-    : pigeonVar_binaryMessenger = binaryMessenger,
-      pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty
-          ? '.$messageChannelSuffix'
-          : '';
-  final BinaryMessenger? pigeonVar_binaryMessenger;
-
-  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
-
-  final String pigeonVar_messageChannelSuffix;
-
-  Future<void> setProperties(IconProperties properties) async {
-    final pigeonVar_channelName =
-        'dev.flutter.pigeon.cupertino_ui_alt.IconApi.setProperties$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[properties]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-
-    _extractReplyValueOrThrow(pigeonVar_replyList, pigeonVar_channelName, isNullValid: true);
-  }
-}
-
-abstract class IconEvents {
-  static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
-
-  /// This release has no symbol by that name, so the Dart side should fall
-  /// back to upstream's glyph rather than show an empty box.
-  void onSymbolUnavailable(String symbol);
-
-  static void setUp(
-    IconEvents? api, {
-    BinaryMessenger? binaryMessenger,
-    String messageChannelSuffix = '',
-  }) {
-    messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
-    {
-      final pigeonVar_channel = BasicMessageChannel<Object?>(
-        'dev.flutter.pigeon.cupertino_ui_alt.IconEvents.onSymbolUnavailable$messageChannelSuffix',
-        pigeonChannelCodec,
-        binaryMessenger: binaryMessenger,
-      );
-      if (api == null) {
-        pigeonVar_channel.setMessageHandler(null);
-      } else {
-        pigeonVar_channel.setMessageHandler((Object? message) async {
-          final List<Object?> args = message! as List<Object?>;
-          final String arg_symbol = args[0]! as String;
-          try {
-            api.onSymbolUnavailable(arg_symbol);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);
