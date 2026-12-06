@@ -34,7 +34,7 @@ than taken on trust:
 * **Truly native.** Not "native-looking". The control is the system's own
   class, its metrics are read from the running OS rather than written down
   here, its modals are the system's, and its materials are asked for by name.
-* **Above and beyond `cupertino_ui`.** Nineteen embedded controls, four
+* **Above and beyond `cupertino_ui`.** Twenty embedded controls, four
   presented system interfaces, three framework views and a drawer that
   upstream has no counterpart for.
 
@@ -86,8 +86,8 @@ you can check in this repository rather than a claim about quality.
 | **Alerts and action sheets** | A Flutter route that looks like one | `UIAlertController` and `NSAlert`, presented by the system |
 | **Share, colour, photo and file pickers** | No widget | `UIActivityViewController` / `NSSharingServicePicker`, `UIColorPickerViewController` / `NSColorPanel`, `PHPickerViewController`, `UIDocumentPickerViewController` / `NSOpenPanel` |
 | **Framework views** | No widget | `WKWebView` and `MKMapView`, embedded as platform views |
-| **Controls upstream has no widget for** | — | 19, including the stepper, page control, token field, combo box, combo button, colour well, level indicator, path control, paste button and calendar view |
-| **macOS** | The iOS idiom, painted | AppKit: `NSSwitch`, `NSButton` checkboxes and radios, `NSMenu`, `NSBox`, `NSPathControl`, `NSTokenField`, the real sidebar material |
+| **Controls upstream has no widget for** | — | 20, including the stepper, page control, token field, combo box, combo button, colour well, level indicator, path control, scrubber and calendar view |
+| **macOS** | The iOS idiom, painted | AppKit: `NSSwitch`, `NSButton` checkboxes and radios, `NSMenu`, `NSBox`, `NSPathControl`, `NSTokenField`, `NSScrubber`, the real sidebar material |
 | **Accessibility** | Flutter semantics that describe a switch | The platform's own tree: `AXSwitch`, `AXCheckBox`, `AXSegment`, `AXSecureTextField`, `AXTextAttachment` |
 | **Text editing** | Flutter's editing stack, styled as Cupertino | The system field's: the edit menu, dictation, the magnifier, handwriting, the spell checker, AutoFill |
 | **SF Symbols** | `cupertino_icons`, a font frozen at SF Symbols 1.0 (2019) | The OS draws the symbol, at every weight and optical size, for every symbol Apple has shipped since |
@@ -183,8 +183,8 @@ entirely from a string in your own binary does not load either.
 
 | Platform | What renders |
 |---|---|
-| iOS 15+ | 28 of the 38 entries in `CupertinoNativeControl` as real UIKit views |
-| macOS 11+ | 30 of the 38 as real AppKit views |
+| iOS 15+ | 28 of the 39 entries in `CupertinoNativeControl` as real UIKit views |
+| macOS 11+ | 31 of the 39 as real AppKit views |
 | Android, web, Linux, Windows | upstream's painted implementation, unchanged |
 | `flutter test` | upstream's painted implementation, unchanged |
 
@@ -468,7 +468,7 @@ the export block at the end of
 [`lib/cupertino_ui_alt.dart`](lib/cupertino_ui_alt.dart), which is the complete
 list of this package's additions to upstream's API surface.
 
-### Nineteen embedded controls
+### Twenty embedded controls
 
 | Widget | iOS | macOS |
 |---|---|---|
@@ -1111,7 +1111,7 @@ what it says is checkable.
 
 ## The showcase app
 
-[`showcase/`](showcase) is the app in the screenshots: a catalogue of all 38
+[`showcase/`](showcase) is the app in the screenshots: a catalogue of all 39
 components, built out of this package rather than around it. Its sidebar is a
 `CupertinoDrawer` — an `NSVisualEffectView` in the sidebar material — its
 appearance switch is an `NSSegmentedControl`, and its buttons are `NSButton`s.
