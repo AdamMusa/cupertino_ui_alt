@@ -9,6 +9,7 @@ library;
 import 'package:flutter/widgets.dart';
 
 import '../icons.dart';
+import 'sf_symbol_composites.dart';
 import 'sf_symbol_names.g.dart';
 
 /// The SF Symbols catalogue, as far as [CupertinoIcons] reaches into it.
@@ -33,11 +34,11 @@ abstract final class CupertinoSfSymbols {
   /// Material's, or an app's own — returns null and keeps being drawn by
   /// Flutter.
   ///
-  /// 1219 of the 1234 glyphs [CupertinoIcons] names resolve. The rest have no
-  /// symbol that draws the same thing — `bluetooth` is a logo Apple never drew
-  /// as a symbol, and a couple of glyphs are claimed by two [CupertinoIcons]
-  /// names that disagree — and the generator that builds the table
-  /// (`tool/gen_sf_symbols.dart`) names every one of them when it runs.
+  /// 1219 of the 1234 glyphs [CupertinoIcons] names resolve to one symbol, and
+  /// the generator that builds the table (`tool/gen_sf_symbols.dart`) names
+  /// every glyph that does not when it runs. Ten of those are drawn from two
+  /// symbols instead — see [compositeFor] — which leaves five with nothing at
+  /// all to draw them with.
   static String? nameFor(IconData? icon) {
     if (icon == null) {
       return null;
@@ -49,12 +50,39 @@ abstract final class CupertinoSfSymbols {
     return kSfSymbolNames[icon.codePoint];
   }
 
-  /// Whether [icon] has an SF Symbol that draws the same thing.
-  static bool has(IconData? icon) => nameFor(icon) != null;
+  /// The pair of symbols that together draw the same thing as [icon], or null
+  /// if [icon] is drawn by one symbol or by none.
+  ///
+  /// Ten [CupertinoIcons] glyphs are a chart in a circle, a chart in a square
+  /// or a mark on a page: two pictures Apple ships separately and never drew
+  /// as one symbol. [CupertinoIcon] draws those from both halves rather than
+  /// falling back to the bundled font. [kSfSymbolComposites] holds the ten,
+  /// with what each was measured against.
+  ///
+  /// Resolves on the same terms as [nameFor]: only [CupertinoIcons] constants,
+  /// by code point.
+  static CupertinoSymbolComposite? compositeFor(IconData? icon) {
+    if (icon == null) {
+      return null;
+    }
+    if (icon.fontFamily != CupertinoIcons.iconFont ||
+        icon.fontPackage != CupertinoIcons.iconFontPackage) {
+      return null;
+    }
+    return kSfSymbolComposites[icon.codePoint];
+  }
 
-  /// How many glyphs have a symbol. Exposed for tests and for the readme's
-  /// numbers, which should never be hand-maintained.
+  /// Whether the system can draw [icon], as one symbol or as two.
+  static bool has(IconData? icon) =>
+      nameFor(icon) != null || compositeFor(icon) != null;
+
+  /// How many glyphs are drawn by a single symbol. Exposed for tests and for
+  /// the readme's numbers, which should never be hand-maintained.
   static int get resolvedCount => kSfSymbolNames.length;
+
+  /// How many glyphs the system can draw at all, counting the composed ones.
+  static int get drawableCount =>
+      kSfSymbolNames.length + kSfSymbolComposites.length;
 
   /// Every symbol a [CupertinoIcons] glyph resolves to, in code-point order.
   ///
