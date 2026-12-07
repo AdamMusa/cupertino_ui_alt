@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
+import '../sf_symbol_composites.dart';
 import 'native_bindings.dart';
 
 /// The SF Symbols this process has already asked the system to draw.
@@ -31,6 +32,11 @@ import 'native_bindings.dart';
 /// in the key below. Colour is not, because the raster is tinted at draw time
 /// with [BlendMode.srcIn]; one raster therefore serves a symbol in every
 /// colour it is ever drawn in, which is most of why this cache pays.
+///
+/// Ten glyphs are drawn from two symbols rather than one -- see
+/// [CupertinoSymbolComposite]. Those are composed here, after both halves have
+/// come back from the system, and the result is cached exactly like a plain
+/// raster: the composing happens once per configuration, not per frame.
 abstract final class CupertinoSymbolImages {
   /// How many rasters to keep.
   ///
@@ -63,6 +69,10 @@ abstract final class CupertinoSymbolImages {
   static final Set<String> _unavailable = <String>{};
 
   /// The identity of one raster.
+  ///
+  /// [composite] replaces [symbol] in the key when there is one, and carries
+  /// every number the recipe is made of, so tuning a recipe cannot hand back
+  /// a raster composed from the old one.
   static String keyFor({
     required String symbol,
     required double pointSize,
@@ -70,9 +80,11 @@ abstract final class CupertinoSymbolImages {
     required int scale,
     required double pixelRatio,
     required bool rightToLeft,
+    CupertinoSymbolComposite? composite,
   }) {
     final String direction = rightToLeft ? 'rtl' : 'ltr';
-    return '$symbol|$pointSize|$weight|$scale|$pixelRatio|$direction';
+    final String what = composite?.cacheKey ?? symbol;
+    return '$what|$pointSize|$weight|$scale|$pixelRatio|$direction';
   }
 
   /// The raster for [key] if it has already been made, and null otherwise.
@@ -81,8 +93,10 @@ abstract final class CupertinoSymbolImages {
   /// the same frame it is asked for.
   static ui.Image? lookup(String key) => _images[key];
 
-  /// Whether this OS has already said it has no symbol by this name.
-  static bool isUnavailable(String symbol) => _unavailable.contains(symbol);
+  /// Whether this OS has already said it has no symbol by this name, or -- for
+  /// a composite -- is missing one of the two halves it is built from.
+  static bool isUnavailable(String symbol, {CupertinoSymbolComposite? composite}) =>
+      _unavailable.contains(composite?.cacheKey ?? symbol);
 
   /// Makes the raster for [key], unless it exists or is already being made.
   ///
@@ -98,11 +112,12 @@ abstract final class CupertinoSymbolImages {
     required int scale,
     required double pixelRatio,
     required bool rightToLeft,
+    CupertinoSymbolComposite? composite,
   }) {
     if (_images.containsKey(key)) {
       return Future<bool>.value(true);
     }
-    if (_unavailable.contains(symbol)) {
+    if (_unavailable.contains(composite?.cacheKey ?? symbol)) {
       return Future<bool>.value(false);
     }
     // Every caller for a key gets the same future, so twenty icons showing one
@@ -119,6 +134,7 @@ abstract final class CupertinoSymbolImages {
       scale: scale,
       pixelRatio: pixelRatio,
       rightToLeft: rightToLeft,
+      composite: composite,
     );
     _inFlight[key] = work;
     return work;
@@ -132,24 +148,35 @@ abstract final class CupertinoSymbolImages {
     required int scale,
     required double pixelRatio,
     required bool rightToLeft,
+    CupertinoSymbolComposite? composite,
   }) async {
     try {
-      final SymbolRaster? raster = (debugRasterize ?? NativeBindings.rasterizeSymbol)(
-        symbol: symbol,
-        pointSize: pointSize,
-        weight: weight,
-        scale: scale,
-        pixelRatio: pixelRatio,
-        rightToLeft: rightToLeft,
-      );
-      if (raster == null) {
+      SymbolRaster? ask(String name) {
+        return (debugRasterize ?? NativeBindings.rasterizeSymbol)(
+          symbol: name,
+          pointSize: pointSize,
+          weight: weight,
+          scale: scale,
+          pixelRatio: pixelRatio,
+          rightToLeft: rightToLeft,
+        );
+      }
+
+      final SymbolRaster? raster = ask(composite?.outer ?? symbol);
+      // A composite needs both halves, and an OS that has one but not the
+      // other can draw neither picture -- so the recipe, not the half, is what
+      // goes on the unavailable list.
+      final SymbolRaster? innerRaster = composite == null ? null : ask(composite.inner);
+      if (raster == null || (composite != null && innerRaster == null)) {
         // Null is the one failure the Dart side cannot predict: the name table
         // is built from the catalogue on the machine that built the package,
         // and the device can be older than the symbol.
-        _unavailable.add(symbol);
+        _unavailable.add(composite?.cacheKey ?? symbol);
         return false;
       }
-      final ui.Image image = await _decode(raster);
+      final ui.Image image = composite == null
+          ? await _decode(raster)
+          : await _compose(raster, innerRaster!, composite);
       // Another build may have resolved the same key while this awaited; keep
       // the one already in the map so that the ui.Image a widget is holding
       // does not become the one that gets disposed.
@@ -163,6 +190,58 @@ abstract final class CupertinoSymbolImages {
     } finally {
       _inFlight.remove(key);
     }
+  }
+
+  /// Draws [inner] into the middle of [outer] by [recipe].
+  ///
+  /// The two halves arrive as separate rasters because that is what the system
+  /// draws; putting them together is arithmetic on their pixel sizes, and the
+  /// arithmetic is here rather than in Swift so it runs under `flutter test`
+  /// like the rest of this class.
+  static Future<ui.Image> _compose(
+    SymbolRaster outer,
+    SymbolRaster inner,
+    CupertinoSymbolComposite recipe,
+  ) async {
+    final ui.Image outerImage = await _decode(outer);
+    final ui.Image innerImage = await _decode(inner);
+    final double width = outer.width.toDouble();
+    final double height = outer.height.toDouble();
+    // The inner symbol fits a centred box of the shorter side, keeping its own
+    // aspect: `checkmark` is much wider than it is tall, and a box that
+    // stretched it to square would not be the system's artwork any more.
+    final double box = (width < height ? width : height) * recipe.innerFraction;
+    final double aspect = inner.width / inner.height;
+    final double innerWidth = aspect >= 1.0 ? box : box * aspect;
+    final double innerHeight = aspect >= 1.0 ? box / aspect : box;
+    final ui.Rect destination = ui.Rect.fromLTWH(
+      (width - innerWidth) / 2 + recipe.innerDx * width,
+      (height - innerHeight) / 2 + recipe.innerDy * height,
+      innerWidth,
+      innerHeight,
+    );
+    final ui.PictureRecorder recorder = ui.PictureRecorder();
+    final ui.Canvas canvas = ui.Canvas(recorder);
+    // The layer is what `dstOut` punches through. Without it the knockout
+    // would reach whatever is behind the icon rather than only the outer
+    // symbol, which on a dark background is a hole rather than a glyph.
+    canvas.saveLayer(ui.Rect.fromLTWH(0.0, 0.0, width, height), ui.Paint());
+    canvas.drawImage(outerImage, ui.Offset.zero, ui.Paint());
+    canvas.drawImageRect(
+      innerImage,
+      ui.Rect.fromLTWH(0.0, 0.0, inner.width.toDouble(), inner.height.toDouble()),
+      destination,
+      ui.Paint()
+        ..blendMode = recipe.knockout ? ui.BlendMode.dstOut : ui.BlendMode.srcOver
+        ..filterQuality = ui.FilterQuality.high,
+    );
+    canvas.restore();
+    final ui.Picture picture = recorder.endRecording();
+    final ui.Image composed = await picture.toImage(outer.width, outer.height);
+    picture.dispose();
+    outerImage.dispose();
+    innerImage.dispose();
+    return composed;
   }
 
   static Future<ui.Image> _decode(SymbolRaster raster) {

@@ -181,6 +181,8 @@ export 'src/native/native_control.dart'
 export 'src/native/native_menu.dart' show CupertinoNativeMenuItem;
 export 'src/native/native_system.dart'
     show CupertinoHapticStyle, CupertinoNativeSystem, CupertinoSystemBar;
+export 'src/native/sf_symbol_composites.dart'
+    show CupertinoSymbolComposite, kSfSymbolComposites;
 export 'src/native/sf_symbols.dart'
     show
         CupertinoIconLabel,
