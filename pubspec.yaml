@@ -19,6 +19,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2
+  # The generated platform channel imports it; every other use in this package
+  # comes through package:flutter/foundation.dart, which re-exports it.
+  meta: ^1.16.0
 
 dev_dependencies:
   # Parses both this package's lib/src and a pristine upstream release so that
